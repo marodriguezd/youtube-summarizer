@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 bot.py — Bot de Telegram que transcribe y resume videos de YouTube.
-Pipeline: NoteGPT.io → youtube-transcript-api (fallback) → Gemini 3.1 Flash-Lite → Telegram.
+Pipeline: NoteGPT.io → youtube-transcript-api (fallback) → Gemini 3.5 Flash-Lite → Telegram.
 """
 
 import os

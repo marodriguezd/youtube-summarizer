@@ -2,7 +2,7 @@
 
 Telegram bot + CLI to transcribe and summarize YouTube videos.
 
-**Pipeline:** NoteGPT.io → youtube-transcript-api (fallback) → Gemini 3.1 Flash-Lite → Telegram
+**Pipeline:** NoteGPT.io → youtube-transcript-api (fallback) → Gemini 3.5 Flash-Lite → Telegram
 
 > 💡 **Default language:** The built-in summarization prompt is in **Spanish** and produces output in Spanish. You can change both the language and the output format by editing the `SUMMARIZER_PROMPT` variable in `src/summarizer.py`. See [Customization](#customization) below.
 
@@ -144,7 +144,7 @@ Logs are written to `logs/bot.log`. Setting up logrotate on Linux for automatic 
 src/
 ├── bot.py           Telegram bot (continuous polling)
 ├── transcriber.py   Transcription: NoteGPT + youtube-transcript-api
-├── summarizer.py    Summarization with Gemini 3.1 Flash-Lite
+├── summarizer.py    Summarization with Gemini 3.5 Flash-Lite
 ├── pipeline.py      Unified CLI
 ├── config.py        Configuration manager (.env)
 ├── tui.py           Terminal UI setup wizard

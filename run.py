@@ -141,7 +141,8 @@ def _run_stop():
 
 def _run_status():
     from src.daemon import status as daemon_status
-    daemon_status()
+    if not daemon_status():
+        sys.exit(1)
 
 
 def _run_logs():

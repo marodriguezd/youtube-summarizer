@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-summarizer.py — Resume transcripciones con Gemini 3.1 Flash-Lite vía REST API directa.
+summarizer.py — Resume transcripciones con Gemini 3.5 Flash-Lite vía REST API directa.
 No requiere google-generativeai (evita dependencia de cryptography).
 """
 
@@ -12,9 +12,9 @@ log = logging.getLogger("summarizer")
 
 # Modelo Gemini primario configurable vía .env. Si Google lo retira,
 # el bot cae automáticamente al siguiente modelo de la lista de fallback.
-DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite-preview")
+DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite-preview")
 FALLBACK_MODELS = [
-    "gemini-3.1-flash",            # próximo estable conocido
+    "gemini-3.5-flash",            # próximo estable conocido
     "gemini-2.5-flash-lite",       # estable GA
 ]
 # dedupe preservando orden: el configurado (o default) siempre va primero.
