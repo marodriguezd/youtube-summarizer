@@ -113,16 +113,9 @@ def verify_summary(summary: str) -> tuple[bool, list[str]]:
     return is_valid, errors
 
 
-# Modelo Gemini primario configurable vía .env. Si Google lo retira,
-# el bot cae automáticamente al siguiente modelo de la lista de fallback.
+# Modelo Gemini exclusivo configurable vía .env (por defecto: gemini-3.5-flash-lite)
 DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
-FALLBACK_MODELS = [
-    "gemini-flash-lite-latest",    # alias siempre actualizado a flash-lite
-    "gemini-3.5-flash",            # alternativo estable
-    "gemini-3.1-flash-lite",       # fallback adicional
-]
-# dedupe preservando orden: el configurado (o default) siempre va primero.
-MODELS_TO_TRY = list(dict.fromkeys([DEFAULT_GEMINI_MODEL] + FALLBACK_MODELS))
+MODELS_TO_TRY = [DEFAULT_GEMINI_MODEL]
 
 
 class GeminiModelUnavailable(Exception):

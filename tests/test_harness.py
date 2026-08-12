@@ -370,11 +370,11 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
         self.assertTrue(mock_sleep.called)
         self.assertEqual(result, valid_summary.replace("link_placeholder", "https://youtu.be/test"))
 
+    @patch("src.summarizer.MODELS_TO_TRY", ["gemini-3.5-flash-lite", "gemini-3.5-flash"])
     @patch("src.summarizer._call_gemini_single_model")
     def test_call_gemini_falls_back_to_secondary_model(self, mock_single):
-        from src.summarizer import MODELS_TO_TRY
-        primary = MODELS_TO_TRY[0]
-        secondary = MODELS_TO_TRY[1]
+        primary = "gemini-3.5-flash-lite"
+        secondary = "gemini-3.5-flash"
 
         def side_effect(model, transcript, video_url, api_key):
             if model == primary:
