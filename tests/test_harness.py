@@ -1,0 +1,499 @@
+#!/usr/bin/env python3
+"""
+tests/test_harness.py — Offline test suite for summary verification harness and auto-retry engine.
+"""
+
+import sys
+import unittest
+from unittest.mock import patch, MagicMock
+from pathlib import Path
+
+# Ensure src/ is importable
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.summarizer import verify_summary, clean_result, call_gemini
+
+
+def _create_valid_summary(extra_text: str = "") -> str:
+    return (
+        "📊 **Título descriptivo del video**\n\n"
+        "### 🚨 Punto principal\n\n"
+        "- Primera idea clave importante del contenido.\n"
+        "- Segunda idea clave de alta densidad informativa.\n\n"
+        "### 💡 Implicaciones\n\n"
+        "- Consecuencia relevante para el usuario.\n\n"
+        "### 🎯 Conclusión\n\n"
+        "- Resumen final sintético e informativo.\n\n"
+        "[Video completo](https://youtu.be/test_video_id)"
+        + extra_text
+    )
+
+
+class TestVerificationHarnessGates(unittest.TestCase):
+    """Pruebas unitarias de las reglas y puertas de validación de verify_summary."""
+
+    def test_valid_summary_passes(self):
+        summary = _create_valid_summary()
+        is_valid, errors = verify_summary(summary)
+        self.assertTrue(is_valid, f"Expected valid summary to pass, got errors: {errors}")
+        self.assertEqual(len(errors), 0)
+
+    def test_oversized_summary_fails_length_gate(self):
+        # Create a summary > 1900 characters
+        long_body = " - Esta es una sección exageradamente larga para superar el límite. " * 35
+        summary = (
+            "📊 **Título descriptivo largo**\n\n"
+            "### 🚨 Punto principal\n" + long_body + "\n\n"
+            "### 🎯 Conclusión\n- Final.\n\n"
+            "[Video completo](https://youtu.be/test)"
+        )
+        cleaned = clean_result(summary)
+        self.assertGreater(len(cleaned), 1900)
+        is_valid, errors = verify_summary(summary)
+        self.assertFalse(is_valid)
+        self.assertTrue(any("Excede el límite de 1900" in e for e in errors))
+
+    def test_missing_title_fails(self):
+        summary = (
+            "### 🚨 Punto principal\n- Idea 1.\n\n"
+            "### 🎯 Conclusión\n- Final.\n\n"
+            "[Video completo](https://youtu.be/test)"
+        )
+        is_valid, errors = verify_summary(summary)
+        self.assertFalse(is_valid)
+        self.assertTrue(any("Falta el título" in e for e in errors))
+
+    def test_missing_key_points_fails(self):
+        summary = (
+            "📊 **Título del video**\n\n"
+            "### 🎯 Conclusión\n- Final.\n\n"
+            "[Video completo](https://youtu.be/test)"
+        )
+        is_valid, errors = verify_summary(summary)
+        self.assertFalse(is_valid)
+        self.assertTrue(any("Falta la sección de puntos principales" in e for e in errors))
+
+    def test_missing_conclusion_fails(self):
+        summary = (
+            "📊 **Título del video**\n\n"
+            "### 🚨 Punto principal\n- Idea 1.\n\n"
+            "[Video completo](https://youtu.be/test)"
+        )
+        is_valid, errors = verify_summary(summary)
+        self.assertFalse(is_valid)
+        self.assertTrue(any("Falta la sección de conclusión" in e for e in errors))
+
+    def test_missing_footer_link_fails(self):
+        summary = (
+            "📊 **Título del video**\n\n"
+            "### 🚨 Punto principal\n- Idea 1.\n\n"
+            "### 🎯 Conclusión\n- Final."
+        )
+        is_valid, errors = verify_summary(summary)
+        self.assertFalse(is_valid)
+        self.assertTrue(any("Falta el enlace final" in e for e in errors))
+
+    def test_unclosed_codeblock_fails(self):
+        summary = (
+            "📊 **Título del video**\n\n"
+            "### 🚨 Punto principal\n- Code:\n```python\nx = 1\n\n"
+            "### 🎯 Conclusión\n- Final.\n\n"
+            "[Video completo](https://youtu.be/test)"
+        )
+        is_valid, errors = verify_summary(summary)
+        self.assertFalse(is_valid)
+        self.assertTrue(any("Bloque de código sin cerrar" in e for e in errors))
+
+    def test_truncated_sentence_fails(self):
+        # Text ending mid-sentence without terminal punctuation or ending with connector "de"
+        summary = (
+            "📊 **Título del video**\n\n"
+            "### 🚨 Punto principal\n- Idea 1.\n\n"
+            "### 🎯 Conclusión\n- Final que termina con el conector de"
+        )
+        is_valid, errors = verify_summary(summary)
+        self.assertFalse(is_valid)
+        self.assertTrue(any("truncada" in e or "abruptamente" in e for e in errors))
+
+    def test_clean_result_strips_outer_markdown(self):
+        raw = "```markdown\n📊 **Título**\n\n### 🚨 Punto\n- A.\n\n### 🎯 Conclusión\n- B.\n\n[Video completo](url)\n```"
+        cleaned = clean_result(raw)
+        self.assertFalse(cleaned.startswith("```markdown"))
+        self.assertFalse(cleaned.endswith("```"))
+        self.assertTrue(cleaned.startswith("📊 **Título**"))
+
+    def test_clean_result_preserves_inner_codeblocks(self):
+        raw = "```markdown\n📊 **Título**\n\n### 🚨 Punto\n```python\nprint('hello')\n```\n\n### 🎯 Conclusión\n- B.\n\n[Video completo](url)\n```"
+        cleaned = clean_result(raw)
+        self.assertIn("```python\nprint('hello')\n```", cleaned)
+        is_valid, errors = verify_summary(raw)
+        self.assertTrue(is_valid, f"Expected inner codeblock summary to be valid, got errors: {errors}")
+
+    def test_title_check_does_not_false_positive_on_later_bold_text(self):
+        no_title_summary = (
+            "### 🚨 Punto principal\n"
+            "**Idea 1**: algo aquí\n\n"
+            "### 🎯 Conclusión\n"
+            "- Resumen final.\n\n"
+            "[Video completo](https://youtu.be/123)"
+        )
+        is_valid, errors = verify_summary(no_title_summary)
+        self.assertFalse(is_valid)
+        self.assertTrue(any("Falta el título" in e for e in errors))
+
+    def test_section_checks_do_not_false_positive_on_title_emojis(self):
+        emoji_title_only = (
+            "📊 🎯 **Video de Objetivos 🚨**\n\n"
+            "[Video completo](https://youtu.be/123)"
+        )
+        is_valid, errors = verify_summary(emoji_title_only)
+        self.assertFalse(is_valid)
+        self.assertTrue(any("puntos principales" in e for e in errors))
+        self.assertTrue(any("conclusión" in e for e in errors))
+
+    def test_summary_ending_with_raw_url_passes(self):
+        summary = (
+            "📊 **Título descriptivo del video**\n\n"
+            "### 🚨 Punto principal\n"
+            "- Primera idea clave.\n\n"
+            "### 🎯 Conclusión\n"
+            "- Resumen final.\n\n"
+            "Video completo: https://youtu.be/dQw4w9WgXcQ"
+        )
+        is_valid, errors = verify_summary(summary)
+        self.assertTrue(is_valid, f"Expected raw ending URL summary to pass, got errors: {errors}")
+
+    def test_spanish_accents_and_alternate_headers_pass_verification(self):
+        summary = (
+            "📊 **Título descriptivo del vídeo**\n\n"
+            "### Analisis\n"
+            "- Primera idea clave.\n\n"
+            "### Síntesis\n"
+            "- Resumen final.\n\n"
+            "[Vídeo completo](https://youtu.be/dQw4w9WgXcQ)"
+        )
+        is_valid, errors = verify_summary(summary)
+        self.assertTrue(is_valid, f"Expected Spanish accent summary to pass, got errors: {errors}")
+
+    def test_ending_with_percentages_and_numbers_passes_verification(self):
+        summary = (
+            "📊 **Título descriptivo**\n\n"
+            "### 🚨 Punto principal\n"
+            "- Crecimiento anual del 50%\n\n"
+            "### 🎯 Conclusión\n"
+            "- Versión 2.0\n\n"
+            "[Video completo](https://youtu.be/123)"
+        )
+        is_valid, errors = verify_summary(summary)
+        self.assertTrue(is_valid, f"Expected percentage/number ending summary to pass, got errors: {errors}")
+
+    def test_unclosed_outer_markdown_codeblock_fails(self):
+        unclosed = (
+            "```markdown\n"
+            "📊 **Título descriptivo**\n\n"
+            "### 🚨 Punto principal\n"
+            "- Idea 1.\n\n"
+            "### 🎯 Conclusión\n"
+            "- Final.\n\n"
+            "[Video completo](https://youtu.be/123)"
+        )
+        is_valid, errors = verify_summary(unclosed)
+        self.assertFalse(is_valid)
+        self.assertTrue(any("Bloque de código sin cerrar" in e for e in errors))
+
+    def test_alternate_title_emojis_and_headers_pass(self):
+        summary1 = (
+            "🎬 **Título del video**\n\n"
+            "### 🚨 Punto principal\n"
+            "- Idea 1.\n\n"
+            "### 🎯 Conclusión\n"
+            "- Final.\n\n"
+            "[Video completo](https://youtu.be/123)"
+        )
+        is_valid, errors = verify_summary(summary1)
+        self.assertTrue(is_valid, f"Expected 🎬 title to pass, got errors: {errors}")
+
+        summary2 = (
+            "## Guía Completa de Python\n\n"
+            "### 🚨 Punto principal\n"
+            "- Idea 1.\n\n"
+            "### 🎯 Conclusión\n"
+            "- Final.\n\n"
+            "[Video completo](https://youtu.be/123)"
+        )
+        is_valid, errors = verify_summary(summary2)
+        self.assertTrue(is_valid, f"Expected ## title to pass, got errors: {errors}")
+
+    def test_unicode_emojis_ending_char_passes(self):
+        summary = (
+            "📊 **Título descriptivo**\n\n"
+            "### 🚨 Punto principal\n"
+            "- Idea 1.\n\n"
+            "### 🎯 Conclusión\n"
+            "- Resumen final.\n\n"
+            "[Video completo](https://youtu.be/123) 🍿"
+        )
+        is_valid, errors = verify_summary(summary)
+        self.assertTrue(is_valid, f"Expected unicode emoji ending summary to pass, got errors: {errors}")
+
+    def test_insights_and_definitiva_headers_pass(self):
+        summary = (
+            "📊 **Título descriptivo**\n\n"
+            "### 🧠 Insights\n"
+            "- Idea 1.\n\n"
+            "### 📝 En definitiva\n"
+            "- Resumen final.\n\n"
+            "[Video completo](https://youtu.be/123)"
+        )
+        is_valid, errors = verify_summary(summary)
+        self.assertTrue(is_valid, f"Expected Insights/En definitiva summary to pass, got errors: {errors}")
+
+
+class TestGeminiAutoRetryEngine(unittest.TestCase):
+    """Pruebas offline del motor de auto-reintento con respuestas de Gemini simuladas."""
+
+    def _make_response(self, text: str):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.raise_for_status = MagicMock()
+        mock_resp.json.return_value = {
+            "candidates": [
+                {
+                    "content": {
+                        "parts": [{"text": text}]
+                    }
+                }
+            ]
+        }
+        return mock_resp
+
+    @patch("requests.post")
+    def test_oversized_output_triggers_retry_with_reinforced_prompt(self, mock_post):
+        # Attempt 1 returns oversized summary (>1900 chars)
+        long_body = " - Detalle súper largo que causa exceso de caracteres. " * 35
+        oversized = (
+            "📊 **Título**\n\n"
+            "### 🚨 Punto principal\n" + long_body + "\n\n"
+            "### 🎯 Conclusión\n- Final.\n\n"
+            "[Video completo](link_placeholder)"
+        )
+        valid_summary = _create_valid_summary()
+        
+        mock_post.side_effect = [
+            self._make_response(oversized),
+            self._make_response(valid_summary),
+        ]
+
+        result = call_gemini("Transcript text...", "https://youtu.be/test", "fake_key")
+        
+        # Verify 2 post calls were made
+        self.assertEqual(mock_post.call_count, 2)
+        
+        # Verify the 2nd prompt contains the reinforcement feedback about length
+        second_call_payload = mock_post.call_args_list[1][1]["json"]
+        prompt_text = second_call_payload["contents"][0]["parts"][0]["text"]
+        self.assertIn("⚠️ IMPORTANTE (Reintento 1/3)", prompt_text)
+        self.assertIn("Excede el límite de 1900 caracteres", prompt_text)
+        
+        self.assertEqual(result, valid_summary.replace("link_placeholder", "https://youtu.be/test"))
+
+    @patch("requests.post")
+    def test_incomplete_output_triggers_retry_until_complete(self, mock_post):
+        # Attempt 1 returns output missing conclusion and footer
+        incomplete = (
+            "📊 **Título**\n\n"
+            "### 🚨 Punto principal\n- Idea 1."
+        )
+        valid_summary = _create_valid_summary()
+
+        mock_post.side_effect = [
+            self._make_response(incomplete),
+            self._make_response(valid_summary),
+        ]
+
+        result = call_gemini("Transcript text...", "https://youtu.be/test", "fake_key")
+        
+        self.assertEqual(mock_post.call_count, 2)
+        second_call_payload = mock_post.call_args_list[1][1]["json"]
+        prompt_text = second_call_payload["contents"][0]["parts"][0]["text"]
+        self.assertIn("Falta la sección de conclusión", prompt_text)
+        self.assertIn("Falta el enlace final", prompt_text)
+        
+        is_valid, errors = verify_summary(result)
+        self.assertTrue(is_valid)
+
+    @patch("requests.post")
+    def test_valid_summary_dispatched_without_retry(self, mock_post):
+        valid_summary = _create_valid_summary()
+        mock_post.return_value = self._make_response(valid_summary)
+
+        result = call_gemini("Transcript text...", "https://youtu.be/test", "fake_key")
+        
+        self.assertEqual(mock_post.call_count, 1)
+        is_valid, _ = verify_summary(result)
+        self.assertTrue(is_valid)
+        self.assertLessEqual(len(clean_result(result)), 1900)
+
+    @patch("requests.post")
+    def test_max_retries_exceeded_raises_runtime_error(self, mock_post):
+        # Always return incomplete output for all 3 attempts
+        incomplete = "📊 **Título**\n\n### 🚨 Punto principal\n- Incompleto"
+        mock_post.return_value = self._make_response(incomplete)
+
+        with self.assertRaises(RuntimeError) as ctx:
+            call_gemini("Transcript text...", "https://youtu.be/test", "fake_key")
+        
+        # 3 length retries per model across 3 models = 9 total HTTP calls
+        self.assertEqual(mock_post.call_count, 9)
+        self.assertIn("Todos los modelos Gemini fallaron", str(ctx.exception))
+
+    @patch("time.sleep")
+    @patch("requests.post")
+    def test_http_503_error_retries_http_attempts(self, mock_post, mock_sleep):
+        import requests
+        err_resp = MagicMock()
+        err_resp.status_code = 503
+        http_err = requests.exceptions.HTTPError("503 Service Error", response=err_resp)
+        valid_summary = _create_valid_summary()
+
+        mock_post.side_effect = [
+            http_err,
+            self._make_response(valid_summary),
+        ]
+
+        result = call_gemini("Transcript text...", "https://youtu.be/test", "fake_key")
+        self.assertEqual(mock_post.call_count, 2)
+        self.assertTrue(mock_sleep.called)
+        self.assertEqual(result, valid_summary.replace("link_placeholder", "https://youtu.be/test"))
+
+    @patch("src.summarizer._call_gemini_single_model")
+    def test_call_gemini_falls_back_to_secondary_model(self, mock_single):
+        def side_effect(model, transcript, video_url, api_key):
+            if model == "gemini-3.5-flash-lite-preview":
+                raise RuntimeError("503 Primary model down")
+            return _create_valid_summary().replace("link_placeholder", video_url)
+
+        mock_single.side_effect = side_effect
+        result = call_gemini("Transcript text...", "https://youtu.be/test", "fake_key")
+        self.assertEqual(mock_single.call_count, 2)
+        self.assertEqual(mock_single.call_args_list[0][0][0], "gemini-3.5-flash-lite-preview")
+        self.assertEqual(mock_single.call_args_list[1][0][0], "gemini-3.5-flash")
+        self.assertIn("https://youtu.be/test", result)
+
+
+class TestTelegramBotDispatchIntegration(unittest.TestCase):
+    """Pruebas de integración con la lógica de envío de Telegram en src/bot.py."""
+
+    @patch("requests.post")
+    def test_tg_send_long_handles_markdown_with_html_brackets(self, mock_post):
+        from src.bot import tg_send_long
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = {"ok": True}
+        mock_post.return_value = mock_resp
+
+        markdown_text = "📊 **Título**\n- C++ <vector> vs std::array"
+        ok = tg_send_long(12345, markdown_text)
+        self.assertTrue(ok)
+        payload = mock_post.call_args[1]["json"]
+        self.assertEqual(payload["chat_id"], 12345)
+        self.assertEqual(payload["text"], markdown_text)
+        self.assertNotIn("parse_mode", payload)
+
+    @patch("src.bot.tg_send")
+    @patch("src.bot.tg_send_long")
+    @patch("src.bot.fetch_transcript")
+    @patch("src.bot.call_gemini")
+    @patch("requests.get")
+    def test_only_valid_summaries_are_sent(
+        self, mock_get, mock_call_gemini, mock_fetch, mock_tg_send_long, mock_tg_send
+    ):
+        from src.bot import main as bot_main
+        import src.bot as bot_mod
+
+        # Reset bot global running flag and caches
+        bot_mod.running = True
+        bot_mod._processed_ids.clear()
+        bot_mod._failed_ids.clear()
+
+        resp_mock = MagicMock()
+        resp_mock.json.return_value = {
+            "ok": True,
+            "result": [
+                {
+                    "update_id": 1,
+                    "message": {
+                        "chat": {"id": 12345},
+                        "text": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                    },
+                }
+            ],
+        }
+
+        mock_fetch.return_value = "Transcripción de prueba..."
+        valid_summary = _create_valid_summary()
+        mock_call_gemini.return_value = valid_summary
+
+        mock_get.side_effect = [
+            resp_mock,
+            KeyboardInterrupt("Stop loop"),
+        ]
+
+        with patch.dict("os.environ", {"TELEGRAM_BOT_TOKEN": "test_token_123", "GOOGLE_API_KEY": "test_key_123"}):
+            bot_main()
+
+        # Check that tg_send_long was called with the valid summary
+        mock_tg_send_long.assert_called_once_with(12345, clean_result(valid_summary))
+        self.assertIn("dQw4w9WgXcQ", bot_mod._processed_ids)
+
+    @patch("src.bot.tg_send")
+    @patch("src.bot.tg_send_long")
+    @patch("src.bot.fetch_transcript")
+    @patch("src.bot.call_gemini")
+    @patch("requests.get")
+    def test_invalid_summary_rejected_and_not_sent(
+        self, mock_get, mock_call_gemini, mock_fetch, mock_tg_send_long, mock_tg_send
+    ):
+        import os
+        from src.bot import main as bot_main
+        import src.bot as bot_mod
+
+        bot_mod.running = True
+        bot_mod._processed_ids.clear()
+        bot_mod._failed_ids.clear()
+
+        resp_mock = MagicMock()
+        resp_mock.json.return_value = {
+            "ok": True,
+            "result": [
+                {
+                    "update_id": 1,
+                    "message": {
+                        "chat": {"id": 12345},
+                        "text": "https://www.youtube.com/watch?v=xyz12345678",
+                    },
+                }
+            ],
+        }
+
+        mock_fetch.return_value = "Transcripción..."
+        invalid_summary = "📊 **Título**\n\n### 🚨 Punto\n- Incompleto"
+        mock_call_gemini.return_value = invalid_summary
+
+        mock_get.side_effect = [
+            resp_mock,
+            KeyboardInterrupt("Stop loop"),
+        ]
+
+        with patch.dict("os.environ", {"TELEGRAM_BOT_TOKEN": "test_token_123", "GOOGLE_API_KEY": "test_key_123"}):
+            bot_main()
+
+        # Check that tg_send_long was NEVER called for invalid summary
+        mock_tg_send_long.assert_not_called()
+        self.assertNotIn("xyz12345678", bot_mod._processed_ids)
+        self.assertIn("xyz12345678", bot_mod._failed_ids)
+
+
+if __name__ == "__main__":
+    unittest.main()

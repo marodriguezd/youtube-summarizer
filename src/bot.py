@@ -17,10 +17,10 @@ log = logging.getLogger("bot")
 
 try:
     from .transcriber import fetch_transcript, extract_video_id, note_login
-    from .summarizer import call_gemini
+    from .summarizer import call_gemini, clean_result, verify_summary
 except ImportError:
     from src.transcriber import fetch_transcript, extract_video_id, note_login
-    from src.summarizer import call_gemini
+    from src.summarizer import call_gemini, clean_result, verify_summary
 
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 GOOGLE_API_KEY = os.environ.get("GOOGLE_API_KEY")
@@ -58,35 +58,35 @@ signal.signal(signal.SIGINT, _signal_handler)
 log.info("Bot iniciado")
 
 
-def tg_send(chat_id: int, text: str):
+def tg_send(chat_id: int, text: str, parse_mode: str | None = "HTML"):
     import requests
     url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
     try:
-        resp = requests.post(url, json={
+        payload = {
             "chat_id": chat_id,
             "text": text,
-            "parse_mode": "HTML",
             "disable_web_page_preview": True,
-        }, timeout=15)
+        }
+        if parse_mode is not None:
+            payload["parse_mode"] = parse_mode
+        resp = requests.post(url, json=payload, timeout=15)
         return resp.json().get("ok", False)
     except Exception as e:
         log.warning(f"sendMessage error: {e}")
         return False
 
 
-def tg_send_long(chat_id: int, text: str):
+def tg_send_long(chat_id: int, text: str, parse_mode: str | None = None) -> bool:
     max_len = 4000
     if len(text) <= max_len:
-        return tg_send(chat_id, text)
+        return tg_send(chat_id, text, parse_mode=parse_mode)
+    success = True
     for i in range(0, len(text), max_len):
-        tg_send(chat_id, text[i:i+max_len])
+        ok = tg_send(chat_id, text[i:i+max_len], parse_mode=parse_mode)
+        if not ok:
+            success = False
         time.sleep(0.3)
-
-
-def clean_result(result: str) -> str:
-    c = re.sub(r'^```markdown\s*', '', result, flags=re.MULTILINE)
-    c = re.sub(r'\s*```$', '', c, flags=re.MULTILINE)
-    return c.strip()
+    return success
 
 
 def main():
@@ -227,14 +227,30 @@ def main():
                     last_gemini_time = time.time()
 
                 cleaned = clean_result(summary)
-                # ✅ Solo marcar como procesado si se envió el resumen con éxito
-                _processed_ids.add(video_id)
-                _failed_ids.pop(video_id, None)
-                # Poda para no acumular infinitamente
-                if len(_processed_ids) > _MAX_PROCESSED:
-                    _processed_ids.clear()
-                tg_send_long(chat_id, cleaned)
-                log.info(f"Resumen enviado ({len(cleaned)} chars)")
+                is_valid, errors = verify_summary(cleaned)
+                if not is_valid:
+                    log.error(f"Verification harness rejected summary for video {video_id}: {errors}")
+                    _failed_ids[video_id] = True
+                    _fifo_purge(_failed_ids, _MAX_FAILED)
+                    tg_send(
+                        chat_id,
+                        f"❌ Error: El resumen generado no superó la verificación de calidad ({'; '.join(errors)}).\n\n"
+                        f"Reenvía el enlace para reintentar."
+                    )
+                    continue
+
+                # ✅ Solo marcar como procesado si se envió el resumen con éxito y aprobó verificación
+                sent_ok = tg_send_long(chat_id, cleaned)
+                if sent_ok:
+                    _processed_ids.add(video_id)
+                    _failed_ids.pop(video_id, None)
+                    if len(_processed_ids) > _MAX_PROCESSED:
+                        _processed_ids.clear()
+                    log.info(f"Resumen enviado ({len(cleaned)} chars)")
+                else:
+                    _failed_ids[video_id] = True
+                    _fifo_purge(_failed_ids, _MAX_FAILED)
+                    log.error(f"Fallo al enviar resumen por Telegram para {video_id}")
 
         except requests.exceptions.Timeout:
             continue
