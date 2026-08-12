@@ -14,7 +14,7 @@ log = logging.getLogger("summarizer")
 
 
 def clean_result(result: str) -> str:
-    """Elimina delimitadores markdown exteriores del resumen solo si están balanceados."""
+    """Elimina delimitadores markdown exteriores del resumen."""
     if not result:
         return ""
     s = result.strip()
@@ -22,6 +22,14 @@ def clean_result(result: str) -> str:
         s = s[len("```markdown"):-3].strip()
     elif s.startswith("```") and s.endswith("```") and len(s) >= 6:
         s = s[3:-3].strip()
+    elif s.startswith("```markdown"):
+        s = s[len("```markdown"):].strip()
+        if s.endswith("```"):
+            s = s[:-3].strip()
+    elif s.startswith("```") and s.count("```") % 2 == 1:
+        lines = s.splitlines()
+        if lines and lines[0].startswith("```"):
+            s = "\n".join(lines[1:]).strip()
     return s.strip()
 
 
@@ -107,10 +115,11 @@ def verify_summary(summary: str) -> tuple[bool, list[str]]:
 
 # Modelo Gemini primario configurable vía .env. Si Google lo retira,
 # el bot cae automáticamente al siguiente modelo de la lista de fallback.
-DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite-preview")
+DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 FALLBACK_MODELS = [
-    "gemini-3.5-flash",            # próximo estable conocido
-    "gemini-2.5-flash-lite",       # estable GA
+    "gemini-flash-lite-latest",    # alias siempre actualizado a flash-lite
+    "gemini-3.5-flash",            # alternativo estable
+    "gemini-3.1-flash-lite",       # fallback adicional
 ]
 # dedupe preservando orden: el configurado (o default) siempre va primero.
 MODELS_TO_TRY = list(dict.fromkeys([DEFAULT_GEMINI_MODEL] + FALLBACK_MODELS))

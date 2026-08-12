@@ -10,6 +10,7 @@ import sys
 import time
 import signal
 import logging
+import threading
 from pathlib import Path
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -33,6 +34,55 @@ _processed_ids = set()
 _MAX_PROCESSED = 100
 _failed_ids: dict[str, bool] = {}
 _MAX_FAILED = 200     # más permisivo que _MAX_PROCESSED: los fallos son útiles para /retry
+
+
+class TelegramProgressTicker:
+    """Hilo de segundo plano que envía mensajes de estado a Telegram cada 10s mientras se procesa un vídeo."""
+
+    def __init__(self, chat_id: int, interval: float = 10.0):
+        self.chat_id = chat_id
+        self.interval = interval
+        self._stop_event = threading.Event()
+        self._thread = None
+        self._start_time = 0
+
+    def __enter__(self):
+        self.start()
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.stop()
+
+    def start(self):
+        self._start_time = time.time()
+        self._stop_event.clear()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def stop(self):
+        self._stop_event.set()
+        if self._thread and self._thread.is_alive():
+            self._thread.join(timeout=1.0)
+
+    def _run(self):
+        count = 0
+        messages = [
+            "⚙️ El procesamiento sigue en marcha, afinando el resumen con Gemini 3.5 Flash Lite...",
+            "⚙️ Sigo trabajando en tu resumen, verificando la estructura...",
+            "⚙️ Generando detalles y formateando la respuesta...",
+            "⚙️ El proceso está tomando un poco más de tiempo de lo habitual, sigo en ello...",
+        ]
+        while not self._stop_event.wait(self.interval):
+            if self._stop_event.is_set():
+                break
+            elapsed = int(time.time() - self._start_time)
+            msg_text = messages[count % len(messages)]
+            text = f"{msg_text} ({elapsed}s transcurridos)"
+            try:
+                tg_send(self.chat_id, text)
+            except Exception as e:
+                log.warning(f"Error enviando mensaje de progreso a Telegram: {e}")
+            count += 1
 
 
 def _fifo_purge(d: dict, max_size: int) -> None:
@@ -201,56 +251,57 @@ def main():
 
                 tg_send(chat_id, "⏳ Obteniendo transcripción y resumiendo...")
 
-                transcript = fetch_transcript(video_id)
-                if not transcript:
-                    _failed_ids[video_id] = True
-                    _fifo_purge(_failed_ids, _MAX_FAILED)
-                    tg_send(chat_id,
-                         "❌ No pude obtener transcripción. El video puede no tener subtítulos "
-                         "o YouTube está bloqueando la IP.\n\n"
-                         "📌 <b>Puedes reenviar el enlace</b> para reintentar automáticamente.\n"
-                         "O usa /retry para gestionar los fallos.")
-                    continue
+                with TelegramProgressTicker(chat_id, interval=10.0):
+                    transcript = fetch_transcript(video_id)
+                    if not transcript:
+                        _failed_ids[video_id] = True
+                        _fifo_purge(_failed_ids, _MAX_FAILED)
+                        tg_send(chat_id,
+                             "❌ No pude obtener transcripción. El video puede no tener subtítulos "
+                             "o YouTube está bloqueando la IP.\n\n"
+                             "📌 <b>Puedes reenviar el enlace</b> para reintentar automáticamente.\n"
+                             "O usa /retry para gestionar los fallos.")
+                        continue
 
-                log.info(f"Transcripción: {len(transcript)} chars")
+                    log.info(f"Transcripción: {len(transcript)} chars")
 
-                video_url = f"https://youtu.be/{video_id}"
-                try:
-                    summary = call_gemini(transcript, video_url, GOOGLE_API_KEY)
-                except RuntimeError as e:
-                    log.error(f"Gemini error: {e}")
-                    _failed_ids[video_id] = True
-                    _fifo_purge(_failed_ids, _MAX_FAILED)
-                    tg_send(chat_id, f"❌ Error al resumir: {str(e)[:200]}\n\nReenvía el enlace para reintentar.")
-                    continue
-                finally:
-                    last_gemini_time = time.time()
+                    video_url = f"https://youtu.be/{video_id}"
+                    try:
+                        summary = call_gemini(transcript, video_url, GOOGLE_API_KEY)
+                    except RuntimeError as e:
+                        log.error(f"Gemini error: {e}")
+                        _failed_ids[video_id] = True
+                        _fifo_purge(_failed_ids, _MAX_FAILED)
+                        tg_send(chat_id, f"❌ Error al resumir: {str(e)[:200]}\n\nReenvía el enlace para reintentar.")
+                        continue
+                    finally:
+                        last_gemini_time = time.time()
 
-                cleaned = clean_result(summary)
-                is_valid, errors = verify_summary(cleaned)
-                if not is_valid:
-                    log.error(f"Verification harness rejected summary for video {video_id}: {errors}")
-                    _failed_ids[video_id] = True
-                    _fifo_purge(_failed_ids, _MAX_FAILED)
-                    tg_send(
-                        chat_id,
-                        f"❌ Error: El resumen generado no superó la verificación de calidad ({'; '.join(errors)}).\n\n"
-                        f"Reenvía el enlace para reintentar."
-                    )
-                    continue
+                    cleaned = clean_result(summary)
+                    is_valid, errors = verify_summary(cleaned)
+                    if not is_valid:
+                        log.error(f"Verification harness rejected summary for video {video_id}: {errors}")
+                        _failed_ids[video_id] = True
+                        _fifo_purge(_failed_ids, _MAX_FAILED)
+                        tg_send(
+                            chat_id,
+                            f"❌ Error: El resumen generado no superó la verificación de calidad ({'; '.join(errors)}).\n\n"
+                            f"Reenvía el enlace para reintentar."
+                        )
+                        continue
 
-                # ✅ Solo marcar como procesado si se envió el resumen con éxito y aprobó verificación
-                sent_ok = tg_send_long(chat_id, cleaned)
-                if sent_ok:
-                    _processed_ids.add(video_id)
-                    _failed_ids.pop(video_id, None)
-                    if len(_processed_ids) > _MAX_PROCESSED:
-                        _processed_ids.clear()
-                    log.info(f"Resumen enviado ({len(cleaned)} chars)")
-                else:
-                    _failed_ids[video_id] = True
-                    _fifo_purge(_failed_ids, _MAX_FAILED)
-                    log.error(f"Fallo al enviar resumen por Telegram para {video_id}")
+                    # ✅ Solo marcar como procesado si se envió el resumen con éxito y aprobó verificación
+                    sent_ok = tg_send_long(chat_id, cleaned)
+                    if sent_ok:
+                        _processed_ids.add(video_id)
+                        _failed_ids.pop(video_id, None)
+                        if len(_processed_ids) > _MAX_PROCESSED:
+                            _processed_ids.clear()
+                        log.info(f"Resumen enviado ({len(cleaned)} chars)")
+                    else:
+                        _failed_ids[video_id] = True
+                        _fifo_purge(_failed_ids, _MAX_FAILED)
+                        log.error(f"Fallo al enviar resumen por Telegram para {video_id}")
 
         except requests.exceptions.Timeout:
             continue
