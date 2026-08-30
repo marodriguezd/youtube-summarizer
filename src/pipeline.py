@@ -7,17 +7,21 @@ import os
 import sys
 
 try:
-    from .transcriber import fetch_transcript, extract_video_id
+    from .config import load_env
+    from .transcriber import fetch_transcript, extract_video_id, note_login
     from .summarizer import call_gemini
 except ImportError:
-    from src.transcriber import fetch_transcript, extract_video_id
+    from src.config import load_env
+    from src.transcriber import fetch_transcript, extract_video_id, note_login
     from src.summarizer import call_gemini
 
 
 def run_pipeline(url: str, output: str = None):
+    load_env()
+    note_login()
     api_key = os.environ.get("GOOGLE_API_KEY")
     if not api_key:
-        print("ERROR: GOOGLE_API_KEY no configurada.", file=sys.stderr)
+        print("ERROR: GOOGLE_API_KEY no configurada. Ejecuta: python run.py setup", file=sys.stderr)
         sys.exit(1)
 
     video_id = extract_video_id(url)

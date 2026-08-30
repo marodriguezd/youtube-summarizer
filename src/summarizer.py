@@ -115,7 +115,8 @@ def verify_summary(summary: str) -> tuple[bool, list[str]]:
 
 # Modelo Gemini exclusivo configurable vía .env (por defecto: gemini-3.5-flash-lite)
 DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
-MODELS_TO_TRY = [DEFAULT_GEMINI_MODEL]
+FALLBACK_MODELS = ["gemini-flash-lite-latest", "gemini-3.5-flash"]
+MODELS_TO_TRY = [DEFAULT_GEMINI_MODEL] + [m for m in FALLBACK_MODELS if m != DEFAULT_GEMINI_MODEL]
 
 
 class GeminiModelUnavailable(Exception):
