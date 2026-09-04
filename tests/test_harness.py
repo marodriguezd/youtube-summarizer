@@ -507,12 +507,25 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
         mock_tg_send.return_value = True
 
         with TelegramProgressTicker(chat_id=9999, interval=0.1):
-            time.sleep(0.35)
+            time.sleep(0.4)
 
         self.assertGreaterEqual(mock_tg_send.call_count, 2)
         args, _ = mock_tg_send.call_args_list[0]
         self.assertEqual(args[0], 9999)
         self.assertIn("transcurridos", args[1])
+
+    @patch("src.bot.tg_send")
+    def test_telegram_progress_ticker_does_not_loop_infinitely(self, mock_tg_send):
+        import time
+        from src.bot import TelegramProgressTicker
+        mock_tg_send.return_value = True
+
+        # With interval 0.05, in 0.4s it would attempt 8 ticks if looping,
+        # but capped at 4 (len(messages)) it must terminate and never loop
+        with TelegramProgressTicker(chat_id=9999, interval=0.05):
+            time.sleep(0.4)
+
+        self.assertEqual(mock_tg_send.call_count, 4)
 
 
 if __name__ == "__main__":

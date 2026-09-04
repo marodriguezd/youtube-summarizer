@@ -39,9 +39,10 @@ _MAX_FAILED = 200     # más permisivo que _MAX_PROCESSED: los fallos son útile
 class TelegramProgressTicker:
     """Hilo de segundo plano que envía mensajes de estado a Telegram cada 10s mientras se procesa un vídeo."""
 
-    def __init__(self, chat_id: int, interval: float = 10.0):
+    def __init__(self, chat_id: int, interval: float = 10.0, max_ticks: int | None = None):
         self.chat_id = chat_id
         self.interval = interval
+        self.max_ticks = max_ticks
         self._stop_event = threading.Event()
         self._thread = None
         self._start_time = 0
@@ -67,13 +68,16 @@ class TelegramProgressTicker:
     def _run(self):
         count = 0
         messages = [
-            "⚙️ El procesamiento sigue en marcha, afinando el resumen con Gemini 3.5 Flash Lite...",
+            "⚙️ El procesamiento sigue en marcha, generando el resumen...",
             "⚙️ Sigo trabajando en tu resumen, verificando la estructura...",
             "⚙️ Generando detalles y formateando la respuesta...",
             "⚙️ El proceso está tomando un poco más de tiempo de lo habitual, sigo en ello...",
         ]
+        max_limit = self.max_ticks if self.max_ticks is not None else len(messages)
         while not self._stop_event.wait(self.interval):
             if self._stop_event.is_set():
+                break
+            if count >= max_limit:
                 break
             elapsed = int(time.time() - self._start_time)
             msg_text = messages[count % len(messages)]

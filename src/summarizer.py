@@ -113,10 +113,14 @@ def verify_summary(summary: str) -> tuple[bool, list[str]]:
     return is_valid, errors
 
 
-# Modelo Gemini exclusivo configurable vía .env (por defecto: gemini-3.5-flash-lite)
-DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
-FALLBACK_MODELS = ["gemini-flash-lite-latest", "gemini-3.5-flash"]
-MODELS_TO_TRY = [DEFAULT_GEMINI_MODEL] + [m for m in FALLBACK_MODELS if m != DEFAULT_GEMINI_MODEL]
+# Modelo Gemini primario configurable vía .env (por defecto: gemini-3.1-flash-lite)
+DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
+FALLBACK_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-3.5-flash",
+]
+MODELS_TO_TRY = list(dict.fromkeys([DEFAULT_GEMINI_MODEL] + FALLBACK_MODELS))
 
 
 class GeminiModelUnavailable(Exception):
@@ -227,7 +231,7 @@ def _call_gemini_single_model(model: str, transcript: str, video_url: str, api_k
         for http_attempt in range(1, 4):
             try:
                 import requests
-                resp = requests.post(url, json=payload, timeout=120)
+                resp = requests.post(url, json=payload, timeout=45)
                 if resp.status_code == 404:
                     raise GeminiModelUnavailable(model)
                 resp.raise_for_status()
