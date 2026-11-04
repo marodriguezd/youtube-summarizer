@@ -10,6 +10,7 @@ import re
 import time
 import logging
 from urllib.parse import urlparse, parse_qs
+import requests
 
 log = logging.getLogger("transcriber")
 
@@ -44,7 +45,6 @@ def note_login(force: bool = False) -> bool:
     if not force and NOTE_SESSION is not None and (now - NOTE_TOKEN_TIME) < 1500:
         return True
     try:
-        import requests
         email = os.environ.get("NG_EMAIL")
         password = os.environ.get("NG_PASSWORD")
         if not email or not password:
@@ -73,26 +73,29 @@ def note_login(force: bool = False) -> bool:
         return False
 
 
+def _extract_from_tracks(lang_dict: dict) -> str | None:
+    if not isinstance(lang_dict, dict):
+        return None
+    for track in ("custom", "default", "auto"):
+        segs = lang_dict.get(track, [])
+        if segs:
+            texts = [s.get("text", "") for s in segs if isinstance(s, dict)]
+            if texts:
+                return " ".join(texts)
+    return None
+
+
 def _parse_note_transcript(data: dict) -> str | None:
     transcripts = data.get("data", {}).get("transcripts", {})
     if not isinstance(transcripts, dict):
         return None
     for lang in ("es", "es-ES", "es-419", "en", "en-US", "en-GB"):
         if lang in transcripts:
-            for track in ("custom", "default", "auto"):
-                segs = transcripts[lang].get(track, [])
-                if segs:
-                    texts = [s.get("text", "") for s in segs if isinstance(s, dict)]
-                    if texts:
-                        return " ".join(texts)
+            result = _extract_from_tracks(transcripts[lang])
+            if result:
+                return result
     first_lang = next(iter(transcripts.values()), {})
-    for track in ("custom", "default", "auto"):
-        segs = first_lang.get(track, [])
-        if segs:
-            texts = [s.get("text", "") for s in segs if isinstance(s, dict)]
-            if texts:
-                return " ".join(texts)
-    return None
+    return _extract_from_tracks(first_lang)
 
 
 def _extract_texts(transcript) -> list[str]:
@@ -121,7 +124,6 @@ def fetch_transcript(video_id: str) -> str | None:
         if not note_login(force=(attempt > 0)):
             break
         try:
-            import requests
             url = "https://notegpt.io/api/v2/video-transcript"
             params = {"platform": "youtube", "video_id": video_id}
             r = NOTE_SESSION.get(url, params=params, timeout=30)
@@ -155,12 +157,7 @@ def fetch_transcript(video_id: str) -> str | None:
             try:
                 sel = tl.find_transcript([lang])
                 transcript = sel.fetch()
-                texts = []
-                for t in transcript:
-                    if isinstance(t, dict):
-                        texts.append(t.get("text", ""))
-                    elif hasattr(t, "text"):
-                        texts.append(t.text)
+                texts = _extract_texts(transcript)
                 if texts:
                     return " ".join(texts)
             except Exception:
@@ -177,7 +174,7 @@ def fetch_transcript(video_id: str) -> str | None:
             texts = _extract_texts(raw)
             if texts:
                 return " ".join(texts)
-        return None     # agotados todos los idiomas disponibles
+        return None
     except ImportError:
         log.warning("youtube-transcript-api no disponible")
         return None

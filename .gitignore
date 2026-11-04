@@ -6,3 +6,4 @@ logs/
 venv/
 .omg/
 .opencode/
+.agents/

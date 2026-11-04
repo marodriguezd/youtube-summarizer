@@ -407,13 +407,14 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
         self.assertEqual(payload["text"], markdown_text)
         self.assertNotIn("parse_mode", payload)
 
+    @patch("src.bot.note_login")
     @patch("src.bot.tg_send")
     @patch("src.bot.tg_send_long")
     @patch("src.bot.fetch_transcript")
     @patch("src.bot.call_gemini")
     @patch("requests.get")
     def test_only_valid_summaries_are_sent(
-        self, mock_get, mock_call_gemini, mock_fetch, mock_tg_send_long, mock_tg_send
+        self, mock_get, mock_call_gemini, mock_fetch, mock_tg_send_long, mock_tg_send, mock_note_login
     ):
         from src.bot import main as bot_main
         import src.bot as bot_mod
@@ -453,13 +454,14 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
         mock_tg_send_long.assert_called_once_with(12345, clean_result(valid_summary))
         self.assertIn("dQw4w9WgXcQ", bot_mod._processed_ids)
 
+    @patch("src.bot.note_login")
     @patch("src.bot.tg_send")
     @patch("src.bot.tg_send_long")
     @patch("src.bot.fetch_transcript")
     @patch("src.bot.call_gemini")
     @patch("requests.get")
     def test_invalid_summary_rejected_and_not_sent(
-        self, mock_get, mock_call_gemini, mock_fetch, mock_tg_send_long, mock_tg_send
+        self, mock_get, mock_call_gemini, mock_fetch, mock_tg_send_long, mock_tg_send, mock_note_login
     ):
         import os
         from src.bot import main as bot_main
@@ -520,12 +522,187 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
         from src.bot import TelegramProgressTicker
         mock_tg_send.return_value = True
 
-        # With interval 0.05, in 0.4s it would attempt 8 ticks if looping,
-        # but capped at 4 (len(messages)) it must terminate and never loop
-        with TelegramProgressTicker(chat_id=9999, interval=0.05):
+        # With interval 0.05 and max_ticks=4, it terminates after 4 ticks
+        with TelegramProgressTicker(chat_id=9999, interval=0.05, max_ticks=4):
             time.sleep(0.4)
 
         self.assertEqual(mock_tg_send.call_count, 4)
+
+
+class TestMessageChunkingAndDiscordFormatting(unittest.TestCase):
+    """Pruebas de división semántica <= 1900 caracteres para Discord (R4)."""
+
+    def test_chunk_under_1900_chars(self):
+        from src.bot import chunk_message
+        text = "📊 **Título**\n\n### 🚨 Punto principal\n- Idea 1\n- Idea 2"
+        chunks = chunk_message(text, max_len=1900)
+        self.assertEqual(len(chunks), 1)
+        self.assertEqual(chunks[0], text)
+
+    def test_chunk_exact_1900_chars(self):
+        from src.bot import chunk_message
+        text = "a" * 1900
+        chunks = chunk_message(text, max_len=1900)
+        self.assertEqual(len(chunks), 1)
+        self.assertEqual(len(chunks[0]), 1900)
+
+    def test_chunk_1901_chars_splits_cleanly(self):
+        from src.bot import chunk_message
+        part1 = "a" * 1000
+        part2 = "b" * 901
+        text = f"{part1}\n\n{part2}"
+        chunks = chunk_message(text, max_len=1900)
+        self.assertEqual(len(chunks), 2)
+        for c in chunks:
+            self.assertLessEqual(len(c), 1900)
+        self.assertEqual(chunks[0], part1)
+        self.assertEqual(chunks[1], part2)
+
+    def test_chunk_splits_at_section_headers(self):
+        from src.bot import chunk_message
+        section1 = "📊 **Título**\n\n" + "Palabra " * 150
+        section2 = "### 🚨 Punto principal\n\n" + "Detalle " * 100
+        section3 = "### 💡 Implicaciones\n\n" + "Efecto " * 100
+        text = f"{section1}\n\n{section2}\n\n{section3}"
+        chunks = chunk_message(text, max_len=1900)
+        self.assertGreaterEqual(len(chunks), 2)
+        for c in chunks:
+            self.assertLessEqual(len(c), 1900)
+        self.assertTrue(any(c.startswith("### 🚨") or c.startswith("### 💡") for c in chunks[1:]))
+
+    def test_chunk_preserves_code_fences(self):
+        from src.bot import chunk_message
+        long_code = "```python\n" + ("print('hello world')\n" * 120) + "```"
+        chunks = chunk_message(long_code, max_len=1900)
+        self.assertGreaterEqual(len(chunks), 2)
+        for c in chunks:
+            self.assertLessEqual(len(c), 1900)
+            self.assertEqual(c.count("```") % 2, 0, f"Unbalanced code fences in chunk: {c}")
+
+    def test_chunk_unbroken_long_token(self):
+        from src.bot import chunk_message
+        long_token = "x" * 2500
+        chunks = chunk_message(long_token, max_len=1900)
+        self.assertEqual(len(chunks), 2)
+        self.assertEqual(len(chunks[0]), 1895)
+        self.assertEqual(len(chunks[1]), 605)
+        for c in chunks:
+            self.assertLessEqual(len(c), 1900)
+
+    @patch("src.bot.tg_send")
+    def test_tg_send_long_all_messages_under_1900(self, mock_send):
+        from src.bot import tg_send_long
+        mock_send.return_value = 100
+        long_text = "### Sección\n\n" + ("Información importante. " * 120)
+        ok = tg_send_long(12345, long_text)
+        self.assertTrue(ok)
+        self.assertGreaterEqual(mock_send.call_count, 2)
+        for call in mock_send.call_args_list:
+            sent_text = call[0][1]
+            self.assertLessEqual(len(sent_text), 1900)
+
+
+class TestProgressTickerInPlace(unittest.TestCase):
+    """Pruebas de actualización de progreso in-place vía tg_edit y TelegramProgressTicker (R3)."""
+
+    @patch("requests.post")
+    def test_tg_send_returns_message_id(self, mock_post):
+        from src.bot import tg_send
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = {"ok": True, "result": {"message_id": 4242}}
+        mock_post.return_value = mock_resp
+
+        msg_id = tg_send(999, "Test message")
+        self.assertEqual(msg_id, 4242)
+
+    @patch("requests.post")
+    def test_tg_send_returns_none_on_failure(self, mock_post):
+        from src.bot import tg_send
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = {"ok": False, "description": "Forbidden"}
+        mock_post.return_value = mock_resp
+
+        msg_id = tg_send(999, "Test message")
+        self.assertIsNone(msg_id)
+
+    @patch("requests.post")
+    def test_tg_edit_calls_edit_message_text(self, mock_post):
+        from src.bot import tg_edit
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = {"ok": True, "result": {"message_id": 123}}
+        mock_post.return_value = mock_resp
+
+        ok = tg_edit(12345, 678, "Nuevo texto", parse_mode="HTML")
+        self.assertTrue(ok)
+        self.assertIn("editMessageText", mock_post.call_args[0][0])
+        payload = mock_post.call_args[1]["json"]
+        self.assertEqual(payload["chat_id"], 12345)
+        self.assertEqual(payload["message_id"], 678)
+        self.assertEqual(payload["text"], "Nuevo texto")
+
+    @patch("requests.post")
+    def test_tg_edit_handles_not_modified_error(self, mock_post):
+        from src.bot import tg_edit
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = {
+            "ok": False,
+            "error_code": 400,
+            "description": "Bad Request: message is not modified: specified new message content and text are exactly the same as a current content and text of the message",
+        }
+        mock_post.return_value = mock_resp
+
+        ok = tg_edit(12345, 678, "Texto idéntico")
+        self.assertTrue(ok)
+
+    @patch("src.bot.tg_edit")
+    def test_progress_ticker_in_place_edit(self, mock_edit):
+        from src.bot import TelegramProgressTicker
+        mock_edit.return_value = True
+
+        ticker = TelegramProgressTicker(chat_id=12345, message_id=888, interval=10.0)
+        res = ticker.tick(elapsed=20, count=1)
+        self.assertTrue(res)
+        mock_edit.assert_called_once()
+        args = mock_edit.call_args[0]
+        self.assertEqual(args[0], 12345)
+        self.assertEqual(args[1], 888)
+        self.assertIn("20s transcurridos", args[2])
+
+    @patch("src.bot.tg_send")
+    def test_progress_ticker_fallback_when_no_message_id(self, mock_send):
+        from src.bot import TelegramProgressTicker
+        mock_send.return_value = 1
+
+        ticker = TelegramProgressTicker(chat_id=12345, message_id=None, interval=10.0)
+        res = ticker.tick(elapsed=10, count=0)
+        self.assertTrue(res)
+        mock_send.assert_called_once()
+        args = mock_send.call_args[0]
+        self.assertEqual(args[0], 12345)
+        self.assertIn("10s transcurridos", args[1])
+
+
+class TestModelConfigAndPromptPreservation(unittest.TestCase):
+    """Pruebas de configuración de modelo Gemini (R2) y preservación del prompt."""
+
+    def test_gemini_model_configuration(self):
+        from src.summarizer import DEFAULT_GEMINI_MODEL, MODELS_TO_TRY
+        self.assertEqual(DEFAULT_GEMINI_MODEL, "gemini-3.5-flash-lite")
+        self.assertEqual(MODELS_TO_TRY[0], "gemini-3.5-flash-lite")
+        self.assertIn("gemini-flash-lite-latest", MODELS_TO_TRY)
+        self.assertIn("gemini-3.5-flash", MODELS_TO_TRY)
+        self.assertIn("gemini-3.1-flash-lite", MODELS_TO_TRY)
+
+    def test_prompt_preserves_tuned_structure(self):
+        from src.summarizer import SUMMARIZER_PROMPT
+        self.assertIn("Actúa como expert_summarizer", SUMMARIZER_PROMPT)
+        self.assertIn("📊 **Título descriptivo**", SUMMARIZER_PROMPT)
+        self.assertIn("### 🚨 Punto principal", SUMMARIZER_PROMPT)
+        self.assertIn("### 💡 Implicaciones", SUMMARIZER_PROMPT)
+        self.assertIn("### 🎯 Conclusión", SUMMARIZER_PROMPT)
+        self.assertIn("[Video completo](link_placeholder)", SUMMARIZER_PROMPT)
+        self.assertIn("TRANSCRIPCIÓN DEL VIDEO:\n{transcript}", SUMMARIZER_PROMPT)
+        self.assertIn("VIDEO_URL: {video_url}", SUMMARIZER_PROMPT)
 
 
 if __name__ == "__main__":

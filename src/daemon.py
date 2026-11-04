@@ -22,7 +22,7 @@ BOT_LOG = LOG_DIR / "bot.log"
 PROJECT_ROOT = get_env_path().parent
 
 # Health-check: tras lanzar el bot, esperamos hasta que escriba "Bot iniciado" al log
-# Y que su proceso siga vivo. Evita falsos positivos tipo "✅" cuando el bot ya murió.
+# Y que su proceso siga vivo para evitar falsos positivos cuando el bot ya murió.
 HEALTH_CHECK_TIMEOUT = 30    # segundos máximos
 HEALTH_CHECK_INTERVAL = 1    # cada cuánto re-leer el log
 
@@ -79,9 +79,7 @@ def _wait_for_healthy(pid: int) -> bool:
             with open(BOT_LOG, "rb") as f:
                 f.seek(0, os.SEEK_END)
                 size = f.tell()
-                # FIX (cold-start): si log < 4KB, max(0, ...) cae a 0 y leemos desde el
-                # inicio del archivo. Sin esto, f.read() leía "" porque el puntero
-                # quedaba al final y "_wait_for_healthy" timeoutaba en 30s exactos.
+                # Leer desde el inicio si el log tiene menos de 4KB para evitar leer EOF
                 f.seek(max(0, size - tail_size))
                 tail = f.read().decode("utf-8", errors="replace")
             if "Bot iniciado" in tail:

@@ -9,8 +9,18 @@ import re
 import time
 import logging
 import unicodedata
+import requests
 
 log = logging.getLogger("summarizer")
+
+VALID_END_CHARS = frozenset({
+    '.', '!', '?', ')', ']', '"', "'", '*', '_', '~', '`', '>', '/', '}', ':', '%', '$', '€', ';', '-',
+    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'
+})
+TRUNCATED_CONNECTORS = frozenset({
+    "y", "o", "e", "u", "de", "del", "el", "la", "los", "las", "un", "una", "unos", "unas",
+    "con", "para", "por", "que", "como", "sin", "sobre", "tras"
+})
 
 
 def clean_result(result: str) -> str:
@@ -48,21 +58,20 @@ def verify_summary(summary: str) -> tuple[bool, list[str]]:
     errors = []
     cleaned = clean_result(summary)
 
-    # 1. Length Gate (Strictly <= 1900 chars)
+    # Length gate (strictly <= 1900 chars)
     MAX_CHARS = 1900
     char_count = len(cleaned)
     if char_count > MAX_CHARS:
         errors.append(f"Excede el límite de {MAX_CHARS} caracteres ({char_count} > {MAX_CHARS})")
 
-    # 2. Completeness Gate
-    # 2a. Title check (requires first non-empty line to be a title line, not starting with ### section headers or list bullets)
+    # Title check
     lines = [l.strip() for l in cleaned.splitlines() if l.strip()]
     first_line = lines[0] if lines else ""
     has_title = bool(first_line) and not first_line.startswith("###") and not first_line.startswith("- ") and not first_line.startswith("* ") and not first_line.startswith("1.")
     if not has_title:
         errors.append("Falta el título descriptivo o encabezado principal (ej. 📊 **Título**)")
 
-    # 2b. Key points section check (requires key points header line)
+    # Key points section check
     has_key_points = bool(re.search(
         r'^\s*(?:###|##|\*\*)\s*.*(?:🚨|💡|📌|🧠|🔑|⚡|🔍|📑|Punto|Puntos|Clave|Claves|Principal|Principales|Idea|Ideas|Implicaciones|An[aá]lisis|Hallazgos|Destacados|Contenido|Informaci[oó]n|Insight|Insights|Aspecto|Aspectos|Tema|Temas|Lecci[oó]n|Lecciones|Concepto|Conceptos|Nota|Notas|Detalle|Detalles|Importante|Importantes)',
         cleaned, re.IGNORECASE | re.MULTILINE
@@ -70,7 +79,7 @@ def verify_summary(summary: str) -> tuple[bool, list[str]]:
     if not has_key_points:
         errors.append("Falta la sección de puntos principales (ej. ### 🚨 Punto principal)")
 
-    # 2c. Conclusion section check (requires conclusion header line)
+    # Conclusion section check
     has_conclusion = bool(re.search(
         r'^\s*(?:###|##|\*\*)\s*.*(?:🎯|🏁|📝|🎬|Conclusi[oó]n|Conclusiones|Resumen|S[ií]ntesis|Final|Finales|Cierre|Concluir|Definitiv[oa]|Resultado|Resultados|Takeaway|Takeaways|Recomendaci[oó]n|Recomendaciones|Balance|Moraleja)',
         cleaned, re.IGNORECASE | re.MULTILINE
@@ -78,16 +87,16 @@ def verify_summary(summary: str) -> tuple[bool, list[str]]:
     if not has_conclusion:
         errors.append("Falta la sección de conclusión (ej. ### 🎯 Conclusión)")
 
-    # 2d. Footer link check
+    # Footer link check
     has_footer = bool(re.search(r'V[ií]deo\s+completo|link_placeholder|https?://(?:www\.)?(?:youtube\.com|youtu\.be)', cleaned, re.IGNORECASE))
     if not has_footer:
         errors.append("Falta el enlace final de 'Video completo'")
 
-    # 2e. Codeblock closure check
+    # Code block closure check
     if cleaned.count("```") % 2 != 0:
         errors.append("Bloque de código sin cerrar (número impar de ```)")
 
-    # 2f. Truncated sentence check
+    # Truncated sentence check
     stripped = cleaned.strip()
     if stripped:
         if stripped.endswith("...") or stripped.endswith("…"):
@@ -95,7 +104,6 @@ def verify_summary(summary: str) -> tuple[bool, list[str]]:
         else:
             is_ending_url = bool(re.search(r'https?://[^\s)]+$', stripped))
             if not is_ending_url:
-                VALID_END_CHARS = {'.', '!', '?', ')', ']', '"', "'", '*', '_', '~', '`', '>', '/', '}', ':', '%', '$', '€', ';', '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'}
                 last_char = stripped[-1]
                 last_char_cat = unicodedata.category(last_char)
                 is_valid_end = last_char_cat[0] in ('P', 'S', 'N') or last_char in VALID_END_CHARS
@@ -105,7 +113,6 @@ def verify_summary(summary: str) -> tuple[bool, list[str]]:
                 last_word_match = re.search(r'\b([a-zA-ZáéíóúñÁÉÍÓÚÑ]+)[^\w\s]*$', stripped)
                 if last_word_match:
                     last_word = last_word_match.group(1).lower()
-                    TRUNCATED_CONNECTORS = {"y", "o", "e", "u", "de", "del", "el", "la", "los", "las", "un", "una", "unos", "unas", "con", "para", "por", "que", "como", "sin", "sobre", "tras"}
                     if last_word in TRUNCATED_CONNECTORS and last_char not in {')', ']', '"', "'"}:
                         errors.append(f"El resumen termina abruptamente con el conector '{last_word}'")
 
@@ -113,12 +120,12 @@ def verify_summary(summary: str) -> tuple[bool, list[str]]:
     return is_valid, errors
 
 
-# Modelo Gemini primario configurable vía .env (por defecto: gemini-3.1-flash-lite)
-DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
+# Modelo Gemini primario configurable vía .env (por defecto: gemini-3.5-flash-lite)
+DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 FALLBACK_MODELS = [
-    "gemini-3.5-flash-lite",
     "gemini-flash-lite-latest",
     "gemini-3.5-flash",
+    "gemini-3.1-flash-lite",
 ]
 MODELS_TO_TRY = list(dict.fromkeys([DEFAULT_GEMINI_MODEL] + FALLBACK_MODELS))
 
@@ -230,7 +237,6 @@ def _call_gemini_single_model(model: str, transcript: str, video_url: str, api_k
         result = None
         for http_attempt in range(1, 4):
             try:
-                import requests
                 resp = requests.post(url, json=payload, timeout=45)
                 if resp.status_code == 404:
                     raise GeminiModelUnavailable(model)

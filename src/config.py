@@ -34,13 +34,20 @@ FIELDS = {
         "secret": True,
         "help": "Opcional — contraseña de NoteGPT",
     },
+    "GEMINI_MODEL": {
+        "label": "Gemini Model",
+        "required": False,
+        "secret": False,
+        "help": "Opcional — modelo primario (defecto: gemini-3.5-flash-lite)",
+    },
 }
 
 
-def load_env():
-    """Carga .env en os.environ si existe y las vars no están ya definidas."""
+def _parse_env_file() -> dict[str, str]:
+    """Lee y parsea pares clave=valor desde ENV_PATH si existe."""
+    data = {}
     if not ENV_PATH.exists():
-        return
+        return data
     with open(ENV_PATH) as f:
         for line in f:
             line = line.strip()
@@ -48,21 +55,19 @@ def load_env():
                 k, v = line.split("=", 1)
                 v = v.strip().strip("\"'")
                 if v:
-                    os.environ.setdefault(k.strip(), v)
+                    data[k.strip()] = v
+    return data
+
+
+def load_env():
+    """Carga .env en os.environ si existe y las vars no están ya definidas."""
+    for k, v in _parse_env_file().items():
+        os.environ.setdefault(k, v)
 
 
 def get_creds() -> dict:
     """Lee credenciales actuales (desde .env + os.environ)."""
-    creds = {}
-    if ENV_PATH.exists():
-        with open(ENV_PATH) as f:
-            for line in f:
-                line = line.strip()
-                if line and not line.startswith("#") and "=" in line:
-                    k, v = line.split("=", 1)
-                    v = v.strip().strip("\"'")
-                    if v:
-                        creds[k.strip()] = v
+    creds = _parse_env_file()
     for key in FIELDS:
         env_val = os.environ.get(key)
         if env_val:
@@ -72,14 +77,7 @@ def get_creds() -> dict:
 
 def save_creds(creds: dict):
     """Guarda credenciales en .env."""
-    current = {}
-    if ENV_PATH.exists():
-        with open(ENV_PATH) as f:
-            for line in f:
-                line = line.strip()
-                if line and not line.startswith("#") and "=" in line:
-                    k, v = line.split("=", 1)
-                    current[k.strip()] = v
+    current = _parse_env_file()
     current.update(creds)
     with open(ENV_PATH, "w") as f:
         for key in FIELDS:

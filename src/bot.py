@@ -12,6 +12,7 @@ import signal
 import logging
 import threading
 from pathlib import Path
+import requests
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 log = logging.getLogger("bot")
@@ -37,10 +38,17 @@ _MAX_FAILED = 200     # más permisivo que _MAX_PROCESSED: los fallos son útile
 
 
 class TelegramProgressTicker:
-    """Hilo de segundo plano que envía mensajes de estado a Telegram cada 10s mientras se procesa un vídeo."""
+    """Hilo de segundo plano que actualiza el estado en Telegram cada 10s mientras se procesa un vídeo."""
 
-    def __init__(self, chat_id: int, interval: float = 10.0, max_ticks: int | None = None):
+    def __init__(
+        self,
+        chat_id: int,
+        message_id: int | None = None,
+        interval: float = 10.0,
+        max_ticks: int | None = None,
+    ):
         self.chat_id = chat_id
+        self.message_id = message_id
         self.interval = interval
         self.max_ticks = max_ticks
         self._stop_event = threading.Event()
@@ -65,36 +73,37 @@ class TelegramProgressTicker:
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=1.0)
 
-    def _run(self):
-        count = 0
+    def tick(self, elapsed: int, count: int = 0) -> bool:
+        """Emite una actualización de progreso editando el mensaje en su lugar o enviando uno nuevo."""
         messages = [
             "⚙️ El procesamiento sigue en marcha, generando el resumen...",
             "⚙️ Sigo trabajando en tu resumen, verificando la estructura...",
             "⚙️ Generando detalles y formateando la respuesta...",
             "⚙️ El proceso está tomando un poco más de tiempo de lo habitual, sigo en ello...",
         ]
-        max_limit = self.max_ticks if self.max_ticks is not None else len(messages)
+        msg_text = messages[count % len(messages)]
+        text = f"{msg_text} ({elapsed}s transcurridos)"
+        if self.message_id is not None:
+            return tg_edit(self.chat_id, self.message_id, text)
+        return bool(tg_send(self.chat_id, text))
+
+    def _run(self):
+        count = 0
         while not self._stop_event.wait(self.interval):
             if self._stop_event.is_set():
                 break
-            if count >= max_limit:
+            if self.max_ticks is not None and count >= self.max_ticks:
                 break
             elapsed = int(time.time() - self._start_time)
-            msg_text = messages[count % len(messages)]
-            text = f"{msg_text} ({elapsed}s transcurridos)"
             try:
-                tg_send(self.chat_id, text)
+                self.tick(elapsed, count)
             except Exception as e:
-                log.warning(f"Error enviando mensaje de progreso a Telegram: {e}")
+                log.warning(f"Error actualizando progreso en Telegram: {e}")
             count += 1
 
 
 def _fifo_purge(d: dict, max_size: int) -> None:
-    """Borra los más viejos (FIFO) hasta que len(d) <= max_size. O(1) amortizado.
-
-    Aplicada SOLO a _failed_ids. _processed_ids conserva el clear-on-overflow legacy
-    por compatibilidad con comportamiento en producción.
-    """
+    """Borra los más viejos (FIFO) hasta que len(d) <= max_size. O(1) amortizado."""
     while len(d) > max_size:
         d.pop(next(iter(d)))
 
@@ -112,8 +121,8 @@ signal.signal(signal.SIGINT, _signal_handler)
 log.info("Bot iniciado")
 
 
-def tg_send(chat_id: int, text: str, parse_mode: str | None = "HTML"):
-    import requests
+def tg_send(chat_id: int, text: str, parse_mode: str | None = "HTML") -> int | None:
+    """Envía un mensaje por Telegram y devuelve su message_id si tiene éxito, o None si falla."""
     url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
     try:
         payload = {
@@ -124,19 +133,148 @@ def tg_send(chat_id: int, text: str, parse_mode: str | None = "HTML"):
         if parse_mode is not None:
             payload["parse_mode"] = parse_mode
         resp = requests.post(url, json=payload, timeout=15)
-        return resp.json().get("ok", False)
+        data = resp.json()
+        if data.get("ok"):
+            msg_id = data.get("result", {}).get("message_id")
+            return msg_id if isinstance(msg_id, int) else 1
+        return None
     except Exception as e:
         log.warning(f"sendMessage error: {e}")
+        return None
+
+
+def tg_edit(chat_id: int, message_id: int, text: str, parse_mode: str | None = "HTML") -> bool:
+    """Edita un mensaje existente en su lugar vía editMessageText."""
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/editMessageText"
+    try:
+        payload = {
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "text": text,
+            "disable_web_page_preview": True,
+        }
+        if parse_mode is not None:
+            payload["parse_mode"] = parse_mode
+        resp = requests.post(url, json=payload, timeout=15)
+        data = resp.json()
+        if data.get("ok"):
+            return True
+        description = data.get("description", "")
+        if "message is not modified" in description.lower():
+            return True
+        log.warning(f"editMessageText API error: {description}")
+        return False
+    except Exception as e:
+        log.warning(f"editMessageText error: {e}")
         return False
 
 
-def tg_send_long(chat_id: int, text: str, parse_mode: str | None = None) -> bool:
-    max_len = 4000
+def chunk_message(text: str, max_len: int = 1900) -> list[str]:
+    """
+    Divide un mensaje en fragmentos donde cada uno es <= max_len (defecto 1900 para Discord).
+    Prioriza cortes en:
+    1. Encabezados markdown (\\n\\n###  o \\n\\n## )
+    2. Párrafos (\\n\\n)
+    3. Saltos de línea (\\n)
+    4. Fin de oraciones (. , ! , ? )
+    5. Espacios (' ')
+    6. Corte forzado si no hay delimitadores
+    Mantiene balanceados los bloques de código (```) entre fragmentos.
+    """
+    if not text:
+        return [""]
     if len(text) <= max_len:
-        return tg_send(chat_id, text, parse_mode=parse_mode)
+        return [text]
+
+    chunks = []
+    remaining = text
+    in_code_block = False
+
+    while remaining:
+        prefix = "```\n" if in_code_block else ""
+        if len(prefix) + len(remaining) <= max_len:
+            chunks.append(prefix + remaining)
+            break
+
+        reserve_close = 5
+        available = max_len - len(prefix) - reserve_close
+        if available <= 0:
+            available = max_len - len(prefix)
+
+        target_slice = remaining[:available]
+
+        split_idx = -1
+        split_len = 0
+        for pattern in ("\n\n### ", "\n\n## "):
+            pos = target_slice.rfind(pattern)
+            if pos > 0:
+                split_idx = pos
+                split_len = 2
+                break
+
+        if split_idx == -1:
+            pos = target_slice.rfind("\n\n")
+            if pos > 0:
+                split_idx = pos
+                split_len = 2
+
+        if split_idx == -1:
+            pos = target_slice.rfind("\n")
+            if pos > 0:
+                split_idx = pos
+                split_len = 1
+
+        if split_idx == -1:
+            best_p = -1
+            for punct in (". ", "! ", "? "):
+                p = target_slice.rfind(punct)
+                if p > best_p:
+                    best_p = p
+            if best_p > 0:
+                split_idx = best_p + 1
+                split_len = 1
+
+        if split_idx == -1:
+            pos = target_slice.rfind(" ")
+            if pos > 0:
+                split_idx = pos
+                split_len = 1
+
+        if split_idx <= 0:
+            split_idx = available
+            split_len = 0
+
+        head = remaining[:split_idx]
+        tail = remaining[split_idx + split_len:]
+
+        code_fence_count = head.count("```")
+        if code_fence_count % 2 == 1:
+            in_code_block = not in_code_block
+
+        chunk = prefix + head
+        if in_code_block:
+            chunk += "\n```"
+
+        chunks.append(chunk)
+        remaining = tail
+
+    verified_chunks = []
+    for c in chunks:
+        if len(c) <= max_len:
+            verified_chunks.append(c)
+        else:
+            for sub in range(0, len(c), max_len):
+                verified_chunks.append(c[sub:sub + max_len])
+
+    return verified_chunks
+
+
+def tg_send_long(chat_id: int, text: str, parse_mode: str | None = None) -> bool:
+    """Envía texto dividiéndolo en fragmentos limpios de máximo 1900 caracteres."""
+    chunks = chunk_message(text, max_len=1900)
     success = True
-    for i in range(0, len(text), max_len):
-        ok = tg_send(chat_id, text[i:i+max_len], parse_mode=parse_mode)
+    for chunk in chunks:
+        ok = tg_send(chat_id, chunk, parse_mode=parse_mode)
         if not ok:
             success = False
         time.sleep(0.3)
@@ -144,7 +282,6 @@ def tg_send_long(chat_id: int, text: str, parse_mode: str | None = None) -> bool
 
 
 def main():
-    import requests
 
     try:
         from .config import load_env
@@ -237,7 +374,7 @@ def main():
                     tg_send(chat_id, "❌ No pude extraer el ID del video.")
                     continue
 
-                # 🛡️ Control de duplicados: solo bloquea IDs EXITOSOS, no fallidos.
+                # Control de duplicados: solo bloquea IDs EXITOSOS, no fallidos.
                 # Si el video ya se procesó con éxito, avisamos y ofrecemos /retry.
                 if video_id in _processed_ids:
                     log.warning(f"Saltando {video_id} (ya procesado exitosamente)")
@@ -253,9 +390,9 @@ def main():
                 if wait > 0 and last_gemini_time > 0:
                     time.sleep(wait)
 
-                tg_send(chat_id, "⏳ Obteniendo transcripción y resumiendo...")
+                status_msg_id = tg_send(chat_id, "⏳ Obteniendo transcripción y resumiendo...")
 
-                with TelegramProgressTicker(chat_id, interval=10.0):
+                with TelegramProgressTicker(chat_id, message_id=status_msg_id, interval=10.0):
                     transcript = fetch_transcript(video_id)
                     if not transcript:
                         _failed_ids[video_id] = True
@@ -294,7 +431,7 @@ def main():
                         )
                         continue
 
-                    # ✅ Solo marcar como procesado si se envió el resumen con éxito y aprobó verificación
+                    # Solo marcar como procesado si se envió el resumen con éxito y aprobó verificación
                     sent_ok = tg_send_long(chat_id, cleaned)
                     if sent_ok:
                         _processed_ids.add(video_id)
