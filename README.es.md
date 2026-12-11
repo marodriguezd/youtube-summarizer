@@ -10,7 +10,7 @@ Bot de Telegram + CLI para transcribir y resumir videos de YouTube.
 
 ## Requisitos
 
-- Python 3.10+
+- Python 3.14+
 - `pip install -r requirements.txt`
 
 ## Instalación
