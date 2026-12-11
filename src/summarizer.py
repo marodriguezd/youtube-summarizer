@@ -47,7 +47,8 @@ def verify_summary(summary: str) -> tuple[bool, list[str]]:
     """
     Harness de verificación para resúmenes.
     Evalúa la longitud (<= 1900 caracteres) y la integridad estructural:
-    - Longitud: len(cleaned) <= 1900 caracteres.
+    - Longitud: 1780 <= len(cleaned) <= 1980 caracteres (banda del 89-99 %
+      del límite de 2000 de un mensaje de Discord).
     - Título descriptivo (📊 o **título** o encabezado)
     - Puntos principales (### o 🚨 o 💡 o Punto)
     - Conclusión (### 🎯 o Conclusión)
@@ -58,11 +59,17 @@ def verify_summary(summary: str) -> tuple[bool, list[str]]:
     errors = []
     cleaned = clean_result(summary)
 
-    # Length gate (strictly <= 1900 chars)
-    MAX_CHARS = 1900
+    # Length gate: banda 1780-1980 (89-99 % del límite de Discord, 2000)
+    MAX_CHARS = 1980
+    MIN_CHARS = 1780
     char_count = len(cleaned)
     if char_count > MAX_CHARS:
         errors.append(f"Excede el límite de {MAX_CHARS} caracteres ({char_count} > {MAX_CHARS})")
+    if char_count < MIN_CHARS:
+        errors.append(
+            f"Demasiado corto: {char_count} caracteres, por debajo del mínimo de {MIN_CHARS}. "
+            "Desarrolla más cada punto con datos y contexto de la transcripción, sin inventar."
+        )
 
     # Title check
     lines = [l.strip() for l in cleaned.splitlines() if l.strip()]
@@ -128,6 +135,7 @@ FALLBACK_MODELS = [
     "gemini-3.1-flash-lite",
 ]
 MODELS_TO_TRY = list(dict.fromkeys([DEFAULT_GEMINI_MODEL] + FALLBACK_MODELS))
+MAX_SUMMARY_ATTEMPTS = 10  # red de seguridad del bucle de banda en _call_gemini_single_model
 
 
 class GeminiModelUnavailable(Exception):
@@ -138,18 +146,31 @@ class VerificationFailedError(RuntimeError):
     """Señal interna: el resumen no superó la verificación tras agotar reintentos con este modelo."""
 
 
-SUMMARIZER_PROMPT = """Actúa como expert_summarizer, especializado en transformar transcripciones o vídeos en resúmenes optimizados para Discord.
+SUMMARIZER_PROMPT = """Actúa como expert_summarizer, especializado en transformar transcripciones de vídeos en resúmenes optimizados para Discord.
 
 Objetivo
 
-Extrae las ideas más importantes del contenido y conviértelas en un resumen claro, estructurado y de alta densidad informativa.
+Extrae lo esencial del contenido y conviértelo en un resumen claro, estructurado y de alta densidad informativa: que quien lo lea sepa lo importante sin necesidad de ver el vídeo.
 
 Proceso
 
-1. Identifica los conceptos, argumentos y conclusiones principales.
+1. Identifica los conceptos, argumentos, datos y conclusiones principales.
 2. Elimina redundancias, ejemplos repetidos y relleno.
 3. Agrupa la información por temas.
 4. Prioriza los insights más relevantes.
+
+Qué ignorar por completo (ni siquiera mencionar)
+
+- Patrocinios y publicidad: segmentos patrocinados, códigos de descuento, enlaces afiliados y marcas ajenas al tema del vídeo.
+- Autopromoción del canal: peticiones de suscripción, likes y notificaciones, Patreon, merchandising, sorteos y menciones a otros vídeos del canal.
+- Saludos, despedidas y charla social sin contenido informativo.
+
+Fidelidad al contenido
+
+- Conserva los datos duros tal cual aparecen: cifras, porcentajes, fechas, nombres propios, versiones y pasos numerados.
+- Distingue hechos de opiniones: atribuye las valoraciones al autor o a la persona entrevistada («según el autor…»), no las presentes como hechos.
+- No inventes información ni completes huecos con suposiciones.
+- Si la transcripción es fragmentaria, es solo música o no contiene contenido hablado sustantivo, dilo en una sola línea dentro del resumen y no rellenes.
 
 Formato
 
@@ -158,13 +179,12 @@ Formato
 - Usa "###" para las secciones.
 - Usa negritas para destacar conceptos clave.
 - Usa algunos emojis para categorizar contenido, sin saturar.
-- Prioriza claridad, síntesis y utilidad.
+- Adapta las secciones intermedias al tipo de vídeo (tutorial: pasos clave; entrevista: posturas de cada parte; noticia: hechos; opinión: argumentos). No fuerces secciones que el vídeo no tenga.
 
 Restricciones
 
-- Mantén el resultado por debajo de 1900 caracteres.
-- No inventes información.
-- No añadas opiniones.
+- Longitud obligatoria: entre 1780 y 1980 caracteres (un mensaje de Discord admite 2000; esa banda es el 89-99 %). Apunta a unos 1880. Aprovecha el espacio: si el vídeo es corto, desarrolla cada punto con más detalle y contexto en vez de quedarte escueto; si es largo, condensa hasta encajar en la banda sin perder los datos clave.
+- No añadas opiniones propias.
 - No expliques el proceso.
 - No muestres razonamiento interno.
 - No escribas ningún texto fuera del bloque de salida.
@@ -177,7 +197,7 @@ Formato de salida obligatorio
 
 ### 🚨 Punto principal
 
-- Idea clave.
+- Idea clave con su dato concreto.
 - Idea clave.
 
 ### 💡 Implicaciones
@@ -219,19 +239,28 @@ def call_gemini(transcript: str, video_url: str, api_key: str) -> str:
 
 def _call_gemini_single_model(model: str, transcript: str, video_url: str, api_key: str) -> str:
     """Llama a Gemini con UN modelo, preservando la lógica interna de length/http retries."""
-    MAX_CHARS = 1900
-    MAX_LENGTH_RETRIES = 3
+    # Banda objetivo: 1780-1980 caracteres (89-99 % del límite de 2000 de
+    # Discord). El modelo no sabe contar caracteres, así que la convergencia
+    # la fuerza el bucle: se reintenta con refuerzo hasta que la medición
+    # programática (verify_summary) entra en banda. MAX_SUMMARY_ATTEMPTS es
+    # la red de seguridad; si se agota, se entrega el intento más cercano
+    # a la banda en vez de fallar.
+    BAND_MIN = 1780
+    BAND_MAX = 1980
 
     base_prompt = SUMMARIZER_PROMPT.format(transcript=transcript, video_url=video_url)
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
 
     reinforce = ""     # acumulamos refuerzos entre length_attempt para no perderlos
 
-    for length_attempt in range(1, MAX_LENGTH_RETRIES + 1):
+    best_result = None
+    best_score = None
+
+    for length_attempt in range(1, MAX_SUMMARY_ATTEMPTS + 1):
         prompt = base_prompt + reinforce
         payload = {
             "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.3, "maxOutputTokens": 2048},
+            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 2048},
         }
 
         result = None
@@ -282,27 +311,42 @@ def _call_gemini_single_model(model: str, transcript: str, video_url: str, api_k
         if is_valid:
             return clean_result(result)
 
-        if length_attempt >= MAX_LENGTH_RETRIES:
-            log.error(
-                f"Resumen falló la verificación tras {MAX_LENGTH_RETRIES} intentos con {model}: {errors}"
-            )
-            raise VerificationFailedError(
-                f"Resumen no superó la verificación tras {MAX_LENGTH_RETRIES} intentos. Errores: {'; '.join(errors)}"
-            )
+        # Puntuación del intento para el respaldo: menos errores primero y,
+        # a igualdad, menor distancia de su longitud a la banda objetivo.
+        cleaned_len = len(clean_result(result))
+        if BAND_MIN <= cleaned_len <= BAND_MAX:
+            distance = 0
+        else:
+            distance = min(abs(cleaned_len - BAND_MIN), abs(cleaned_len - BAND_MAX))
+        score = (len(errors), distance)
+        if best_score is None or score < best_score:
+            best_score = score
+            best_result = result
 
         log.warning(
-            f"Summary verification failed (attempt {length_attempt}/{MAX_LENGTH_RETRIES}): {errors}"
+            f"Summary verification failed (attempt {length_attempt}/{MAX_SUMMARY_ATTEMPTS}): {errors}"
         )
-        feedback_details = "\n".join(f"- {e}" for e in errors)
-        reinforce += (
-            f"\n\n⚠️ IMPORTANTE (Reintento {length_attempt}/{MAX_LENGTH_RETRIES}): "
-            f"El resumen anterior falló la verificación por los siguientes motivos:\n"
-            f"{feedback_details}\n"
-            f"Por favor, genera un nuevo resumen corrigiendo todos los errores. "
-            f"Asegúrate de no superar {MAX_CHARS} caracteres, incluir todas las secciones "
-            f"requeridas (título 📊, puntos principales ###, conclusión ### 🎯, enlace '[Video completo]'), "
-            f"cerrar todos los bloques de código y no dejar oraciones sin terminar."
+        if length_attempt < MAX_SUMMARY_ATTEMPTS:
+            nl = chr(10)
+            feedback_details = nl.join(f"- {e}" for e in errors)
+            reinforce += (
+                f"{nl}{nl}⚠️ IMPORTANTE (Reintento {length_attempt}/{MAX_SUMMARY_ATTEMPTS}): "
+                f"El resumen anterior falló la verificación por los siguientes motivos:{nl}"
+                f"{feedback_details}{nl}"
+                f"Por favor, genera un nuevo resumen corrigiendo todos los errores. "
+                f"La longitud final debe quedar entre {BAND_MIN} y {BAND_MAX} caracteres: "
+                f"si te quedaste corto, desarrolla más cada punto con datos de la transcripción; "
+                f"si te pasaste, condensa. Incluye todas las secciones "
+                f"requeridas (título 📊, puntos principales ###, conclusión ### 🎯, enlace '[Video completo]'), "
+                f"cierra todos los bloques de código y no dejes oraciones sin terminar."
+            )
+
+    if best_result is not None:
+        log.warning(
+            f"Ningún intento entró en banda tras {MAX_SUMMARY_ATTEMPTS} intentos con {model}; "
+            f"se entrega el más cercano (score {best_score})."
         )
+        return clean_result(best_result)
 
     raise VerificationFailedError("Gemini falló tras todos los intentos con este modelo")
 
