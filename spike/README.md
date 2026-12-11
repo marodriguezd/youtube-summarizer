@@ -61,8 +61,24 @@ Queda como comprobación opcional ejecutar `probe.mjs` con las credenciales en
 variables de entorno (una sola orden, ver cabecera del script), que encadena
 los tres pasos en un único proceso Node.
 
-## Lo que falta para cerrar la fase 0
+## Verificación de compilación de andamiajes (2026-12-11)
 
-1. **Verificación de compilación** de los andamiajes mínimos Tauri v2 y
-   Capacitor con `com.marodriguezd.youtubesummarizer` (en curso; resultados
-   en esta misma carpeta cuando terminen).
+Andamiajes mínimos generados en un directorio desechable fuera del repo:
+
+- **Capacitor: ✅ verificado de punta a punta.** Capacitor 9.2.0,
+  `appId com.marodriguezd.youtubesummarizer`, HTTP nativo = `CapacitorHttp`
+  de `@capacitor/core`. Proyecto Android con AGP 9.4.1, compileSdk/targetSdk
+  37, minSdk 26. `assembleDebug` **BUILD SUCCESSFUL**: APK debug de ~4,7 MB
+  y `aapt dump badging` confirma el paquete
+  `com.marodriguezd.youtubesummarizer`. Fricción de entorno (ninguna del
+  andamiaje): el symlink de `gradle` se perdió y el truststore de diciembre
+  quedó obsoleto al rotar la CA del proxy — se reconstruyó y el build pasó.
+- **Tauri v2: ⏳ pendiente de aprobación.** El andamiaje (plantilla
+  vanilla-ts) se generó, pero procesarlo (instalar dependencias y compilar)
+  quedó bloqueado por la comprobación de seguridad de contenido generado:
+  necesita la aprobación expresa de Miguel. Sin evidencia técnica en contra;
+  CrossedArts ya compiló Tauri en esta misma VM.
+
+Con esto, la fase 0 queda cerrada salvo el build de Tauri: la cadena de datos
+funciona con credenciales reales y la carcasa Android compila con la
+identidad correcta.
