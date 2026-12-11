@@ -41,7 +41,7 @@ def run_pipeline(url: str, output: str | None = None):
     print("🤖 Resumiendo con Gemini...", file=sys.stderr)
 
     try:
-        summary = call_gemini(transcript, url, api_key)
+        summary = call_gemini(transcript, url, api_key, os.environ.get("SUMMARY_LANGUAGE", "es"))
     except RuntimeError as e:
         print(f"❌ {e}", file=sys.stderr)
         sys.exit(1)

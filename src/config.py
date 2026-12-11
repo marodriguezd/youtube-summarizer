@@ -34,6 +34,12 @@ FIELDS = {
         "secret": True,
         "help": "Opcional — contraseña de NoteGPT",
     },
+    "SUMMARY_LANGUAGE": {
+        "label": "Summary Language",
+        "required": False,
+        "secret": False,
+        "help": "Opcional — idioma del resumen (defecto: es)",
+    },
     "GEMINI_MODEL": {
         "label": "Gemini Model",
         "required": False,

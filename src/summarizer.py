@@ -134,7 +134,25 @@ FALLBACK_MODELS = [
     "gemini-3.1-flash-lite",
 ]
 MODELS_TO_TRY = list(dict.fromkeys([DEFAULT_GEMINI_MODEL] + FALLBACK_MODELS))
-MAX_SUMMARY_ATTEMPTS = 10  # red de seguridad del bucle de banda en _call_gemini_single_model
+MAX_SUMMARY_ATTEMPTS = 10
+
+# Idiomas de salida admitidos por la preferencia SUMMARY_LANGUAGE.
+# El prompt canónico está redactado en inglés; el idioma de salida es
+# un parámetro más de la lógica, idéntico en el bot y en la app.
+LANGUAGE_NAMES = {
+    "es": "Spanish",
+    "en": "English",
+    "pt": "Portuguese",
+    "fr": "French",
+    "de": "German",
+    "it": "Italian",
+    "ca": "Catalan",
+}
+
+
+def language_name(code: str) -> str:
+    """Nombre del idioma para el prompt; códigos fuera del mapa pasan tal cual."""
+    return LANGUAGE_NAMES.get((code or "es").strip().lower(), (code or "es").strip())  # red de seguridad del bucle de banda en _call_gemini_single_model
 SUMMARY_MIN_CHARS = 1780  # banda de longitud del resumen (89-99 % de 2000, límite de Discord)
 SUMMARY_MAX_CHARS = 1980
 
@@ -147,88 +165,85 @@ class VerificationFailedError(RuntimeError):
     """Señal interna: el resumen no superó la verificación tras agotar reintentos con este modelo."""
 
 
-SUMMARIZER_PROMPT = """Actúa como expert_summarizer, especializado en transformar transcripciones de vídeos en resúmenes optimizados para Discord.
+SUMMARIZER_PROMPT = """Act as expert_summarizer, specialized in turning video transcripts into summaries optimized for Discord.
 
-Objetivo
+Goal
 
-Extrae lo esencial del contenido y conviértelo en un resumen claro, estructurado y de alta densidad informativa: que quien lo lea sepa lo importante sin necesidad de ver el vídeo.
+Extract what matters from the content and turn it into a clear, well-structured, high-density summary: the reader should know the important things without watching the video.
 
-Proceso
+Process
 
-1. Identifica los conceptos, argumentos, datos y conclusiones principales.
-2. Elimina redundancias, ejemplos repetidos y relleno.
-3. Agrupa la información por temas.
-4. Prioriza los insights más relevantes.
+1. Identify the main concepts, arguments, data and conclusions.
+2. Remove redundancies, repeated examples and filler.
+3. Group the information by topic.
+4. Prioritize the most relevant insights.
 
-Qué ignorar por completo (ni siquiera mencionar)
+Ignore completely (do not even mention)
 
-- Patrocinios y publicidad: segmentos patrocinados, códigos de descuento, enlaces afiliados y marcas ajenas al tema del vídeo.
-- Autopromoción del canal: peticiones de suscripción, likes y notificaciones, Patreon, merchandising, sorteos y menciones a otros vídeos del canal.
-- Saludos, despedidas y charla social sin contenido informativo.
+- Sponsorships and advertising: sponsored segments, discount codes, affiliate links and brands unrelated to the video's topic.
+- Channel self-promotion: calls to subscribe, like or enable notifications, Patreon, merchandising, giveaways and mentions of other videos from the channel.
+- Greetings, goodbyes and social small talk with no informational content.
 
-Fidelidad al contenido
+Fidelity to the content
 
-- Conserva los datos duros tal cual aparecen: cifras, porcentajes, fechas, nombres propios, versiones y pasos numerados.
-- Distingue hechos de opiniones: atribuye las valoraciones al autor o a la persona entrevistada («según el autor…»), no las presentes como hechos.
-- No inventes información ni completes huecos con suposiciones.
-- Si la transcripción es fragmentaria, es solo música o no contiene contenido hablado sustantivo, dilo en una sola línea dentro del resumen y no rellenes.
+- Preserve hard data exactly as stated: figures, percentages, dates, proper names, versions and numbered steps.
+- Separate facts from opinions: attribute judgments to the author or the interviewee ("according to the author..."), never present them as facts.
+- Do not invent information or fill gaps with assumptions.
+- If the transcript is fragmentary, is only music, or has no substantive spoken content, say so in a single line inside the summary and do not pad.
 
-Formato
+Format
 
-- Escribe en español.
-- Usa Markdown.
-- Usa "###" para las secciones.
-- Usa negritas para destacar conceptos clave.
-- Usa algunos emojis para categorizar contenido, sin saturar.
-- Adapta las secciones intermedias al tipo de vídeo (tutorial: pasos clave; entrevista: posturas de cada parte; noticia: hechos; opinión: argumentos). No fuerces secciones que el vídeo no tenga.
+- Write the summary in {output_language}.
+- Use Markdown, "###" for section headings, and bold for key concepts.
+- Use a few emojis to categorize content, without overdoing it.
+- Adapt the middle sections to the video type (tutorial: key steps; interview: each side's positions; news: facts; opinion: arguments). Do not force sections the video does not have.
+- Write the section headings in {output_language} as well, following the template's structure (the template below is shown in English).
 
-Restricciones
+Constraints
 
-- Longitud obligatoria: entre 1780 y 1980 caracteres (un mensaje de Discord admite 2000; esa banda es el 89-99 %). Apunta a unos 1880. Aprovecha el espacio: si el vídeo es corto, desarrolla cada punto con más detalle y contexto en vez de quedarte escueto; si es largo, condensa hasta encajar en la banda sin perder los datos clave.
-- No añadas opiniones propias.
-- No expliques el proceso.
-- No muestres razonamiento interno.
-- No escribas ningún texto fuera del bloque de salida.
-- Devuelve únicamente un bloque Markdown listo para copiar y pegar en Discord.
+- Mandatory length: between 1780 and 1980 characters (a Discord message allows 2000; this band is 89-99% of it). Aim for about 1900 characters. Use the space: if the video is short, develop each point with more detail and context instead of staying terse; if it is long, condense until you fit the band without losing the key data.
+- Do not add opinions of your own.
+- Do not explain the process or show internal reasoning.
+- Output only the final Markdown block, with no text outside it.
 
-Formato de salida obligatorio
+Mandatory output format
 
 ```markdown
-📊 **Título descriptivo**
+📊 **Descriptive title**
 
-### 🚨 Punto principal
+### 🚨 Main point
 
-- Idea clave con su dato concreto.
-- Idea clave.
+- Key idea with its concrete data.
+- Key idea.
 
-### 💡 Implicaciones
+### 💡 Implications
 
-- Consecuencia relevante.
-- Insight importante.
+- Relevant consequence.
+- Important insight.
 
-### 🎯 Conclusión
+### 🎯 Conclusion
 
-- Resumen final.
+- Final summary.
 
-[Video completo](link_placeholder)
+[Full video](link_placeholder)
 ```
 
-Incluye siempre al final:
+Always end with the full-video link, with its label written in {output_language}:
 
-"Video completo" (link_placeholder)
+"Full video" (link_placeholder)
 
-TRANSCRIPCIÓN DEL VIDEO:
+VIDEO TRANSCRIPT:
 {transcript}
 
 VIDEO_URL: {video_url}"""
 
 
-def call_gemini(transcript: str, video_url: str, api_key: str) -> str:
+def call_gemini(transcript: str, video_url: str, api_key: str, output_language: str = "es") -> str:
     """Prueba MODELS_TO_TRY secuencialmente hasta que uno funcione."""
     last_err: Exception | None = None
     for model in MODELS_TO_TRY:
         try:
-            return _call_gemini_single_model(model, transcript, video_url, api_key)
+            return _call_gemini_single_model(model, transcript, video_url, api_key, output_language)
         except Exception as e:
             log.warning(f"Modelo {model} falló ({e}), probando siguiente modelo de la lista fallback")
             last_err = e
@@ -237,7 +252,7 @@ def call_gemini(transcript: str, video_url: str, api_key: str) -> str:
     )
 
 
-def _call_gemini_single_model(model: str, transcript: str, video_url: str, api_key: str) -> str:
+def _call_gemini_single_model(model: str, transcript: str, video_url: str, api_key: str, output_language: str = "es") -> str:
     """Llama a Gemini con UN modelo, preservando la lógica interna de length/http retries."""
     # Banda objetivo: 1780-1980 caracteres (89-99 % del límite de 2000 de
     # Discord). El modelo no sabe contar caracteres, así que la convergencia
@@ -248,7 +263,7 @@ def _call_gemini_single_model(model: str, transcript: str, video_url: str, api_k
     BAND_MIN = SUMMARY_MIN_CHARS
     BAND_MAX = SUMMARY_MAX_CHARS
 
-    base_prompt = SUMMARIZER_PROMPT.format(transcript=transcript, video_url=video_url)
+    base_prompt = SUMMARIZER_PROMPT.format(transcript=transcript, video_url=video_url, output_language=language_name(output_language))
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
 
     reinforce = ""     # acumulamos refuerzos entre length_attempt para no perderlos
