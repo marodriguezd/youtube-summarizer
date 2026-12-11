@@ -5,12 +5,11 @@ Funciona sin dependencias externas. Usa ANSI colores si el terminal lo soporta.
 
 import os
 import sys
-from pathlib import Path
 
 try:
-    from .config import FIELDS, get_creds, save_creds, validate_creds, has_minimum, ENV_PATH
+    from .config import FIELDS, get_creds, has_minimum, save_creds, validate_creds
 except ImportError:
-    from src.config import FIELDS, get_creds, save_creds, validate_creds, has_minimum, ENV_PATH
+    from src.config import FIELDS, get_creds, has_minimum, save_creds, validate_creds
 
 
 def _c():
@@ -137,7 +136,7 @@ def _configure_one():
             print(f"    [{i}] {key:25s} {icon} {req}")
         print(f"    [{len(keys)+1}] Volver")
         print()
-        op = _input("  Selecciona [1-{}]: ".format(len(keys) + 1))
+        op = _input(f"  Selecciona [1-{len(keys) + 1}]: ")
         try:
             idx = int(op) - 1
             if 0 <= idx < len(keys):
@@ -177,7 +176,7 @@ def _prompt_field(key, creds):
     if current:
         masked = current[:4] + "*" * min(len(current) - 4, 10)
         print(f"    Actual: {masked}")
-    val = _input(f"    Nuevo valor (Enter = mantener): ")
+    val = _input("    Nuevo valor (Enter = mantener): ")
     if val:
         creds[key] = val
 
@@ -279,7 +278,8 @@ def show_main_menu():
             stop()
             _input("  Presiona Enter...")
         elif op == "8":
-            from .daemon import stop as ds, start as dst
+            from .daemon import start as dst
+            from .daemon import stop as ds
             ds()
             print()
             dst()

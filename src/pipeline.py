@@ -8,15 +8,15 @@ import sys
 
 try:
     from .config import load_env
-    from .transcriber import fetch_transcript, extract_video_id, note_login
     from .summarizer import call_gemini
+    from .transcriber import extract_video_id, fetch_transcript, note_login
 except ImportError:
     from src.config import load_env
-    from src.transcriber import fetch_transcript, extract_video_id, note_login
     from src.summarizer import call_gemini
+    from src.transcriber import extract_video_id, fetch_transcript, note_login
 
 
-def run_pipeline(url: str, output: str = None):
+def run_pipeline(url: str, output: str | None = None):
     load_env()
     note_login()
     api_key = os.environ.get("GOOGLE_API_KEY")
@@ -56,7 +56,6 @@ def run_pipeline(url: str, output: str = None):
 
 
 if __name__ == "__main__":
-    import sys
     if len(sys.argv) < 2:
         print("Uso: python src/pipeline.py <url> [-o archivo]", file=sys.stderr)
         sys.exit(1)

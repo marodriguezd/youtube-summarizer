@@ -9,17 +9,21 @@ en su .env local), igual que si iniciara sesión en la web. Es opcional: sin
 credenciales se usa directamente youtube-transcript-api.
 """
 
+import logging
 import os
 import re
 import time
-import logging
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import parse_qs, urlparse
+
 import requests
 
 log = logging.getLogger("transcriber")
 
 NOTE_SESSION = None
 NOTE_TOKEN_TIME = 0
+
+LANG_PRIORITY = ("es", "es-ES", "es-419", "en", "en-US", "en-GB")
+_VIDEO_ID_RE = re.compile(r'^[A-Za-z0-9_-]{11}$')
 
 
 def extract_video_id(text: str) -> str | None:
@@ -28,17 +32,17 @@ def extract_video_id(text: str) -> str | None:
         parsed = urlparse(url)
         if parsed.hostname in ("youtu.be",):
             vid = parsed.path.lstrip("/").split("?")[0]
-            if re.match(r'^[A-Za-z0-9_-]{11}$', vid):
+            if _VIDEO_ID_RE.match(vid):
                 return vid
         if parsed.hostname in ("www.youtube.com", "youtube.com", "m.youtube.com"):
             if parsed.path == "/watch":
                 vid = parse_qs(parsed.query).get("v", [None])[0]
-                if vid and re.match(r'^[A-Za-z0-9_-]{11}$', vid):
+                if vid and _VIDEO_ID_RE.match(vid):
                     return vid
             for prefix in ("/embed/", "/v/", "/shorts/"):
                 if parsed.path.startswith(prefix):
                     vid = parsed.path[len(prefix):].split("?")[0]
-                    if re.match(r'^[A-Za-z0-9_-]{11}$', vid):
+                    if _VIDEO_ID_RE.match(vid):
                         return vid
     return None
 
@@ -94,7 +98,7 @@ def _parse_note_transcript(data: dict) -> str | None:
     transcripts = data.get("data", {}).get("transcripts", {})
     if not isinstance(transcripts, dict):
         return None
-    for lang in ("es", "es-ES", "es-419", "en", "en-US", "en-GB"):
+    for lang in LANG_PRIORITY:
         if lang in transcripts:
             result = _extract_from_tracks(transcripts[lang])
             if result:
@@ -158,7 +162,7 @@ def fetch_transcript(video_id: str) -> str | None:
         from youtube_transcript_api import YouTubeTranscriptApi
         api = YouTubeTranscriptApi()
         tl = api.list(video_id)
-        for lang in ("es", "es-ES", "es-419", "en", "en-US", "en-GB"):
+        for lang in LANG_PRIORITY:
             try:
                 sel = tl.find_transcript([lang])
                 transcript = sel.fetch()
