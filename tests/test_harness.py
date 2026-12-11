@@ -392,7 +392,7 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
         primary = "gemini-3.5-flash-lite"
         secondary = "gemini-3.5-flash"
 
-        def side_effect(model, transcript, video_url, api_key):
+        def side_effect(model, transcript, video_url, api_key, output_language="es"):
             if model == primary:
                 raise RuntimeError("503 Primary model down")
             return _create_valid_summary().replace("link_placeholder", video_url)
@@ -711,14 +711,33 @@ class TestModelConfigAndPromptPreservation(unittest.TestCase):
 
     def test_prompt_preserves_tuned_structure(self):
         from src.summarizer import SUMMARIZER_PROMPT
-        self.assertIn("Actúa como expert_summarizer", SUMMARIZER_PROMPT)
-        self.assertIn("📊 **Título descriptivo**", SUMMARIZER_PROMPT)
-        self.assertIn("### 🚨 Punto principal", SUMMARIZER_PROMPT)
-        self.assertIn("### 💡 Implicaciones", SUMMARIZER_PROMPT)
-        self.assertIn("### 🎯 Conclusión", SUMMARIZER_PROMPT)
-        self.assertIn("[Video completo](link_placeholder)", SUMMARIZER_PROMPT)
-        self.assertIn("TRANSCRIPCIÓN DEL VIDEO:\n{transcript}", SUMMARIZER_PROMPT)
+        self.assertIn("Act as expert_summarizer", SUMMARIZER_PROMPT)
+        self.assertIn("📊 **Descriptive title**", SUMMARIZER_PROMPT)
+        self.assertIn("### 🚨 Main point", SUMMARIZER_PROMPT)
+        self.assertIn("### 💡 Implications", SUMMARIZER_PROMPT)
+        self.assertIn("### 🎯 Conclusion", SUMMARIZER_PROMPT)
+        self.assertIn("[Full video](link_placeholder)", SUMMARIZER_PROMPT)
+        self.assertIn("VIDEO TRANSCRIPT:" + chr(10) + "{transcript}", SUMMARIZER_PROMPT)
         self.assertIn("VIDEO_URL: {video_url}", SUMMARIZER_PROMPT)
+        self.assertIn("{output_language}", SUMMARIZER_PROMPT)
+
+    def test_language_name_mapping(self):
+        from src.summarizer import language_name
+        self.assertEqual(language_name("es"), "Spanish")
+        self.assertEqual(language_name("EN"), "English")
+        self.assertEqual(language_name(""), "Spanish")
+        self.assertEqual(language_name("xx"), "xx")
+
+    @patch("requests.post")
+    def test_output_language_reaches_prompt(self, mock_post):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.raise_for_status = MagicMock()
+        mock_resp.json.return_value = {"candidates": [{"content": {"parts": [{"text": _create_valid_summary()}]}}]}
+        mock_post.return_value = mock_resp
+        call_gemini("Transcript text...", "https://youtu.be/test", "fake_key", output_language="en")
+        prompt_text = mock_post.call_args[1]["json"]["contents"][0]["parts"][0]["text"]
+        self.assertIn("Write the summary in English", prompt_text)
 
 
 if __name__ == "__main__":

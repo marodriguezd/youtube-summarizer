@@ -413,7 +413,7 @@ def main():
 
                     video_url = f"https://youtu.be/{video_id}"
                     try:
-                        summary = call_gemini(transcript, video_url, GOOGLE_API_KEY)
+                        summary = call_gemini(transcript, video_url, GOOGLE_API_KEY, os.environ.get("SUMMARY_LANGUAGE", "es"))
                     except RuntimeError as e:
                         log.error(f"Gemini error: {e}")
                         _mark_failed(video_id)
