@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-adversarial_r4_test.py — Rigorous adversarial stress harness for Requirement R4.
+test_chunking_edge_cases.py — Edge-case tests for message chunking (Requirement R4).
 Tests chunk_message and tg_send_long in src/bot.py under hostile edge cases:
 - Boundary conditions (0, 1, 1899, 1900, 1901 chars)
 - Unbroken tokens (10,000+ chars without delimiters)
@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from src.bot import chunk_message, tg_send_long
 
 
-class AdversarialBoundaryTest(unittest.TestCase):
+class ChunkingBoundaryTest(unittest.TestCase):
     """Test precise boundary conditions around the 1900-char limit."""
 
     def test_0_chars_empty_string(self):
@@ -108,7 +108,7 @@ class AdversarialBoundaryTest(unittest.TestCase):
         self.assertTrue(chunks[1].startswith("### 🚨 Punto clave"), "Second chunk must retain section header")
 
 
-class AdversarialUnbrokenTokenTest(unittest.TestCase):
+class ChunkingUnbrokenTokenTest(unittest.TestCase):
     """Test unbroken tokens (no spaces, no newlines) with huge lengths."""
 
     def test_10000_char_single_token(self):
@@ -130,7 +130,7 @@ class AdversarialUnbrokenTokenTest(unittest.TestCase):
         self.assertEqual("".join(chunks), text, "Unbroken 25,000 char token must preserve all characters")
 
 
-class AdversarialCodeblockBalancingTest(unittest.TestCase):
+class ChunkingCodeblockBalancingTest(unittest.TestCase):
     """Test markdown code block fence balancing (```) across chunk boundaries."""
 
     def test_single_huge_codeblock_10000_chars(self):
@@ -190,7 +190,7 @@ class AdversarialCodeblockBalancingTest(unittest.TestCase):
                 )
 
 
-class AdversarialHugeInputsAndUnicodeTest(unittest.TestCase):
+class ChunkingHugeInputsAndUnicodeTest(unittest.TestCase):
     """Test 50,000+ characters with mixed markdown, UTF-8 emojis, accents, and headers."""
 
     def test_55000_char_realistic_full_document(self):
@@ -267,7 +267,7 @@ class AdversarialHugeInputsAndUnicodeTest(unittest.TestCase):
             self.assertLessEqual(len(c), 1900, f"Chunk {i} exceeded 1900 with CRLF")
 
 
-class AdversarialPathologicalDelimitersTest(unittest.TestCase):
+class ChunkingPathologicalDelimitersTest(unittest.TestCase):
     """Test strings consisting entirely of delimiters or unusual repetitions."""
 
     def test_thousands_of_newlines(self):
@@ -319,7 +319,7 @@ class AdversarialPathologicalDelimitersTest(unittest.TestCase):
 
 
 
-class AdversarialFuzzTesting(unittest.TestCase):
+class ChunkingFuzzTesting(unittest.TestCase):
     """100 random fuzz iterations with varying structures, lengths, and delimiters."""
 
     def test_100_random_fuzz_scenarios(self):
@@ -372,8 +372,8 @@ class AdversarialFuzzTesting(unittest.TestCase):
                 )
 
 
-class AdversarialTgSendLongTest(unittest.TestCase):
-    """Test tg_send_long behavior under adversarial conditions."""
+class ChunkingTgSendLongTest(unittest.TestCase):
+    """Test tg_send_long behavior under edge-case conditions."""
 
     @patch("src.bot.tg_send")
     @patch("src.bot.time.sleep")

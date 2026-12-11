@@ -3,6 +3,10 @@
 transcriber.py — Obtiene transcripciones de YouTube.
 Métodos: NoteGPT.io (login automático con re-login si expira) → youtube-transcript-api (fallback).
 Prioridad de idiomas: es > es-ES > es-419 > en > en-US > en-GB.
+
+NoteGPT se usa con la cuenta personal del propio usuario (NG_EMAIL / NG_PASSWORD
+en su .env local), igual que si iniciara sesión en la web. Es opcional: sin
+credenciales se usa directamente youtube-transcript-api.
 """
 
 import os
@@ -40,6 +44,7 @@ def extract_video_id(text: str) -> str | None:
 
 
 def note_login(force: bool = False) -> bool:
+    """Inicia sesión en NoteGPT con la cuenta del usuario y reutiliza la sesión ~25 min."""
     global NOTE_SESSION, NOTE_TOKEN_TIME
     now = time.time()
     if not force and NOTE_SESSION is not None and (now - NOTE_TOKEN_TIME) < 1500:

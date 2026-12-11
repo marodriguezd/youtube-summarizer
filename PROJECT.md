@@ -29,7 +29,7 @@ The application is a lightweight, asynchronous-polling Telegram bot and CLI pipe
 ## Milestones
 | # | Name | Scope | Dependencies | Status |
 |---|------|-------|-------------|--------|
-| 1 | Production Refactoring & Verification (M1) | All requirements R1, R2, R3, R4, prompt preservation, anti-slop cleanup, and automated test suite hardening | Survey Complete | DONE (45/45 unit tests pass, 48/48 adversarial tests pass, audit CLEAN, gate PASS) |
+| 1 | Production Refactoring & Verification (M1) | All requirements R1, R2, R3, R4, prompt preservation, anti-slop cleanup, and automated test suite hardening | Survey Complete | DONE (45/45 unit tests pass, 48/48 edge-case tests pass, audit CLEAN, gate PASS) |
 
 
 ---

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-tests/test_adversarial_ticker.py — Adversarial Stress Test Suite for Requirement R3.
+tests/test_progress_ticker_edge_cases.py — Edge-case tests for the progress ticker (Requirement R3).
 
 Targets:
 - TelegramProgressTicker
@@ -24,7 +24,7 @@ from src.bot import TelegramProgressTicker, tg_send, tg_edit
 
 
 class TestTickerConcurrencyAndLifecycle(unittest.TestCase):
-    """Adversarial concurrency, lifecycle, and thread-safety tests."""
+    """Concurrency, lifecycle, and thread-safety tests."""
 
     def test_rapid_start_stop_cycles(self):
         """Stress-test 50 rapid start-stop cycles to verify no deadlocks, hangs, or thread leaks."""
@@ -136,7 +136,7 @@ class TestTickerLongRunningSimulation(unittest.TestCase):
 
 
 class TestNetworkFailureAndResilience(unittest.TestCase):
-    """Inject adversarial network faults into tg_edit, tg_send, and TelegramProgressTicker."""
+    """Simulate network faults into tg_edit, tg_send, and TelegramProgressTicker."""
 
     @patch("requests.post")
     def test_tg_edit_resilience_to_timeout(self, mock_post):
@@ -281,7 +281,7 @@ class TestTickerFallbackBehavior(unittest.TestCase):
 
 
 class TestTgSendRobustness(unittest.TestCase):
-    """Adversarial testing of tg_send return contract."""
+    """Edge-case tests for the tg_send return contract."""
 
     @patch("requests.post")
     def test_tg_send_network_failure_returns_none(self, mock_post):
