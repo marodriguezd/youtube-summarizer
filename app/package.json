@@ -1,0 +1,24 @@
+{
+  "name": "youtube-summarizer-core",
+  "version": "0.1.0",
+  "description": "Core TypeScript de la app (Tauri + Capacitor): port fiel de la lógica canónica Python de src/ (prompt v3, verify_summary, Gemini, NoteGPT), verificado con fixtures de conformidad compartidas.",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "gen-fixtures": "python3 tools/gen_fixtures.py"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module"
+}
