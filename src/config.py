@@ -89,7 +89,7 @@ def save_creds(creds: dict):
     os.chmod(ENV_PATH, 0o600)
 
 
-def validate_creds(creds: dict = None) -> dict:
+def validate_creds(creds: dict | None = None) -> dict:
     """Valida credenciales. Devuelve dict con key -> True/False/None."""
     if creds is None:
         creds = get_creds()

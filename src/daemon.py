@@ -5,11 +5,10 @@ Funciona en Linux, macOS y Windows.
 """
 
 import os
-import sys
 import signal
 import subprocess
+import sys
 import time
-from pathlib import Path
 
 try:
     from .config import get_env_path, load_env
@@ -82,9 +81,9 @@ def _wait_for_healthy(pid: int) -> bool:
                 # Leer desde el inicio si el log tiene menos de 4KB para evitar leer EOF
                 f.seek(max(0, size - tail_size))
                 tail = f.read().decode("utf-8", errors="replace")
-            if "Bot iniciado" in tail:
-                if _is_running(pid):    # re-check tras la señal (cubre race condition)
-                    return True
+            # El re-check de _is_running cubre la race condition tras la señal.
+            if "Bot iniciado" in tail and _is_running(pid):
+                return True
         except FileNotFoundError:
             pass
         except Exception:
@@ -140,14 +139,14 @@ def run_forever():
     Corre en primer plano (ideal para systemd, docker, supervisord)."""
     load_env()
     LOG_DIR.mkdir(parents=True, exist_ok=True)
-    print(f"  🛡️  Watchdog activo — reinicio automático si el bot falla")
+    print("  🛡️  Watchdog activo — reinicio automático si el bot falla")
     print(f"     Log: {BOT_LOG}")
-    print(f"     Ctrl+C para detener\n")
+    print("     Ctrl+C para detener\n")
 
     first = True
     while True:
         if not first:
-            print(f"  🔄 Reintentando en 5s...")
+            print("  🔄 Reintentando en 5s...")
             for i in range(5, 0, -1):
                 print(f"     {i}...")
                 time.sleep(1)

@@ -3,22 +3,20 @@ gui.py — Asistente de configuración gráfico (tkinter).
 Funciona en cualquier plataforma con Python (tkinter viene incluido).
 """
 
-import os
 import sys
 import webbrowser
-from pathlib import Path
 
 try:
-    from .config import FIELDS, get_creds, save_creds, validate_creds, has_minimum
+    from .config import FIELDS, get_creds, save_creds, validate_creds
 except ImportError:
-    from src.config import FIELDS, get_creds, save_creds, validate_creds, has_minimum
+    from src.config import FIELDS, get_creds, save_creds, validate_creds
 
 
 def run_gui_setup():
     """Lanza ventana de configuración gráfica con tkinter."""
     try:
         import tkinter as tk
-        from tkinter import ttk, messagebox
+        from tkinter import messagebox, ttk
     except ImportError:
         print("tkinter no está disponible en este sistema.", file=sys.stderr)
         return False
@@ -90,13 +88,16 @@ def run_gui_setup():
     ttk.Checkbutton(frame, text="Mostrar contraseñas", variable=show_var,
                     command=toggle_show).pack(anchor="w", pady=(5, 0))
 
-    def validate():
+    def _collect():
         creds = {}
         for key in FIELDS:
             val = entries[key].get().strip()
             if val:
                 creds[key] = val
-        results = validate_creds(creds)
+        return creds
+
+    def validate():
+        results = validate_creds(_collect())
         for key, ok in results.items():
             if ok is True:
                 status_labels[key].configure(text="✓", foreground="green")
@@ -106,11 +107,7 @@ def run_gui_setup():
                 status_labels[key].configure(text="–", foreground="gray")
 
     def save():
-        creds = {}
-        for key in FIELDS:
-            val = entries[key].get().strip()
-            if val:
-                creds[key] = val
+        creds = _collect()
         results = validate_creds(creds)
         missing = [k for k, v in results.items() if v is False]
         if missing:

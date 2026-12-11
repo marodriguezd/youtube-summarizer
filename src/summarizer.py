@@ -4,11 +4,12 @@ summarizer.py — Resume transcripciones con Gemini 3.5 Flash-Lite vía REST API
 No requiere google-generativeai (evita dependencia de cryptography).
 """
 
+import logging
 import os
 import re
 import time
-import logging
 import unicodedata
+
 import requests
 
 log = logging.getLogger("summarizer")
@@ -46,7 +47,7 @@ def clean_result(result: str) -> str:
 def verify_summary(summary: str) -> tuple[bool, list[str]]:
     """
     Harness de verificación para resúmenes.
-    Evalúa la longitud (<= 1900 caracteres) y la integridad estructural:
+    Evalúa la longitud (banda 1780-1980 caracteres) y la integridad estructural:
     - Longitud: 1780 <= len(cleaned) <= 1980 caracteres (banda del 89-99 %
       del límite de 2000 de un mensaje de Discord).
     - Título descriptivo (📊 o **título** o encabezado)
@@ -60,14 +61,12 @@ def verify_summary(summary: str) -> tuple[bool, list[str]]:
     cleaned = clean_result(summary)
 
     # Length gate: banda 1780-1980 (89-99 % del límite de Discord, 2000)
-    MAX_CHARS = 1980
-    MIN_CHARS = 1780
     char_count = len(cleaned)
-    if char_count > MAX_CHARS:
-        errors.append(f"Excede el límite de {MAX_CHARS} caracteres ({char_count} > {MAX_CHARS})")
-    if char_count < MIN_CHARS:
+    if char_count > SUMMARY_MAX_CHARS:
+        errors.append(f"Excede el límite de {SUMMARY_MAX_CHARS} caracteres ({char_count} > {SUMMARY_MAX_CHARS})")
+    if char_count < SUMMARY_MIN_CHARS:
         errors.append(
-            f"Demasiado corto: {char_count} caracteres, por debajo del mínimo de {MIN_CHARS}. "
+            f"Demasiado corto: {char_count} caracteres, por debajo del mínimo de {SUMMARY_MIN_CHARS}. "
             "Desarrolla más cada punto con datos y contexto de la transcripción, sin inventar."
         )
 
@@ -106,7 +105,7 @@ def verify_summary(summary: str) -> tuple[bool, list[str]]:
     # Truncated sentence check
     stripped = cleaned.strip()
     if stripped:
-        if stripped.endswith("...") or stripped.endswith("…"):
+        if stripped.endswith(("...", "…")):
             errors.append("El resumen finaliza con puntos suspensivos (truncado)")
         else:
             is_ending_url = bool(re.search(r'https?://[^\s)]+$', stripped))
@@ -136,6 +135,8 @@ FALLBACK_MODELS = [
 ]
 MODELS_TO_TRY = list(dict.fromkeys([DEFAULT_GEMINI_MODEL] + FALLBACK_MODELS))
 MAX_SUMMARY_ATTEMPTS = 10  # red de seguridad del bucle de banda en _call_gemini_single_model
+SUMMARY_MIN_CHARS = 1780  # banda de longitud del resumen (89-99 % de 2000, límite de Discord)
+SUMMARY_MAX_CHARS = 1980
 
 
 class GeminiModelUnavailable(Exception):
@@ -231,7 +232,6 @@ def call_gemini(transcript: str, video_url: str, api_key: str) -> str:
         except Exception as e:
             log.warning(f"Modelo {model} falló ({e}), probando siguiente modelo de la lista fallback")
             last_err = e
-            continue
     raise RuntimeError(
         f"Todos los modelos Gemini fallaron. Probados: {MODELS_TO_TRY}. Último error: {last_err}"
     )
@@ -245,8 +245,8 @@ def _call_gemini_single_model(model: str, transcript: str, video_url: str, api_k
     # programática (verify_summary) entra en banda. MAX_SUMMARY_ATTEMPTS es
     # la red de seguridad; si se agota, se entrega el intento más cercano
     # a la banda en vez de fallar.
-    BAND_MIN = 1780
-    BAND_MAX = 1980
+    BAND_MIN = SUMMARY_MIN_CHARS
+    BAND_MAX = SUMMARY_MAX_CHARS
 
     base_prompt = SUMMARIZER_PROMPT.format(transcript=transcript, video_url=video_url)
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"

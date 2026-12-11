@@ -4,25 +4,26 @@ bot.py — Bot de Telegram que transcribe y resume videos de YouTube.
 Pipeline: NoteGPT.io → youtube-transcript-api (fallback) → Gemini 3.5 Flash-Lite → Telegram.
 """
 
+import logging
 import os
 import re
-import sys
-import time
 import signal
-import logging
+import sys
 import threading
+import time
 from pathlib import Path
+
 import requests
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 log = logging.getLogger("bot")
 
 try:
-    from .transcriber import fetch_transcript, extract_video_id, note_login
     from .summarizer import call_gemini, clean_result, verify_summary
+    from .transcriber import extract_video_id, fetch_transcript, note_login
 except ImportError:
-    from src.transcriber import fetch_transcript, extract_video_id, note_login
     from src.summarizer import call_gemini, clean_result, verify_summary
+    from src.transcriber import extract_video_id, fetch_transcript, note_login
 
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 GOOGLE_API_KEY = os.environ.get("GOOGLE_API_KEY")
@@ -100,6 +101,12 @@ class TelegramProgressTicker:
             except Exception as e:
                 log.warning(f"Error actualizando progreso en Telegram: {e}")
             count += 1
+
+
+def _mark_failed(video_id: str) -> None:
+    """Registra un vídeo como fallido (con purga FIFO de la caché de fallos)."""
+    _failed_ids[video_id] = True
+    _fifo_purge(_failed_ids, _MAX_FAILED)
 
 
 def _fifo_purge(d: dict, max_size: int) -> None:
@@ -228,8 +235,7 @@ def chunk_message(text: str, max_len: int = 1980) -> list[str]:
             best_p = -1
             for punct in (". ", "! ", "? "):
                 p = target_slice.rfind(punct)
-                if p > best_p:
-                    best_p = p
+                best_p = max(best_p, p)
             if best_p > 0:
                 split_idx = best_p + 1
                 split_len = 1
@@ -395,8 +401,7 @@ def main():
                 with TelegramProgressTicker(chat_id, message_id=status_msg_id, interval=10.0):
                     transcript = fetch_transcript(video_id)
                     if not transcript:
-                        _failed_ids[video_id] = True
-                        _fifo_purge(_failed_ids, _MAX_FAILED)
+                        _mark_failed(video_id)
                         tg_send(chat_id,
                              "❌ No pude obtener transcripción. El video puede no tener subtítulos "
                              "o YouTube está bloqueando la IP.\n\n"
@@ -411,8 +416,7 @@ def main():
                         summary = call_gemini(transcript, video_url, GOOGLE_API_KEY)
                     except RuntimeError as e:
                         log.error(f"Gemini error: {e}")
-                        _failed_ids[video_id] = True
-                        _fifo_purge(_failed_ids, _MAX_FAILED)
+                        _mark_failed(video_id)
                         tg_send(chat_id, f"❌ Error al resumir: {str(e)[:200]}\n\nReenvía el enlace para reintentar.")
                         continue
                     finally:
@@ -422,8 +426,7 @@ def main():
                     is_valid, errors = verify_summary(cleaned)
                     if not is_valid:
                         log.error(f"Verification harness rejected summary for video {video_id}: {errors}")
-                        _failed_ids[video_id] = True
-                        _fifo_purge(_failed_ids, _MAX_FAILED)
+                        _mark_failed(video_id)
                         tg_send(
                             chat_id,
                             f"❌ Error: El resumen generado no superó la verificación de calidad ({'; '.join(errors)}).\n\n"
@@ -440,8 +443,7 @@ def main():
                             _processed_ids.clear()
                         log.info(f"Resumen enviado ({len(cleaned)} chars)")
                     else:
-                        _failed_ids[video_id] = True
-                        _fifo_purge(_failed_ids, _MAX_FAILED)
+                        _mark_failed(video_id)
                         log.error(f"Fallo al enviar resumen por Telegram para {video_id}")
 
         except requests.exceptions.Timeout:
