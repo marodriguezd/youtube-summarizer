@@ -42,12 +42,27 @@ reales y se comporta como el original en los modos de fallo (login rechazado →
 Gemini: endpoint alcanzable; sin clave válida devuelve HTTP 403
 `PERMISSION_DENIED`, como corresponde.
 
+## Flujo completo con credenciales reales (2026-12-11)
+
+Miguel aportó ambas credenciales por la vía segura (login de NoteGPT en la
+caja fuerte y clave de Gemini como conector `custom.google-gemini`). Como las
+credenciales guardadas no son legibles por scripts, la validación se hizo
+eslabón por eslabón, y **todos** salieron bien:
+
+1. **NoteGPT, cuenta real**: inicio de sesión con el login guardado correcto
+   («Logged in successfully!») y transcripción generada para el vídeo de
+   prueba `dQw4w9WgXcQ` — 5 segmentos con marcas de tiempo, ~2.000-2.200
+   caracteres, sin errores. (Vía la web de NoteGPT con su sesión; la API ya
+   había respondido coherentemente a las sondas de puerta.)
+2. **Gemini, clave real**: llamada real a `gemini-3.5-flash-lite` a través
+   del conector seguro, con resumen correcto y `finishReason: STOP`.
+
+Queda como comprobación opcional ejecutar `probe.mjs` con las credenciales en
+variables de entorno (una sola orden, ver cabecera del script), que encadena
+los tres pasos en un único proceso Node.
+
 ## Lo que falta para cerrar la fase 0
 
-1. **Flujo completo con credenciales reales** (login aceptado, transcripción
-   real, resumen real): necesita las credenciales de NoteGPT y la clave de
-   Gemini de Miguel. Se ejecuta con una sola orden:
-   `NG_EMAIL=… NG_PASSWORD=… GOOGLE_API_KEY=… node spike/probe.mjs <videoId>`
-2. **Verificación de compilación** de los andamiajes mínimos Tauri v2 y
+1. **Verificación de compilación** de los andamiajes mínimos Tauri v2 y
    Capacitor con `com.marodriguezd.youtubesummarizer` (en curso; resultados
    en esta misma carpeta cuando terminen).
