@@ -1,0 +1,146 @@
+import { describe, expect, it } from "vitest";
+import type { HttpClient, HttpResponse } from "../core/http";
+import {
+  SummarizeError,
+  summarizeVideo,
+  type SummarizeStage,
+} from "../ui/controller";
+import type { AppSettings } from "../ui/settings";
+
+const LOGIN_URL = "https://notegpt.io/api/v1/auth/email/login";
+const TRANSCRIPT_URL = "https://notegpt.io/api/v2/video-transcript";
+const VIDEO_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+
+/** Same shape as tests/test_harness.py's _create_valid_summary + _pad_to_band. */
+function validSummary(): string {
+  const filler =
+    "- Dato adicional verificado del contenido, explicado con el detalle que merece.";
+  let out = [
+    "📊 **Título descriptivo del video**",
+    "",
+    "### 🚨 Punto principal",
+    "",
+    "- Primera idea clave importante del contenido.",
+    "- Segunda idea clave de alta densidad informativa.",
+    "",
+    "### 💡 Implicaciones",
+    "",
+    "- Consecuencia relevante para el usuario.",
+    "",
+    "### 🎯 Conclusión",
+    "",
+    "- Resumen final sintético e informativo.",
+    "",
+    "[Video completo](link_placeholder)",
+  ].join("\n");
+  while ([...out].length < 1830) {
+    const idx = out.lastIndexOf("\n\n[Video completo]");
+    out = out.slice(0, idx) + "\n" + filler + out.slice(idx);
+  }
+  return out;
+}
+
+function jsonResponse(data: unknown, status = 200): HttpResponse {
+  return { status, json: async () => data };
+}
+
+function fakeHttp(opts: { transcriptCode?: number } = {}): HttpClient {
+  return {
+    async postJson(url) {
+      if (url === LOGIN_URL) {
+        return jsonResponse({ code: 100000, data: { access_token: "token" } });
+      }
+      if (url.startsWith("https://generativelanguage.googleapis.com/")) {
+        return jsonResponse({
+          candidates: [{ content: { parts: [{ text: validSummary() }] } }],
+        });
+      }
+      throw new Error(`URL inesperada en el fake: ${url}`);
+    },
+    async getJson(url) {
+      if (url === TRANSCRIPT_URL) {
+        if (opts.transcriptCode !== undefined && opts.transcriptCode !== 100000) {
+          return jsonResponse({ code: opts.transcriptCode });
+        }
+        return jsonResponse({
+          code: 100000,
+          data: {
+            transcripts: {
+              es: { custom: [{ text: "Hola." }, { text: "Esto es la transcripción." }] },
+            },
+          },
+        });
+      }
+      throw new Error(`URL inesperada en el fake: ${url}`);
+    },
+  };
+}
+
+const FULL_SETTINGS: AppSettings = {
+  ngEmail: "user@example.com",
+  ngPassword: "secret",
+  geminiApiKey: "AIza-fake",
+  outputLanguage: "es",
+};
+
+describe("summarizeVideo", () => {
+  it("flujo feliz: URL -> transcripción -> resumen en banda", async () => {
+    const stages: SummarizeStage[] = [];
+    const result = await summarizeVideo(
+      {
+        http: fakeHttp(),
+        settings: FULL_SETTINGS,
+        onStage: (s) => stages.push(s),
+      },
+      VIDEO_URL,
+    );
+    expect(stages).toEqual(["transcript", "summary"]);
+    expect(result.videoId).toBe("dQw4w9WgXcQ");
+    expect(result.summary).toContain(VIDEO_URL);
+    expect(result.inBand).toBe(true);
+    expect(result.charCount).toBeGreaterThanOrEqual(1780);
+    expect(result.charCount).toBeLessThanOrEqual(1980);
+  });
+
+  it("sin clave de Gemini -> error de credenciales", async () => {
+    await expect(
+      summarizeVideo(
+        { http: fakeHttp(), settings: { ...FULL_SETTINGS, geminiApiKey: "" } },
+        VIDEO_URL,
+      ),
+    ).rejects.toMatchObject({ kind: "credentials" });
+  });
+
+  it("sin credenciales de NoteGPT -> error de credenciales", async () => {
+    await expect(
+      summarizeVideo(
+        { http: fakeHttp(), settings: { ...FULL_SETTINGS, ngPassword: "" } },
+        VIDEO_URL,
+      ),
+    ).rejects.toBeInstanceOf(SummarizeError);
+    await expect(
+      summarizeVideo(
+        { http: fakeHttp(), settings: { ...FULL_SETTINGS, ngPassword: "" } },
+        VIDEO_URL,
+      ),
+    ).rejects.toMatchObject({ kind: "credentials" });
+  });
+
+  it("URL inválida -> error invalid-url", async () => {
+    await expect(
+      summarizeVideo(
+        { http: fakeHttp(), settings: FULL_SETTINGS },
+        "esto no es una URL de YouTube",
+      ),
+    ).rejects.toMatchObject({ kind: "invalid-url" });
+  });
+
+  it("NoteGPT sin transcripción -> error transcript", async () => {
+    await expect(
+      summarizeVideo(
+        { http: fakeHttp({ transcriptCode: 999999 }), settings: FULL_SETTINGS },
+        VIDEO_URL,
+      ),
+    ).rejects.toMatchObject({ kind: "transcript" });
+  });
+});

@@ -1,0 +1,99 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+}
+body {
+  margin: 0;
+  padding: 1rem;
+}
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+h1 {
+  font-size: 1.4rem;
+  margin: 0.5rem 0 0;
+}
+h2 {
+  font-size: 1.1rem;
+  margin: 0;
+}
+.hint {
+  opacity: 0.75;
+  font-size: 0.9rem;
+  margin: 0;
+}
+label {
+  display: block;
+  font-weight: 600;
+  margin-top: 0.6rem;
+}
+input,
+select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem;
+  margin-top: 0.25rem;
+}
+.row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.row input {
+  flex: 1;
+}
+button {
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+#status {
+  min-height: 1.2em;
+  margin: 0;
+}
+#error {
+  color: #c0392b;
+  margin: 0;
+  white-space: pre-wrap;
+}
+#error:empty {
+  display: none;
+}
+.result-head {
+  justify-content: space-between;
+}
+#char-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+#char-count.in-band {
+  color: #1e8449;
+}
+#char-count.out-of-band {
+  color: #b7950b;
+}
+#result {
+  white-space: pre-wrap;
+  word-break: break-word;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  max-height: 50vh;
+  overflow: auto;
+}
+details {
+  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  padding-top: 0.5rem;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}

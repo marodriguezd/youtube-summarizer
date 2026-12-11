@@ -1,12 +1,25 @@
-# app/ — Core TypeScript (fase 1)
+# app/ — Core TypeScript + carcasas (fases 1 y 2)
 
-Port fiel de la lógica canónica Python de `src/` a TypeScript, para la
-mini-app Tauri (escritorio) + Capacitor (Android) descrita en
-`docs/app-investigation.md`. El bot Python no se toca: la app es otro
-cliente de la misma lógica, y la conformidad entre ambos motores la
-fuerzan las fixtures compartidas (mismo patrón que el doble motor de ATS).
+La mini-app de youtube-summarizer: **una sola UI web** (Vite + TypeScript
+vanilla) y **dos carcasas** — Tauri v2 para escritorio (Windows/macOS/Linux)
+y Capacitor para Android — sobre el core TypeScript que porta la lógica
+canónica Python de `src/`. El bot Python no se toca: la app es otro cliente
+de la misma lógica, y la conformidad entre ambos motores la fuerzan las
+fixtures compartidas (mismo patrón que el doble motor de ATS).
+Identidad en ambas carcasas: `com.marodriguezd.youtubesummarizer`.
 
-## Estructura (`core/`)
+## Estructura
+
+| Ruta | Contenido |
+|---|---|
+| `core/` | Lógica pura TS (fase 1): prompt, verify, Gemini, NoteGPT, interfaz `HttpClient`. Sin UI ni plataforma. |
+| `ui/` | La página: `main.ts` (DOM), `controller.ts` (flujo URL → transcripción → resumen, testeable sin DOM), `settings.ts` (ajustes tras la interfaz `SettingsStore`), `http.ts` (HTTP nativo por carcasa), `style.css`. |
+| `index.html` | La única página: URL, botón, resultado con contador de caracteres e indicador de banda 1780-1980, copiar para Discord, y ajustes (NoteGPT, clave Gemini, idioma de salida). |
+| `src-tauri/` | Carcasa Tauri v2: `tauri-plugin-http` implementa el `HttpClient` del core y `tauri-plugin-store` los ajustes. |
+| `android/` | Proyecto Android de Capacitor 9 (generado): `CapacitorHttp` como `HttpClient`, `@capacitor/preferences` para ajustes, **splits por ABI** en `app/build.gradle`. |
+| `tests/` | Vitest: conformidad del core + flujo Gemini + NoteGPT + controlador de la UI con un `HttpClient` falso. |
+
+## El core (`core/`)
 
 | Fichero | Equivalente Python | Contenido |
 |---|---|---|
@@ -21,7 +34,9 @@ fuerzan las fixtures compartidas (mismo patrón que el doble motor de ATS).
 (`TranscriptProvider`). `youtube-transcript-api` no tiene equivalente TS
 maduro (riesgo documentado en la investigación §4); no hay stub que finja
 funcionar. Cuando se implemente, será otro `TranscriptProvider` y la
-carcasa compondrá la cadena NoteGPT → subtítulos en orden.
+carcasa compondrá la cadena NoteGPT → subtítulos en orden. Hasta entonces,
+la app necesita credenciales de NoteGPT para transcribir, y el controlador
+lo dice con un error claro si faltan.
 
 ## Conformidad
 
@@ -44,17 +59,101 @@ repo). Si cambia la lógica Python, regenerar y revisar el diff:
 cd app && npm run gen-fixtures
 ```
 
+## Ajustes por plataforma (`SettingsStore`)
+
+La UI guarda cuatro ajustes — email y contraseña de NoteGPT, clave de
+Gemini e idioma de salida (defecto `es`) — tras la interfaz
+`SettingsStore` de `ui/settings.ts`, con una implementación por carcasa,
+elegida en tiempo de ejecución:
+
+| Carcasa | Implementación | Dónde vive |
+|---|---|---|
+| Web (build plano) | `localStorage` | Navegador, clave `youtube-summarizer.settings` |
+| Tauri | `@tauri-apps/plugin-store` | `settings.json` en el directorio de config de la app |
+| Capacitor | `@capacitor/preferences` | SharedPreferences de Android |
+
+**Ninguna de las tres es almacenamiento cifrado del SO**: son almacenes
+planos, igual que el `.env` del bot es un fichero plano (con permisos
+600). El endurecimiento posterior es mover las credenciales al keychain
+del SO en escritorio y al Android Keystore en móvil vía plugin; la
+interfaz `SettingsStore` ya es el punto de cambio. Las claves son del
+usuario, viven en su dispositivo y solo se envían a NoteGPT y a Google.
+
+El HTTP sigue la misma idea (`ui/http.ts`): NoteGPT no sirve CORS a un
+origen WebView, así que las peticiones salen por HTTP nativo —
+`tauri-plugin-http` en escritorio (con scope `https://**` en
+`src-tauri/capabilities/default.json`) y `CapacitorHttp` en Android. El
+build web plano usa `fetch` del navegador: sirve para desarrollar la UI,
+pero un navegador bloqueará NoteGPT por CORS; las carcasas nativas son el
+producto.
+
 ## Desarrollo
 
 ```bash
 cd app
 npm install
-npm test          # vitest: conformidad + flujo Gemini + NoteGPT
-npm run typecheck # tsc --noEmit (strict)
+npm test            # vitest: conformidad + Gemini + NoteGPT + controlador UI
+npm run typecheck   # tsc --noEmit (strict)
+npm run dev         # Vite en http://localhost:5173 (UI; NoteGPT bloqueado por CORS)
+npm run build       # dist/ — el frontend que consumen ambas carcasas
 ```
 
-Diferencias de plataforma asumidas y documentadas en el código: el flujo
-Gemini es asíncrono (el `HttpClient` lo es), el `sleep` es inyectable para
-tests, y el modelo primario llega como parámetro (en Python sale de la
-variable de entorno `GEMINI_MODEL`; en la app es cosa de la configuración
-de la carcasa, no del core).
+### Tauri (escritorio)
+
+```bash
+npm run tauri dev     # desarrollo con hot-reload
+npm run tauri build   # producción: binario + paquetes en src-tauri/target/release/bundle/
+```
+
+En Linux hacen falta las librerías de sistema de Tauri v2 (GTK/WebKit:
+`libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, etc.) y Rust en el PATH.
+
+### Capacitor (Android)
+
+```bash
+npm run build
+npx cap sync android
+cd android && ./gradlew assembleDebug   # o el Gradle del entorno
+```
+
+APKs debug por ABI en `android/app/build/outputs/apk/debug/`:
+`app-arm64-v8a-debug.apk`, `app-armeabi-v7a-debug.apk`,
+`app-x86_64-debug.apk` (sin APK universal). Como la WebView es la del
+sistema y la app no lleva librerías nativas propias, los tres APKs pesan
+casi lo mismo (~4,7 MB): el split hoy es estructura y estándar de la
+casa, no un ahorro grande — la nota honesta ya estaba en la
+investigación.
+
+## CI
+
+`.github/workflows/ci.yml` tiene dos jobs independientes: `test` (suite
+Python) y `app` (Node 24: `npm ci`, `npm test`, `npm run typecheck` en
+`app/`). Los builds nativos de Tauri/Android **no** van en la CI por
+ahora.
+
+## Quirks conocidos
+
+- **Capacitor 9 + TypeScript 7**: el CLI de Capacitor no puede cargar
+  `capacitor.config.ts` con TypeScript 7 («Cannot read properties of
+  undefined (reading 'CommonJS')»); por eso la config es
+  `capacitor.config.json`.
+- **AppImage en esta VM**: `tauri build` produce binario, `.deb` y
+  `.rpm`, pero el paso de AppImage falla en `linuxdeploy` dentro de
+  esta máquina virtual (limitación del entorno, ya vista en la fase 0);
+  en una máquina normal no debería pasar.
+- **Build de Android en esta VM**: Gradle se ejecuta con
+  `~/workspace/gradle-ns.sh` (namespace de red). La noche de la fase 2 el
+  `GRADLE_USER_HOME` compartido estaba bloqueado por builds de otros
+  proyectos y el puente de red del namespace moría a mitad de las
+  descargas largas; la salida fue un `GRADLE_USER_HOME` aislado
+  (`~/.gradle-ys`, wrapper `~/workspace/gradle-ys.sh` con socket de
+  relay propio) más un repositorio Maven local en `~/workspace/ys-maven`
+  (POM + artefacto + `.module` de cada dependencia, bajados con curl)
+  inyectado con un init script `-I`. Los `.module` importan: sin los
+  metadatos de Gradle, la resolución por POM mezcla versiones de
+  androidx y salen clases duplicadas. Nada de esto toca el proyecto: en
+  un entorno normal basta el `assembleDebug` de arriba.
+- El flujo Gemini es asíncrono (el `HttpClient` lo es), el `sleep` es
+  inyectable para tests, y el modelo primario llega como parámetro (en
+  Python sale de la variable de entorno `GEMINI_MODEL`; en la app es
+  cosa de la configuración de la carcasa, no del core).
