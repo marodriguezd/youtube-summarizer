@@ -16,8 +16,26 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.summarizer import verify_summary, clean_result, call_gemini
 
 
+def _pad_to_band(summary: str) -> str:
+    """Rellena un resumen de prueba con viñetas neutras hasta entrar en la banda 1780-1980."""
+    nl = chr(10)
+    filler = "- Dato adicional verificado del contenido, explicado con el detalle que merece."
+    out = summary
+    markers = (nl + nl + "[Video completo]", nl + nl + "[Vídeo completo]", nl + nl + "Video completo")
+    while len(out) < 1830:
+        idx = -1
+        for m in markers:
+            idx = out.rfind(m)
+            if idx != -1:
+                break
+        if idx == -1:
+            out = out + nl + filler
+        else:
+            out = out[:idx] + nl + filler + out[idx:]
+    return out
+
 def _create_valid_summary(extra_text: str = "") -> str:
-    return (
+    return _pad_to_band(
         "📊 **Título descriptivo del video**\n\n"
         "### 🚨 Punto principal\n\n"
         "- Primera idea clave importante del contenido.\n"
@@ -41,7 +59,7 @@ class TestVerificationHarnessGates(unittest.TestCase):
         self.assertEqual(len(errors), 0)
 
     def test_oversized_summary_fails_length_gate(self):
-        # Create a summary > 1900 characters
+        # Create a summary > 1980 characters
         long_body = " - Esta es una sección exageradamente larga para superar el límite. " * 35
         summary = (
             "📊 **Título descriptivo largo**\n\n"
@@ -50,10 +68,10 @@ class TestVerificationHarnessGates(unittest.TestCase):
             "[Video completo](https://youtu.be/test)"
         )
         cleaned = clean_result(summary)
-        self.assertGreater(len(cleaned), 1900)
+        self.assertGreater(len(cleaned), 1980)
         is_valid, errors = verify_summary(summary)
         self.assertFalse(is_valid)
-        self.assertTrue(any("Excede el límite de 1900" in e for e in errors))
+        self.assertTrue(any("Excede el límite de 1980" in e for e in errors))
 
     def test_missing_title_fails(self):
         summary = (
@@ -128,7 +146,7 @@ class TestVerificationHarnessGates(unittest.TestCase):
         raw = "```markdown\n📊 **Título**\n\n### 🚨 Punto\n```python\nprint('hello')\n```\n\n### 🎯 Conclusión\n- B.\n\n[Video completo](url)\n```"
         cleaned = clean_result(raw)
         self.assertIn("```python\nprint('hello')\n```", cleaned)
-        is_valid, errors = verify_summary(raw)
+        is_valid, errors = verify_summary(_pad_to_band(raw))
         self.assertTrue(is_valid, f"Expected inner codeblock summary to be valid, got errors: {errors}")
 
     def test_title_check_does_not_false_positive_on_later_bold_text(self):
@@ -162,7 +180,7 @@ class TestVerificationHarnessGates(unittest.TestCase):
             "- Resumen final.\n\n"
             "Video completo: https://youtu.be/dQw4w9WgXcQ"
         )
-        is_valid, errors = verify_summary(summary)
+        is_valid, errors = verify_summary(_pad_to_band(summary))
         self.assertTrue(is_valid, f"Expected raw ending URL summary to pass, got errors: {errors}")
 
     def test_spanish_accents_and_alternate_headers_pass_verification(self):
@@ -174,7 +192,7 @@ class TestVerificationHarnessGates(unittest.TestCase):
             "- Resumen final.\n\n"
             "[Vídeo completo](https://youtu.be/dQw4w9WgXcQ)"
         )
-        is_valid, errors = verify_summary(summary)
+        is_valid, errors = verify_summary(_pad_to_band(summary))
         self.assertTrue(is_valid, f"Expected Spanish accent summary to pass, got errors: {errors}")
 
     def test_ending_with_percentages_and_numbers_passes_verification(self):
@@ -186,7 +204,7 @@ class TestVerificationHarnessGates(unittest.TestCase):
             "- Versión 2.0\n\n"
             "[Video completo](https://youtu.be/123)"
         )
-        is_valid, errors = verify_summary(summary)
+        is_valid, errors = verify_summary(_pad_to_band(summary))
         self.assertTrue(is_valid, f"Expected percentage/number ending summary to pass, got errors: {errors}")
 
     def test_unclosed_outer_markdown_codeblock_is_cleaned_and_passes(self):
@@ -201,7 +219,7 @@ class TestVerificationHarnessGates(unittest.TestCase):
         )
         cleaned = clean_result(unclosed)
         self.assertFalse(cleaned.startswith("```"))
-        is_valid, errors = verify_summary(unclosed)
+        is_valid, errors = verify_summary(_pad_to_band(unclosed))
         self.assertTrue(is_valid, f"Expected unclosed outer codeblock to be cleaned and pass, got errors: {errors}")
 
     def test_alternate_title_emojis_and_headers_pass(self):
@@ -213,7 +231,7 @@ class TestVerificationHarnessGates(unittest.TestCase):
             "- Final.\n\n"
             "[Video completo](https://youtu.be/123)"
         )
-        is_valid, errors = verify_summary(summary1)
+        is_valid, errors = verify_summary(_pad_to_band(summary1))
         self.assertTrue(is_valid, f"Expected 🎬 title to pass, got errors: {errors}")
 
         summary2 = (
@@ -224,7 +242,7 @@ class TestVerificationHarnessGates(unittest.TestCase):
             "- Final.\n\n"
             "[Video completo](https://youtu.be/123)"
         )
-        is_valid, errors = verify_summary(summary2)
+        is_valid, errors = verify_summary(_pad_to_band(summary2))
         self.assertTrue(is_valid, f"Expected ## title to pass, got errors: {errors}")
 
     def test_unicode_emojis_ending_char_passes(self):
@@ -236,7 +254,7 @@ class TestVerificationHarnessGates(unittest.TestCase):
             "- Resumen final.\n\n"
             "[Video completo](https://youtu.be/123) 🍿"
         )
-        is_valid, errors = verify_summary(summary)
+        is_valid, errors = verify_summary(_pad_to_band(summary))
         self.assertTrue(is_valid, f"Expected unicode emoji ending summary to pass, got errors: {errors}")
 
     def test_insights_and_definitiva_headers_pass(self):
@@ -248,7 +266,7 @@ class TestVerificationHarnessGates(unittest.TestCase):
             "- Resumen final.\n\n"
             "[Video completo](https://youtu.be/123)"
         )
-        is_valid, errors = verify_summary(summary)
+        is_valid, errors = verify_summary(_pad_to_band(summary))
         self.assertTrue(is_valid, f"Expected Insights/En definitiva summary to pass, got errors: {errors}")
 
 
@@ -272,8 +290,8 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
 
     @patch("requests.post")
     def test_oversized_output_triggers_retry_with_reinforced_prompt(self, mock_post):
-        # Attempt 1 returns oversized summary (>1900 chars)
-        long_body = " - Detalle súper largo que causa exceso de caracteres. " * 35
+        # Attempt 1 returns oversized summary (>1980 chars)
+        long_body = " - Detalle súper largo que causa exceso de caracteres. " * 45
         oversized = (
             "📊 **Título**\n\n"
             "### 🚨 Punto principal\n" + long_body + "\n\n"
@@ -295,8 +313,8 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
         # Verify the 2nd prompt contains the reinforcement feedback about length
         second_call_payload = mock_post.call_args_list[1][1]["json"]
         prompt_text = second_call_payload["contents"][0]["parts"][0]["text"]
-        self.assertIn("⚠️ IMPORTANTE (Reintento 1/3)", prompt_text)
-        self.assertIn("Excede el límite de 1900 caracteres", prompt_text)
+        self.assertIn("⚠️ IMPORTANTE (Reintento 1/10)", prompt_text)
+        self.assertIn("Excede el límite de 1980 caracteres", prompt_text)
         
         self.assertEqual(result, valid_summary.replace("link_placeholder", "https://youtu.be/test"))
 
@@ -335,22 +353,20 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
         self.assertEqual(mock_post.call_count, 1)
         is_valid, _ = verify_summary(result)
         self.assertTrue(is_valid)
-        self.assertLessEqual(len(clean_result(result)), 1900)
+        self.assertTrue(1780 <= len(clean_result(result)) <= 1980)
 
     @patch("requests.post")
-    def test_max_retries_exceeded_raises_runtime_error(self, mock_post):
-        from src.summarizer import MODELS_TO_TRY
-        # Always return incomplete output for all 3 attempts
-        incomplete = "📊 **Título**\n\n### 🚨 Punto principal\n- Incompleto"
+    def test_all_attempts_invalid_returns_best_effort(self, mock_post):
+        from src.summarizer import MAX_SUMMARY_ATTEMPTS
+        # Siempre devuelve un resumen que no supera la verificación: tras
+        # agotar los intentos se entrega el mejor intento, sin excepción.
+        incomplete = "📊 **Título**" + chr(10) + chr(10) + "### 🚨 Punto principal" + chr(10) + "- Incompleto"
         mock_post.return_value = self._make_response(incomplete)
 
-        with self.assertRaises(RuntimeError) as ctx:
-            call_gemini("Transcript text...", "https://youtu.be/test", "fake_key")
-        
-        expected_calls = len(MODELS_TO_TRY) * 3
-        self.assertEqual(mock_post.call_count, expected_calls)
-        self.assertIn("Todos los modelos Gemini fallaron", str(ctx.exception))
+        result = call_gemini("Transcript text...", "https://youtu.be/test", "fake_key")
 
+        self.assertEqual(mock_post.call_count, MAX_SUMMARY_ATTEMPTS)
+        self.assertEqual(result, clean_result(incomplete))
     @patch("time.sleep")
     @patch("requests.post")
     def test_http_503_error_retries_http_attempts(self, mock_post, mock_sleep):
@@ -530,7 +546,7 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
 
 
 class TestMessageChunkingAndDiscordFormatting(unittest.TestCase):
-    """Pruebas de división semántica <= 1900 caracteres para Discord (R4)."""
+    """Pruebas de división semántica <= 1980 caracteres para Discord (R4)."""
 
     def test_chunk_under_1900_chars(self):
         from src.bot import chunk_message
@@ -590,7 +606,7 @@ class TestMessageChunkingAndDiscordFormatting(unittest.TestCase):
             self.assertLessEqual(len(c), 1900)
 
     @patch("src.bot.tg_send")
-    def test_tg_send_long_all_messages_under_1900(self, mock_send):
+    def test_tg_send_long_all_messages_under_1980(self, mock_send):
         from src.bot import tg_send_long
         mock_send.return_value = 100
         long_text = "### Sección\n\n" + ("Información importante. " * 120)
@@ -599,7 +615,7 @@ class TestMessageChunkingAndDiscordFormatting(unittest.TestCase):
         self.assertGreaterEqual(mock_send.call_count, 2)
         for call in mock_send.call_args_list:
             sent_text = call[0][1]
-            self.assertLessEqual(len(sent_text), 1900)
+            self.assertLessEqual(len(sent_text), 1980)
 
 
 class TestProgressTickerInPlace(unittest.TestCase):

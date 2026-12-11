@@ -169,9 +169,9 @@ def tg_edit(chat_id: int, message_id: int, text: str, parse_mode: str | None = "
         return False
 
 
-def chunk_message(text: str, max_len: int = 1900) -> list[str]:
+def chunk_message(text: str, max_len: int = 1980) -> list[str]:
     """
-    Divide un mensaje en fragmentos donde cada uno es <= max_len (defecto 1900 para Discord).
+    Divide un mensaje en fragmentos donde cada uno es <= max_len (defecto 1980: 99 % del límite de 2000 de Discord).
     Prioriza cortes en:
     1. Encabezados markdown (\\n\\n###  o \\n\\n## )
     2. Párrafos (\\n\\n)
@@ -270,8 +270,8 @@ def chunk_message(text: str, max_len: int = 1900) -> list[str]:
 
 
 def tg_send_long(chat_id: int, text: str, parse_mode: str | None = None) -> bool:
-    """Envía texto dividiéndolo en fragmentos limpios de máximo 1900 caracteres."""
-    chunks = chunk_message(text, max_len=1900)
+    """Envía texto dividiéndolo en fragmentos limpios de máximo 1980 caracteres."""
+    chunks = chunk_message(text, max_len=1980)
     success = True
     for chunk in chunks:
         ok = tg_send(chat_id, chunk, parse_mode=parse_mode)

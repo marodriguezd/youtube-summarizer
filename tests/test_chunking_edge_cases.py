@@ -393,8 +393,8 @@ class ChunkingTgSendLongTest(unittest.TestCase):
                 self.assertEqual(chat_id_arg, 9999)
                 self.assertLessEqual(
                     len(text_arg),
-                    1900,
-                    f"tg_send_long sent text > 1900 chars on call {call_idx} (len={len(text_arg)})",
+                    1980,
+                    f"tg_send_long sent text > 1980 chars on call {call_idx} (len={len(text_arg)})",
                 )
 
     @patch("src.bot.tg_send")
