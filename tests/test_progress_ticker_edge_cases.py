@@ -23,6 +23,22 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.bot import TelegramProgressTicker, tg_send, tg_edit
 
 
+def _wait_until(predicate, timeout=5.0, poll=0.005):
+    """Poll predicate until it holds or the deadline passes; return its final value.
+
+    Thread-timing tests must wait for the ticker to actually reach the expected
+    tick count instead of sleeping a fixed window and asserting exact counts:
+    under load the thread may be scheduled late, and stop() then cuts the
+    remaining ticks, which made these tests fail intermittently.
+    """
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(poll)
+    return predicate()
+
+
 class TestTickerConcurrencyAndLifecycle(unittest.TestCase):
     """Concurrency, lifecycle, and thread-safety tests."""
 
@@ -76,8 +92,11 @@ class TestTickerConcurrencyAndLifecycle(unittest.TestCase):
         for t in tickers:
             t.start()
 
-        # Wait for all tickers to complete their max_ticks
-        time.sleep(0.2)
+        # Wait for all tickers to complete their max_ticks and exit on their own
+        self.assertTrue(
+            _wait_until(lambda: all(not t._thread.is_alive() for t in tickers)),
+            "Concurrent tickers did not finish their ticks in time",
+        )
 
         for t in tickers:
             t.stop()
@@ -130,7 +149,10 @@ class TestTickerLongRunningSimulation(unittest.TestCase):
         """Run ticker thread with fast interval to verify it does not stop at 4 ticks when max_ticks=None."""
         mock_edit.return_value = True
         with TelegramProgressTicker(chat_id=777, message_id=888, interval=0.02, max_ticks=None):
-            time.sleep(0.2)  # Should achieve ~8-10 ticks
+            self.assertTrue(
+                _wait_until(lambda: mock_edit.call_count > 4),
+                f"Ticker was capped at {mock_edit.call_count} ticks!",
+            )
 
         self.assertGreater(mock_edit.call_count, 4, f"Ticker was capped at {mock_edit.call_count} ticks!")
 
@@ -210,7 +232,10 @@ class TestNetworkFailureAndResilience(unittest.TestCase):
         mock_edit.side_effect = [False, False, True, True]
 
         with TelegramProgressTicker(chat_id=123, message_id=456, interval=0.02, max_ticks=4) as ticker:
-            time.sleep(0.15)
+            self.assertTrue(
+                _wait_until(lambda: mock_edit.call_count == 4),
+                f"Expected 4 ticks, got {mock_edit.call_count}",
+            )
 
         self.assertEqual(mock_edit.call_count, 4)
 
@@ -220,7 +245,10 @@ class TestNetworkFailureAndResilience(unittest.TestCase):
         mock_tick.side_effect = [RuntimeError("Unexpected fault"), True, True]
 
         with TelegramProgressTicker(chat_id=123, message_id=456, interval=0.02, max_ticks=3):
-            time.sleep(0.15)
+            self.assertTrue(
+                _wait_until(lambda: mock_tick.call_count == 3),
+                f"Expected 3 ticks, got {mock_tick.call_count}",
+            )
 
         self.assertEqual(mock_tick.call_count, 3)
 
@@ -235,7 +263,10 @@ class TestTickerFallbackBehavior(unittest.TestCase):
         mock_send.return_value = 5555
         ticker = TelegramProgressTicker(chat_id=999, message_id=None, interval=0.02, max_ticks=2)
         ticker.start()
-        time.sleep(0.08)
+        self.assertTrue(
+            _wait_until(lambda: mock_send.call_count >= 2),
+            f"Expected at least 2 fallback sends, got {mock_send.call_count}",
+        )
         ticker.stop()
 
         mock_edit.assert_not_called()
@@ -251,7 +282,10 @@ class TestTickerFallbackBehavior(unittest.TestCase):
         mock_send.return_value = None
         ticker = TelegramProgressTicker(chat_id=999, message_id=None, interval=0.02, max_ticks=3)
         ticker.start()
-        time.sleep(0.1)
+        self.assertTrue(
+            _wait_until(lambda: mock_send.call_count == 3),
+            f"Expected 3 fallback sends, got {mock_send.call_count}",
+        )
         ticker.stop()
 
         self.assertEqual(mock_send.call_count, 3)
