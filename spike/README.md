@@ -73,12 +73,16 @@ Andamiajes mínimos generados en un directorio desechable fuera del repo:
   `com.marodriguezd.youtubesummarizer`. Fricción de entorno (ninguna del
   andamiaje): el symlink de `gradle` se perdió y el truststore de diciembre
   quedó obsoleto al rotar la CA del proxy — se reconstruyó y el build pasó.
-- **Tauri v2: ⏳ pendiente de aprobación.** El andamiaje (plantilla
-  vanilla-ts) se generó, pero procesarlo (instalar dependencias y compilar)
-  quedó bloqueado por la comprobación de seguridad de contenido generado:
-  necesita la aprobación expresa de Miguel. Sin evidencia técnica en contra;
-  CrossedArts ya compiló Tauri en esta misma VM.
+- **Tauri v2: ✅ verificado (con la aprobación de Miguel).** Procesado el
+  andamiaje: dependencias instaladas, `tauri-plugin-http` añadido (crate +
+  plugin JS + registro en `lib.rs`) e identificador cambiado a
+  `com.marodriguezd.youtubesummarizer`. `tauri build` de producción OK:
+  binario release de ~10,4 MB y paquetes **.deb y .rpm** generados. Solo
+  falló el AppImage en el paso de `linuxdeploy` (limitación de esta VM,
+  con el AppDir ya montado; no es un problema del andamiaje). Hizo falta
+  reinstalar las librerías GTK/WebKit del sistema, perdidas en un
+  reemplazo de la VM.
 
-Con esto, la fase 0 queda cerrada salvo el build de Tauri: la cadena de datos
-funciona con credenciales reales y la carcasa Android compila con la
-identidad correcta.
+Con esto, la **fase 0 queda cerrada al completo**: la cadena de datos
+funciona con credenciales reales y ambas carcasas (Android/Capacitor y
+escritorio/Tauri) compilan con la identidad de la casa.
