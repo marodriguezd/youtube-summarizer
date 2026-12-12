@@ -40,6 +40,12 @@ FIELDS = {
         "secret": False,
         "help": "Opcional — idioma del resumen (defecto: es)",
     },
+    "UI_LANGUAGE": {
+        "label": "UI Language",
+        "required": False,
+        "secret": False,
+        "help": "Opcional — idioma de la interfaz (defecto: es)",
+    },
     "GEMINI_MODEL": {
         "label": "Gemini Model",
         "required": False,

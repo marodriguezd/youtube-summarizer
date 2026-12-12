@@ -78,6 +78,15 @@ python run.py pipeline "https://youtu.be/VIDEO_ID" -o summary.md
 python run.py
 ```
 
+## Languages (i18n)
+
+The language set is **closed**: exactly **es, en, de, fr, it, zh** (simplified Chinese). Two independent preferences:
+
+- `SUMMARY_LANGUAGE` — the language of the summary itself (default `es`). The offered set is this closed set on both the Python side (`LANGUAGE_NAMES` in `src/summarizer.py`) and the TypeScript core.
+- `UI_LANGUAGE` — the language of the bot messages and the setup/CLI chrome (default `es`), resolved by the catalog mechanism in `src/i18n.py` with fallback *language → en → es → key*.
+
+Phase 1 ships the mechanism with the **es (source) and en catalogs complete**. The de/fr/it/zh UI catalogs are phase 2: the mechanism is ready and the fallback keeps everything working in the meantime. In the app (`app/`), a single language preference drives both the summary language and the UI language.
+
 ## Customization
 
 The system prompt used to summarize videos is defined in `src/summarizer.py` as the `SUMMARIZER_PROMPT` variable.

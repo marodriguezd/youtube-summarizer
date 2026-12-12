@@ -19,9 +19,11 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 log = logging.getLogger("bot")
 
 try:
+    from .i18n import t
     from .summarizer import call_gemini, clean_result, verify_summary
     from .transcriber import extract_video_id, fetch_transcript, note_login
 except ImportError:
+    from src.i18n import t
     from src.summarizer import call_gemini, clean_result, verify_summary
     from src.transcriber import extract_video_id, fetch_transcript, note_login
 
@@ -76,14 +78,9 @@ class TelegramProgressTicker:
 
     def tick(self, elapsed: int, count: int = 0) -> bool:
         """Emite una actualización de progreso editando el mensaje en su lugar o enviando uno nuevo."""
-        messages = [
-            "⚙️ El procesamiento sigue en marcha, generando el resumen...",
-            "⚙️ Sigo trabajando en tu resumen, verificando la estructura...",
-            "⚙️ Generando detalles y formateando la respuesta...",
-            "⚙️ El proceso está tomando un poco más de tiempo de lo habitual, sigo en ello...",
-        ]
+        messages = [t("bot.ticker.1"), t("bot.ticker.2"), t("bot.ticker.3"), t("bot.ticker.4")]
         msg_text = messages[count % len(messages)]
-        text = f"{msg_text} ({elapsed}s transcurridos)"
+        text = f"{msg_text} {t('bot.ticker.elapsed', elapsed=elapsed)}"
         if self.message_id is not None:
             return tg_edit(self.chat_id, self.message_id, text)
         return bool(tg_send(self.chat_id, text))
@@ -338,38 +335,22 @@ def main():
                     continue
 
                 if text == "/start":
-                    tg_send(chat_id,
-                         "🎬 <b>YouTube Transcriber</b>\n\n"
-                         "Envíame un enlace de YouTube y te devuelvo un resumen "
-                         "optimizado para Discord.\n\n"
-                         "<b>Comandos:</b>\n"
-                         "/help — Ayuda detallada\n"
-                         "/retry — Reintentar vídeos que fallaron")
+                    tg_send(chat_id, t("bot.start"))
                     continue
 
                 if text == "/help":
-                    tg_send(chat_id,
-                         "<b>Comandos:</b>\n"
-                         "/start — Info\n"
-                         "/help — Esta ayuda\n"
-                         "/retry — Reintentar vídeos que fallaron\n\n"
-                         "<b>Consejos:</b>\n"
-                         "• Si un vídeo falla, puedes reenviar el enlace para reintentar\n"
-                         "• Si el error persiste, usa /retry para ver los fallos disponibles\n"
-                         "• Los fallos suelen ser temporales (rate limit, IP bloqueada, etc.)\n")
+                    tg_send(chat_id, t("bot.help"))
                     continue
 
                 if text == "/retry":
                     if not _failed_ids and not _processed_ids:
-                        tg_send(chat_id, "📭 No hay vídeos en caché para reintentar.")
+                        tg_send(chat_id, t("bot.retry.empty"))
                         continue
-                    
+
                     _failed_ids.clear()
                     _processed_ids.clear()
-                    
-                    tg_send(chat_id,
-                         "🔄 Caché de vídeos borrada.\n"
-                         "Puedes reenviar cualquier enlace (ya sea que haya fallado o se haya completado antes) y lo intentaré de nuevo.")
+
+                    tg_send(chat_id, t("bot.retry.cleared"))
                     continue
 
                 if not re.search(r'(youtube\.com|youtu\.be)', text):
@@ -377,16 +358,14 @@ def main():
 
                 video_id = extract_video_id(text)
                 if not video_id:
-                    tg_send(chat_id, "❌ No pude extraer el ID del video.")
+                    tg_send(chat_id, t("bot.no_video_id"))
                     continue
 
                 # Control de duplicados: solo bloquea IDs EXITOSOS, no fallidos.
                 # Si el video ya se procesó con éxito, avisamos y ofrecemos /retry.
                 if video_id in _processed_ids:
                     log.warning(f"Saltando {video_id} (ya procesado exitosamente)")
-                    tg_send(chat_id,
-                         f"⏭️ El video <code>{video_id}</code> ya se procesó antes. "
-                         f"Usa /retry si quieres forzar un nuevo intento.")
+                    tg_send(chat_id, t("bot.already_processed", video_id=video_id))
                     continue
 
                 log.info(f"Procesando {video_id}")
@@ -396,17 +375,13 @@ def main():
                 if wait > 0 and last_gemini_time > 0:
                     time.sleep(wait)
 
-                status_msg_id = tg_send(chat_id, "⏳ Obteniendo transcripción y resumiendo...")
+                status_msg_id = tg_send(chat_id, t("bot.processing"))
 
                 with TelegramProgressTicker(chat_id, message_id=status_msg_id, interval=10.0):
                     transcript = fetch_transcript(video_id)
                     if not transcript:
                         _mark_failed(video_id)
-                        tg_send(chat_id,
-                             "❌ No pude obtener transcripción. El video puede no tener subtítulos "
-                             "o YouTube está bloqueando la IP.\n\n"
-                             "📌 <b>Puedes reenviar el enlace</b> para reintentar automáticamente.\n"
-                             "O usa /retry para gestionar los fallos.")
+                        tg_send(chat_id, t("bot.no_transcript"))
                         continue
 
                     log.info(f"Transcripción: {len(transcript)} chars")
@@ -417,7 +392,7 @@ def main():
                     except RuntimeError as e:
                         log.error(f"Gemini error: {e}")
                         _mark_failed(video_id)
-                        tg_send(chat_id, f"❌ Error al resumir: {str(e)[:200]}\n\nReenvía el enlace para reintentar.")
+                        tg_send(chat_id, t("bot.gemini_error", error=str(e)[:200]))
                         continue
                     finally:
                         last_gemini_time = time.time()
@@ -429,8 +404,7 @@ def main():
                         _mark_failed(video_id)
                         tg_send(
                             chat_id,
-                            f"❌ Error: El resumen generado no superó la verificación de calidad ({'; '.join(errors)}).\n\n"
-                            f"Reenvía el enlace para reintentar."
+                            t("bot.verify_error", errors="; ".join(errors))
                         )
                         continue
 

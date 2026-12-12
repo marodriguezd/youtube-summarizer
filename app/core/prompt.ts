@@ -79,15 +79,15 @@ VIDEO TRANSCRIPT:
 VIDEO_URL: {video_url}`;
 
 // Output languages admitted by the SUMMARY_LANGUAGE preference (same map as
-// src/summarizer.py LANGUAGE_NAMES).
+// src/summarizer.py LANGUAGE_NAMES). CLOSED set of the languages standard:
+// es, en, de, fr, it, zh (simplified).
 export const LANGUAGE_NAMES: Readonly<Record<string, string>> = {
   es: "Spanish",
   en: "English",
-  pt: "Portuguese",
-  fr: "French",
   de: "German",
+  fr: "French",
   it: "Italian",
-  ca: "Catalan",
+  zh: "简体中文",
 };
 
 /** Language name for the prompt; codes outside the map pass through as-is. */

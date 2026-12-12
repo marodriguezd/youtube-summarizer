@@ -8,14 +8,14 @@
   </head>
   <body>
     <main>
-      <h1>📊 YouTube Summarizer</h1>
-      <p class="hint">
+      <h1 id="app-title">📊 YouTube Summarizer</h1>
+      <p class="hint" id="app-hint">
         Pega un enlace de YouTube y obtén el mismo resumen verificado del bot
         (banda 1780-1980 caracteres, listo para Discord).
       </p>
 
       <form id="summarize-form">
-        <label for="url">URL de YouTube</label>
+        <label for="url" id="url-label">URL de YouTube</label>
         <div class="row">
           <input
             id="url"
@@ -32,7 +32,7 @@
 
       <section id="result-section" hidden>
         <div class="row result-head">
-          <h2>Resumen</h2>
+          <h2 id="result-title">Resumen</h2>
           <span id="char-count" title="Caracteres (puntos de código Unicode)"></span>
           <button id="copy" type="button">Copiar para Discord</button>
         </div>
@@ -40,22 +40,22 @@
       </section>
 
       <details id="settings-section">
-        <summary>⚙️ Ajustes</summary>
+        <summary id="settings-summary">⚙️ Ajustes</summary>
         <form id="settings-form">
-          <label for="ng-email">NoteGPT — email</label>
+          <label for="ng-email" id="ng-email-label">NoteGPT — email</label>
           <input id="ng-email" type="email" autocomplete="username" />
 
-          <label for="ng-password">NoteGPT — contraseña</label>
+          <label for="ng-password" id="ng-password-label">NoteGPT — contraseña</label>
           <input id="ng-password" type="password" autocomplete="current-password" />
 
-          <label for="gemini-key">Gemini — API key</label>
+          <label for="gemini-key" id="gemini-key-label">Gemini — API key</label>
           <input id="gemini-key" type="password" autocomplete="off" />
 
-          <label for="language">Idioma del resumen</label>
+          <label for="language" id="language-label">Idioma (resumen e interfaz)</label>
           <select id="language"></select>
 
           <button id="save-settings" type="submit">Guardar ajustes</button>
-          <p class="hint">
+          <p class="hint" id="settings-hint">
             Las claves se guardan solo en este dispositivo (ver README de la
             app para el detalle por plataforma) y solo se envían a NoteGPT y
             a Google.

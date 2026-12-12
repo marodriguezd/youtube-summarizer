@@ -8,8 +8,10 @@ import sys
 
 try:
     from .config import FIELDS, get_creds, has_minimum, save_creds, validate_creds
+    from .i18n import t
 except ImportError:
     from src.config import FIELDS, get_creds, has_minimum, save_creds, validate_creds
+    from src.i18n import t
 
 
 def _c():
@@ -73,13 +75,13 @@ def _status_icon(value, required):
     if required:
         return _green("OK") if value else _red("--")
     else:
-        return _green("OK") if value else _yellow("(opcional)")
+        return _green("OK") if value else _yellow(t("common.optional"))
 
 
 def _show_status():
     creds = get_creds()
     validation = validate_creds(creds)
-    print("  Estado actual:\n")
+    print(t("tui.status.current"))
     for key in FIELDS:
         info = FIELDS[key]
         val = creds.get(key, "")
@@ -87,7 +89,7 @@ def _show_status():
         icon = _status_icon(status, info["required"])
         masked = val[:8] + "*" * min(len(val) - 8, 12) if val and info["secret"] else val
         label = f"{key:25s}"
-        print(f"    {label} {icon}  {masked if val else _red('(vacío)')}")
+        print(f"    {label} {icon}  {masked if val else _red(t('tui.status.empty'))}")
     print()
 
 
@@ -95,17 +97,17 @@ def run_tui_setup():
     """Asistente interactivo de configuración por terminal."""
     while True:
         _clear()
-        _header("YouTube Summarizer — Configuración")
+        _header(t("tui.setup.title"))
         _show_status()
 
-        print("  Opciones:")
-        print("    [1] Configurar una variable")
-        print("    [2] Configurar todo")
-        print("    [3] Validar configuración")
-        print("    [4] Ayuda — ¿dónde obtengo cada clave?")
-        print("    [5] Volver")
+        print(t("tui.menu.options"))
+        print(t("tui.menu.configure_one"))
+        print(t("tui.menu.configure_all"))
+        print(t("tui.menu.validate"))
+        print(t("tui.menu.help"))
+        print(t("tui.menu.back"))
         print()
-        op = _input("  Selecciona [1-5]: ")
+        op = _input(t("tui.menu.select"))
 
         if op == "1":
             _configure_one()
@@ -118,8 +120,8 @@ def run_tui_setup():
         elif op == "5":
             break
         else:
-            print(_red("\n  Opción inválida."))
-            _input("  Presiona Enter para continuar...")
+            print(_red(t("tui.invalid_option_nl")))
+            _input(t("common.press_enter_continue"))
 
 
 def _configure_one():
@@ -127,139 +129,139 @@ def _configure_one():
     keys = list(FIELDS.keys())
     while True:
         _clear()
-        _header("Configurar variable")
+        _header(t("tui.configure_var.title"))
         for i, key in enumerate(keys, 1):
             info = FIELDS[key]
             val = creds.get(key, "")
             icon = _green("✓") if val else _red("✗")
             req = _red("*") if info["required"] else ""
             print(f"    [{i}] {key:25s} {icon} {req}")
-        print(f"    [{len(keys)+1}] Volver")
+        print(t("tui.back_item", n=len(keys) + 1))
         print()
-        op = _input(f"  Selecciona [1-{len(keys) + 1}]: ")
+        op = _input(t("tui.select_range", n=len(keys) + 1))
         try:
             idx = int(op) - 1
             if 0 <= idx < len(keys):
                 key = keys[idx]
                 _prompt_field(key, creds)
                 save_creds(creds)
-                print(_green(f"\n  ✓ {key} guardado"))
-                _input("  Presiona Enter...")
+                print(_green(t("tui.saved", key=key)))
+                _input(t("common.press_enter"))
             elif idx == len(keys):
                 break
             else:
-                print(_red("  Opción inválida."))
-                _input("  Presiona Enter...")
+                print(_red(t("tui.invalid_option")))
+                _input(t("common.press_enter"))
         except ValueError:
-            print(_red("  Opción inválida."))
-            _input("  Presiona Enter...")
+            print(_red(t("tui.invalid_option")))
+            _input(t("common.press_enter"))
 
 
 def _configure_all():
     creds = get_creds()
     _clear()
-    _header("Configurar todo")
+    _header(t("tui.configure_all.title"))
     for key in FIELDS:
         _prompt_field(key, creds)
     save_creds(creds)
-    print(_green("\n  ✓ Configuración guardada"))
-    _input("  Presiona Enter para continuar...")
+    print(_green(t("tui.all_saved")))
+    _input(t("common.press_enter_continue"))
 
 
 def _prompt_field(key, creds):
     info = FIELDS[key]
     current = creds.get(key, "")
-    req = _red(" (obligatorio)") if info["required"] else _yellow(" (opcional)")
+    req = _red(t("tui.field.required")) if info["required"] else _yellow(t("common.optional_suffix"))
     label = f"{info['label']}{req}"
     print(f"\n  {label}")
-    print(f"    {_cyan(info['help'])}")
+    print(f"    {_cyan(t(f'config.help.{key}'))}")
     if current:
         masked = current[:4] + "*" * min(len(current) - 4, 10)
-        print(f"    Actual: {masked}")
-    val = _input("    Nuevo valor (Enter = mantener): ")
+        print(t("tui.field.current", masked=masked))
+    val = _input(t("tui.field.new_value"))
     if val:
         creds[key] = val
 
 
 def _validate():
     _clear()
-    _header("Validación de configuración")
+    _header(t("tui.validate.title"))
     validation = validate_creds()
     missing = [k for k, v in validation.items() if v is False]
     optional = [k for k, v in validation.items() if v is None]
     if not missing:
-        print(_green("  ✅ Todas las variables obligatorias están configuradas.\n"))
+        print(_green(t("tui.validate.ok")))
         if optional:
             for k in optional:
-                print(f"     ⬜ {k} — opcional, no configurado")
+                print(t("tui.validate.optional_missing", key=k))
     else:
-        print(_red("  ❌ Faltan las siguientes variables obligatorias:\n"))
+        print(_red(t("tui.validate.missing")))
         for k in missing:
-            print(f"     - {k} ({FIELDS[k]['label']})")
+            print(t("tui.validate.missing_item", key=k, label=FIELDS[k]['label']))
         print()
-        print("  Ejecuta 'python run.py setup' para configurarlas.")
+        print(t("tui.validate.run_setup"))
     print()
-    _input("  Presiona Enter para continuar...")
+    _input(t("common.press_enter_continue"))
 
 
 def _show_help():
     _clear()
-    _header("Ayuda — ¿Dónde obtengo cada clave?")
+    _header(t("tui.help.title"))
     print()
-    for key, info in FIELDS.items():
+    for key in FIELDS:
         print(f"  {_bold(key)}")
-        print(f"    {info['help']}")
+        print(f"    {t(f'config.help.{key}')}")
         print()
-    _input("  Presiona Enter para continuar...")
+    _input(t("common.press_enter_continue"))
 
 
 def show_main_menu():
     """Menú principal interactivo."""
     while True:
         _clear()
-        _header("YouTube Summarizer v0")
+        _header(t("tui.main.title"))
         if has_minimum():
-            print(_green("  ✅ Configuración mínima presente\n"))
+            print(_green(t("tui.main.config_ok")))
         else:
-            print(_red("  ❌ Configuración incompleta — ejecuta 'setup' primero\n"))
+            print(_red(t("tui.main.config_incomplete")))
 
-        print("  [1] Configurar")
-        print("  [2] Arrancar bot (primer plano)")
-        print("  [3] Arrancar bot (segundo plano)")
-        print("  [4] Watchdog — reinicio automático si falla")
-        print("  [5] Ver estado")
-        print("  [6] Ver logs")
-        print("  [7] Detener bot")
-        print("  [8] Reiniciar bot")
-        print("  [9] Pipeline CLI — transcribir un video")
-        print("  [0] Salir")
+        print(t("tui.main.opt_configure"))
+        print(t("tui.main.opt_bot_fg"))
+        print(t("tui.main.opt_bot_bg"))
+        print(t("tui.main.opt_watchdog"))
+        print(t("tui.main.opt_status"))
+        print(t("tui.main.opt_logs"))
+        print(t("tui.main.opt_stop"))
+        print(t("tui.main.opt_restart"))
+        print(t("tui.main.opt_pipeline"))
+        print(t("tui.main.opt_exit"))
         print()
-        op = _input("  Selecciona [0-9]: ")
+        op = _input(t("tui.main.select"))
 
         if op == "1":
             run_tui_setup()
         elif op == "2":
             if not has_minimum():
-                print(_red("\n  ❌ Configura primero las credenciales."))
-                _input("  Presiona Enter...")
+                print(_red(t("tui.configure_first")))
+                _input(t("common.press_enter"))
                 continue
-            print(_yellow("\n  Arrancando bot en primer plano..."))
-            print(_yellow("  Presiona Ctrl+C para detener.\n"))
-            _input("  Presiona Enter para iniciar...")
+            print(_yellow(t("tui.starting_fg")))
+            print(_yellow(t("tui.ctrl_c_hint")))
+            _input(t("tui.press_enter_start"))
             from .bot import main
             main()
         elif op == "3":
             if not has_minimum():
-                print(_red("\n  ❌ Configura primero las credenciales."))
-                _input("  Presiona Enter...")
+                print(_red(t("tui.configure_first")))
+                _input(t("common.press_enter"))
                 continue
             from .daemon import start
             start()
-            _input("  Presiona Enter...")
+            _input(t("common.press_enter"))
         elif op == "4":
             if not has_minimum():
-                print(_red("\n  ❌ Configura primero las credenciales."))
-                _input("  Presiona Enter...")
+                print(_red(t("tui.configure_first")))
+                _input(t("common.press_enter"))
                 continue
             from .daemon import run_forever
             run_forever()
@@ -267,29 +269,29 @@ def show_main_menu():
             from .daemon import status as daemon_status
             daemon_status()
             print()
-            _input("  Presiona Enter...")
+            _input(t("common.press_enter"))
         elif op == "6":
             from .daemon import logs
             logs()
             print()
-            _input("  Presiona Enter...")
+            _input(t("common.press_enter"))
         elif op == "7":
             from .daemon import stop
             stop()
-            _input("  Presiona Enter...")
+            _input(t("common.press_enter"))
         elif op == "8":
             from .daemon import start as dst
             from .daemon import stop as ds
             ds()
             print()
             dst()
-            _input("  Presiona Enter...")
+            _input(t("common.press_enter"))
         elif op == "9":
-            url = _input("  URL de YouTube: ")
+            url = _input(t("tui.pipeline.url_prompt"))
             if url:
                 from .pipeline import run_pipeline
                 run_pipeline(url)
-                _input("\n  Presiona Enter...")
+                _input(t("tui.press_enter_nl"))
         elif op == "0":
             print()
             sys.exit(0)

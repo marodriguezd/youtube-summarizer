@@ -8,8 +8,10 @@ import webbrowser
 
 try:
     from .config import FIELDS, get_creds, save_creds, validate_creds
+    from .i18n import t
 except ImportError:
     from src.config import FIELDS, get_creds, save_creds, validate_creds
+    from src.i18n import t
 
 
 def run_gui_setup():
@@ -18,19 +20,19 @@ def run_gui_setup():
         import tkinter as tk
         from tkinter import messagebox, ttk
     except ImportError:
-        print("tkinter no está disponible en este sistema.", file=sys.stderr)
+        print(t("gui.no_tkinter"), file=sys.stderr)
         return False
 
     root = tk.Tk()
-    root.title("YouTube Summarizer — Configuración")
+    root.title(t("gui.title"))
     root.geometry("520x480")
     root.resizable(False, False)
     frame = ttk.Frame(root, padding="20")
     frame.pack(fill="both", expand=True)
 
-    ttk.Label(frame, text="YouTube Summarizer — Configuración",
+    ttk.Label(frame, text=t("gui.title"),
               font=("", 14, "bold")).pack(anchor="w", pady=(0, 5))
-    ttk.Label(frame, text="Completa las credenciales necesarias para el bot.",
+    ttk.Label(frame, text=t("gui.subtitle"),
               font=("", 9)).pack(anchor="w", pady=(0, 15))
 
     creds = get_creds()
@@ -55,7 +57,7 @@ def run_gui_setup():
         label_frame.pack(fill="x")
 
         ttk.Label(label_frame, text=f"{info['label']}", font=("", 9, "bold")).pack(side="left")
-        req_text = " *" if info["required"] else " (opcional)"
+        req_text = " *" if info["required"] else t("common.optional_suffix")
         ttk.Label(label_frame, text=req_text,
                   foreground="red" if info["required"] else "gray").pack(side="left")
 
@@ -85,7 +87,7 @@ def run_gui_setup():
             if FIELDS[key]["secret"]:
                 entries[key].configure(show="" if show else "*")
 
-    ttk.Checkbutton(frame, text="Mostrar contraseñas", variable=show_var,
+    ttk.Checkbutton(frame, text=t("gui.show_passwords"), variable=show_var,
                     command=toggle_show).pack(anchor="w", pady=(5, 0))
 
     def _collect():
@@ -111,11 +113,12 @@ def run_gui_setup():
         results = validate_creds(creds)
         missing = [k for k, v in results.items() if v is False]
         if missing:
-            msg = "Faltan campos obligatorios:\n" + "\n".join(f"  • {FIELDS[k]['label']}" for k in missing)
-            messagebox.showerror("Error", msg)
+            fields = "\n".join(t("gui.missing_field_line", label=FIELDS[k]['label']) for k in missing)
+            msg = t("gui.missing_fields", fields=fields)
+            messagebox.showerror(t("gui.dialog.error"), msg)
             return
         save_creds(creds)
-        messagebox.showinfo("Guardado", "Configuración guardada correctamente.")
+        messagebox.showinfo(t("gui.dialog.saved"), t("gui.saved_msg"))
         root.destroy()
 
     def cancel():
@@ -123,9 +126,9 @@ def run_gui_setup():
 
     btn_frame = ttk.Frame(frame)
     btn_frame.pack(fill="x", pady=(10, 0))
-    ttk.Button(btn_frame, text="Validar", command=validate).pack(side="left", padx=(0, 5))
-    ttk.Button(btn_frame, text="Guardar y salir", command=save).pack(side="right", padx=(5, 0))
-    ttk.Button(btn_frame, text="Cancelar", command=cancel).pack(side="right")
+    ttk.Button(btn_frame, text=t("gui.validate"), command=validate).pack(side="left", padx=(0, 5))
+    ttk.Button(btn_frame, text=t("gui.save_exit"), command=save).pack(side="right", padx=(5, 0))
+    ttk.Button(btn_frame, text=t("gui.cancel"), command=cancel).pack(side="right")
 
     canvas.pack(side="left", fill="both", expand=True, pady=(0, 5))
     scrollbar.pack(side="right", fill="y", pady=(0, 5))

@@ -137,16 +137,16 @@ MODELS_TO_TRY = list(dict.fromkeys([DEFAULT_GEMINI_MODEL] + FALLBACK_MODELS))
 MAX_SUMMARY_ATTEMPTS = 10
 
 # Idiomas de salida admitidos por la preferencia SUMMARY_LANGUAGE.
-# El prompt canónico está redactado en inglés; el idioma de salida es
-# un parámetro más de la lógica, idéntico en el bot y en la app.
+# Conjunto CERRADO del estándar de idiomas: es, en, de, fr, it, zh
+# (simplificado). El prompt canónico está redactado en inglés; el idioma
+# de salida es un parámetro más de la lógica, idéntico en el bot y en la app.
 LANGUAGE_NAMES = {
     "es": "Spanish",
     "en": "English",
-    "pt": "Portuguese",
-    "fr": "French",
     "de": "German",
+    "fr": "French",
     "it": "Italian",
-    "ca": "Catalan",
+    "zh": "简体中文",
 }
 
 

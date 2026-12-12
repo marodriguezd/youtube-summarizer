@@ -1,10 +1,14 @@
 // DOM wiring for the single-page UI. All logic lives in controller.ts and
 // core/; this file only moves data between the page and the controller.
+// Every visible string comes from ui/i18n.ts: the single language
+// preference (settings.outputLanguage) drives BOTH the summary language
+// and the UI language.
 
 import { LANGUAGE_NAMES } from "../core/prompt";
 import { SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS } from "../core/verify";
 import { SummarizeError, summarizeVideo } from "./controller";
 import { createHttpClient } from "./http";
+import { normalizeUiLanguage, t } from "./i18n";
 import {
   DEFAULT_SETTINGS,
   createSettingsStore,
@@ -12,9 +16,16 @@ import {
   type SettingsStore,
 } from "./settings";
 
+let store: SettingsStore | null = null;
+let settings: AppSettings = { ...DEFAULT_SETTINGS };
+
+function currentLang(): string {
+  return normalizeUiLanguage(settings.outputLanguage);
+}
+
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
-  if (!node) throw new Error(`Falta el elemento #${id} en index.html`);
+  if (!node) throw new Error(t("ui.missingElement", currentLang(), { id }));
   return node as T;
 }
 
@@ -40,8 +51,25 @@ for (const [code, name] of Object.entries(LANGUAGE_NAMES)) {
   languageSelect.append(option);
 }
 
-let store: SettingsStore | null = null;
-let settings: AppSettings = { ...DEFAULT_SETTINGS };
+/** Re-renders every static string of the page in the current language. */
+function applyLanguage(): void {
+  const lang = currentLang();
+  document.documentElement.lang = lang;
+  el("app-title").textContent = t("ui.appTitle", lang);
+  el("app-hint").textContent = t("ui.hint", lang);
+  el("url-label").textContent = t("ui.urlLabel", lang);
+  summarizeButton.textContent = t("ui.summarize", lang);
+  el("result-title").textContent = t("ui.resultTitle", lang);
+  charCountEl.title = t("ui.charCountTitle", lang);
+  copyButton.textContent = t("ui.copy", lang);
+  el("settings-summary").textContent = t("ui.settings", lang);
+  el("ng-email-label").textContent = t("ui.ngEmail", lang);
+  el("ng-password-label").textContent = t("ui.ngPassword", lang);
+  el("gemini-key-label").textContent = t("ui.geminiKey", lang);
+  el("language-label").textContent = t("ui.language", lang);
+  el<HTMLButtonElement>("save-settings").textContent = t("ui.saveSettings", lang);
+  el("settings-hint").textContent = t("ui.settingsHint", lang);
+}
 
 function fillSettingsForm(): void {
   ngEmailInput.value = settings.ngEmail;
@@ -69,9 +97,10 @@ function setError(text: string): void {
 
 async function copySummary(): Promise<void> {
   const text = resultEl.textContent ?? "";
+  const lang = currentLang();
   try {
     await navigator.clipboard.writeText(text);
-    setStatus("Resumen copiado al portapapeles.");
+    setStatus(t("ui.copied", lang));
   } catch {
     // WebViews without clipboard permission: fall back to manual selection.
     const range = document.createRange();
@@ -79,7 +108,7 @@ async function copySummary(): Promise<void> {
     const selection = window.getSelection();
     selection?.removeAllRanges();
     selection?.addRange(range);
-    setStatus("No se pudo copiar automáticamente: el texto está seleccionado, cópialo manualmente.");
+    setStatus(t("ui.copyFallback", lang));
   }
 }
 
@@ -87,11 +116,19 @@ async function init(): Promise<void> {
   store = await createSettingsStore();
   settings = await store.load();
   fillSettingsForm();
+  applyLanguage();
+
+  languageSelect.addEventListener("change", () => {
+    settings = readSettingsForm();
+    applyLanguage();
+    void store?.save(settings);
+  });
 
   settingsForm.addEventListener("submit", (event) => {
     event.preventDefault();
     settings = readSettingsForm();
-    void store?.save(settings).then(() => setStatus("Ajustes guardados."));
+    applyLanguage();
+    void store?.save(settings).then(() => setStatus(t("ui.settingsSaved", currentLang())));
   });
 
   summarizeForm.addEventListener("submit", (event) => {
@@ -110,7 +147,9 @@ async function run(): Promise<void> {
   summarizeButton.disabled = true;
   // Settings may have been edited without pressing "Guardar ajustes".
   settings = readSettingsForm();
+  applyLanguage();
   void store?.save(settings);
+  const lang = currentLang();
   try {
     const http = await createHttpClient();
     const result = await summarizeVideo(
@@ -120,27 +159,29 @@ async function run(): Promise<void> {
         onStage: (stage) =>
           setStatus(
             stage === "transcript"
-              ? "Obteniendo la transcripción de NoteGPT…"
-              : "Generando el resumen con Gemini…",
+              ? t("ui.stageTranscript", lang)
+              : t("ui.stageSummary", lang),
           ),
       },
       urlInput.value,
     );
     resultEl.textContent = result.summary;
-    charCountEl.textContent = `${result.charCount} caracteres (banda ${SUMMARY_MIN_CHARS}-${SUMMARY_MAX_CHARS})`;
+    charCountEl.textContent = t("ui.charCount", lang, {
+      count: result.charCount,
+      min: SUMMARY_MIN_CHARS,
+      max: SUMMARY_MAX_CHARS,
+    });
     charCountEl.className = result.inBand ? "in-band" : "out-of-band";
     resultSection.hidden = false;
-    setStatus(
-      result.inBand
-        ? "Resumen listo, dentro de la banda."
-        : "Resumen listo (fuera de banda tras los reintentos; se entregó el intento más cercano).",
-    );
+    setStatus(t(result.inBand ? "ui.readyInBand" : "ui.readyOutBand", lang));
   } catch (e) {
     setStatus("");
     setError(
       e instanceof SummarizeError
         ? e.message
-        : `Error inesperado: ${e instanceof Error ? e.message : String(e)}`,
+        : t("ui.unexpectedError", lang, {
+            message: e instanceof Error ? e.message : String(e),
+          }),
     );
   } finally {
     summarizeButton.disabled = false;
