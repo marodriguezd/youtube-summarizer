@@ -1,12 +1,15 @@
 // UI controller: URL -> transcript (NoteGPT) -> summary (Gemini) using only
 // core/ logic. Kept free of DOM so it is unit-testable with a fake
-// HttpClient. All user-facing error messages are in Spanish, like the bot.
+// HttpClient. User-facing error messages come from the i18n catalogs and
+// follow the single language preference (settings.outputLanguage), which
+// drives both the summary language and the UI language.
 
 import { callGemini } from "../core/gemini";
 import type { HttpClient } from "../core/http";
 import { NoteGptClient } from "../core/notegpt";
 import { NoteGptTranscriptProvider, extractVideoId } from "../core/transcript";
 import { SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS, pyLen } from "../core/verify";
+import { t } from "./i18n";
 import type { AppSettings } from "./settings";
 
 export type SummarizeErrorKind =
@@ -47,25 +50,17 @@ export async function summarizeVideo(
   urlText: string,
 ): Promise<SummarizeResult> {
   const { http, settings } = deps;
+  const lang = settings.outputLanguage || "es";
 
   const videoId = extractVideoId(urlText.trim());
   if (!videoId) {
-    throw new SummarizeError(
-      "invalid-url",
-      "La URL no parece de YouTube. Pega un enlace válido (youtube.com/watch?v=… o youtu.be/…).",
-    );
+    throw new SummarizeError("invalid-url", t("ui.error.invalidUrl", lang));
   }
   if (!settings.geminiApiKey.trim()) {
-    throw new SummarizeError(
-      "credentials",
-      "Falta la clave de Gemini: añádela en Ajustes.",
-    );
+    throw new SummarizeError("credentials", t("ui.error.missingGeminiKey", lang));
   }
   if (!settings.ngEmail.trim() || !settings.ngPassword) {
-    throw new SummarizeError(
-      "credentials",
-      "Faltan las credenciales de NoteGPT (email y contraseña) en Ajustes: sin ellas no hay transcripción.",
-    );
+    throw new SummarizeError("credentials", t("ui.error.missingNoteGpt", lang));
   }
 
   const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
@@ -75,10 +70,7 @@ export async function summarizeVideo(
   const provider = new NoteGptTranscriptProvider(noteGpt);
   const transcript = await provider.fetchTranscript(videoId);
   if (!transcript) {
-    throw new SummarizeError(
-      "transcript",
-      "NoteGPT no devolvió transcripción para este vídeo. Comprueba las credenciales o prueba con otro vídeo.",
-    );
+    throw new SummarizeError("transcript", t("ui.error.noTranscript", lang));
   }
 
   deps.onStage?.("summary");
@@ -90,7 +82,9 @@ export async function summarizeVideo(
   } catch (e) {
     throw new SummarizeError(
       "gemini",
-      `Gemini no pudo generar el resumen: ${e instanceof Error ? e.message : String(e)}`,
+      t("ui.error.geminiFailed", lang, {
+        message: e instanceof Error ? e.message : String(e),
+      }),
     );
   }
 

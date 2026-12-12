@@ -59,6 +59,23 @@ repo). Si cambia la lógica Python, regenerar y revisar el diff:
 cd app && npm run gen-fixtures
 ```
 
+## Idiomas (i18n)
+
+Conjunto **cerrado**: exactamente **es, en, de, fr, it, zh** (simplificado),
+el mismo en el core (`LANGUAGE_NAMES` en `core/prompt.ts`, espejo del
+`LANGUAGE_NAMES` de `src/summarizer.py`) y en la UI.
+
+La UI usa los catálogos de `ui/i18n.ts` (espejo del mecanismo Python de
+`src/i18n.py`): diccionarios planos y `t()` con reserva
+*idioma → en → es → clave*. La preferencia de idioma es **única** — el
+campo `outputLanguage` de `AppSettings` — y mueve a la vez el idioma del
+resumen y el de la interfaz: al cambiar el selector, la página entera se
+re-renderiza en el idioma elegido.
+
+Fase 1: catálogos **es (fuente) y en completos**. Los catálogos de/fr/it/zh
+son la fase 2: el mecanismo ya está listo y, mientras tanto, la reserva cae
+a en/es y todo sigue funcionando.
+
 ## Ajustes por plataforma (`SettingsStore`)
 
 La UI guarda cuatro ajustes — email y contraseña de NoteGPT, clave de

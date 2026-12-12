@@ -13,8 +13,10 @@ from contextlib import suppress
 
 try:
     from .config import get_env_path, load_env
+    from .i18n import t
 except ImportError:
     from src.config import get_env_path, load_env
+    from src.i18n import t
 
 PID_FILE = get_env_path().parent / ".bot.pid"
 LOG_DIR = get_env_path().parent / "logs"
@@ -103,7 +105,7 @@ def _kill_process(pid: int):
     except ProcessLookupError, PermissionError:
         pass
     except Exception as e:
-        print(f"  Error al detener PID {pid}: {e}")
+        print(t("daemon.kill_error", pid=pid, error=e))
 
 
 def start():
@@ -113,7 +115,7 @@ def start():
         with open(PID_FILE) as f:
             pid = f.read().strip()
         if pid and pid.isdigit() and _is_running(int(pid)):
-            print(f"  El bot ya está corriendo (PID {pid})")
+            print(t("daemon.already_running", pid=pid))
             return
 
     LOG_DIR.mkdir(parents=True, exist_ok=True)
@@ -126,11 +128,11 @@ def start():
         f.write(str(proc.pid))
 
     if _wait_for_healthy(proc.pid):
-        print(f"  ✅ Bot arrancado y operativo (PID {proc.pid})")
-        print(f"     Log: {BOT_LOG}")
+        print(t("daemon.started", pid=proc.pid))
+        print(t("daemon.log_line", path=BOT_LOG))
     else:
-        print(f"  ❌ El bot no levantó correctamente en {HEALTH_CHECK_TIMEOUT}s.")
-        print(f"     Revisa: tail -30 {BOT_LOG}")
+        print(t("daemon.failed_start", timeout=HEALTH_CHECK_TIMEOUT))
+        print(t("daemon.check_log", path=BOT_LOG))
         _kill_process(proc.pid)  # kill ANTES del unlink (evita carrera)
         PID_FILE.unlink(missing_ok=True)
 
@@ -140,16 +142,16 @@ def run_forever():
     Corre en primer plano (ideal para systemd, docker, supervisord)."""
     load_env()
     LOG_DIR.mkdir(parents=True, exist_ok=True)
-    print("  🛡️  Watchdog activo — reinicio automático si el bot falla")
-    print(f"     Log: {BOT_LOG}")
-    print("     Ctrl+C para detener\n")
+    print(t("daemon.watchdog_active"))
+    print(t("daemon.log_line", path=BOT_LOG))
+    print(t("daemon.watchdog_ctrl_c"))
 
     first = True
     while True:
         if not first:
-            print("  🔄 Reintentando en 5s...")
+            print(t("daemon.retrying"))
             for i in range(5, 0, -1):
-                print(f"     {i}...")
+                print(t("daemon.countdown", n=i))
                 time.sleep(1)
         first = False
 
@@ -157,19 +159,19 @@ def run_forever():
             log.write(f"\n--- Watchdog: inicio {time.ctime()} ---\n")
             proc = _launch_bot(log)
 
-        print(f"  🤖 Bot arrancado (PID {proc.pid})")
+        print(t("daemon.bot_started", pid=proc.pid))
         proc.wait()
 
         if proc.returncode == 0:
-            print(f"  ✅ Bot terminó normalmente (PID {proc.pid})")
+            print(t("daemon.bot_finished_ok", pid=proc.pid))
             break
-        print(f"  ⚠️  Bot terminó con código {proc.returncode}, reiniciando...")
+        print(t("daemon.bot_finished_code", code=proc.returncode))
 
 
 def stop():
     """Detiene el bot en segundo plano."""
     if not PID_FILE.exists():
-        print("  El bot no está corriendo.")
+        print(t("daemon.not_running"))
         return
 
     with open(PID_FILE) as f:
@@ -177,7 +179,7 @@ def stop():
 
     if not pid or not pid.isdigit():
         PID_FILE.unlink(missing_ok=True)
-        print("  PID inválido, archivo limpiado.")
+        print(t("daemon.invalid_pid"))
         return
 
     pid = int(pid)
@@ -190,13 +192,13 @@ def stop():
             os.kill(pid, signal.SIGKILL if os.name != "nt" else signal.SIGTERM)
 
     PID_FILE.unlink(missing_ok=True)
-    print(f"  ✅ Bot detenido (PID {pid})")
+    print(t("daemon.stopped", pid=pid))
 
 
 def status():
     """Muestra el estado del bot."""
     if not PID_FILE.exists():
-        print("  ❌ Bot no está corriendo")
+        print(t("daemon.status_not_running"))
         return False
 
     with open(PID_FILE) as f:
@@ -204,17 +206,17 @@ def status():
 
     if not pid or not pid.isdigit():
         PID_FILE.unlink(missing_ok=True)
-        print("  ❌ PID inválido, archivo limpiado.")
+        print(t("daemon.status_invalid_pid"))
         return False
 
     if _is_running(int(pid)):
-        print(f"  ✅ Bot corriendo (PID {pid})")
+        print(t("daemon.status_running", pid=pid))
         if BOT_LOG.exists():
             size = BOT_LOG.stat().st_size
-            print(f"     Log: {BOT_LOG} ({_fmt_size(size)})")
+            print(t("daemon.status_log", path=BOT_LOG, size=_fmt_size(size)))
         return True
     else:
-        print("  ❌ PID file existe pero el proceso ya no está activo.")
+        print(t("daemon.status_stale"))
         PID_FILE.unlink(missing_ok=True)
         return False
 
@@ -222,12 +224,12 @@ def status():
 def logs(lines: int = 30):
     """Muestra las últimas líneas del log."""
     if not BOT_LOG.exists():
-        print("  No hay archivo de log todavía.")
+        print(t("daemon.no_log"))
         return
     with open(BOT_LOG) as f:
         all_lines = f.readlines()
     tail = all_lines[-lines:]
-    print(f"  📄 Últimas {len(tail)} líneas de {BOT_LOG}:\n")
+    print(t("daemon.logs_header", count=len(tail), path=BOT_LOG))
     for line in tail:
         print(line, end="")
 

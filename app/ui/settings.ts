@@ -16,7 +16,11 @@ export interface AppSettings {
   ngEmail: string;
   ngPassword: string;
   geminiApiKey: string;
-  /** ISO code understood by core's LANGUAGE_NAMES; default "es". */
+  /**
+   * Single language preference: an ISO code from core's LANGUAGE_NAMES
+   * (closed set es/en/de/fr/it/zh). Drives BOTH the summary language and
+   * the UI language (ui/i18n.ts). Default "es".
+   */
   outputLanguage: string;
 }
 
