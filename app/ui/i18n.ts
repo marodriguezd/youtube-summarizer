@@ -1,10 +1,9 @@
 // UI string catalogs (mirror of src/i18n.py on the Python side): plain
 // dictionaries per language and a t() with fallback lang -> en -> es -> key.
 //
-// CLOSED language set: es, en, de, fr, it, zh (simplified). Phase 1 ships
-// the es (source) and en catalogs complete; de/fr/it/zh arrive in phase 2
-// — until then their catalogs are empty and the fallback lands on en/es,
-// so the UI keeps working in those languages' selections.
+// CLOSED language set: es, en, de, fr, it, zh (simplified). All six
+// catalogs are complete; the fallback chain only kicks in for keys
+// missing from a catalog.
 
 export const UI_LANGUAGES = ["es", "en", "de", "fr", "it", "zh"] as const;
 export const DEFAULT_UI_LANGUAGE = "es";
@@ -12,7 +11,7 @@ export const DEFAULT_UI_LANGUAGE = "es";
 const ES: Readonly<Record<string, string>> = {
   "ui.appTitle": "📊 YouTube Summarizer",
   "ui.hint":
-    "Pega un enlace de YouTube y obtén el mismo resumen verificado del bot (banda 1780-1980 caracteres, listo para Discord).",
+    "Pega un enlace de YouTube y obtén el mismo resumen verificado del bot (banda de 1780-1980 caracteres, listo para Discord).",
   "ui.urlLabel": "URL de YouTube",
   "ui.summarize": "Resumir",
   "ui.resultTitle": "Resumen",
@@ -78,7 +77,7 @@ const EN: Readonly<Record<string, string>> = {
   "ui.unexpectedError": "Unexpected error: {message}",
   "ui.missingElement": "Element #{id} is missing from index.html",
   "ui.error.invalidUrl":
-    "The URL doesn't look like a YouTube URL. Paste a valid link (youtube.com/watch?v=… or youtu.be/…).",
+    "That doesn't look like a YouTube URL. Paste a valid link (youtube.com/watch?v=… or youtu.be/…).",
   "ui.error.missingGeminiKey": "The Gemini key is missing: add it in Settings.",
   "ui.error.missingNoteGpt":
     "NoteGPT credentials (email and password) are missing in Settings: without them there is no transcript.",
@@ -87,17 +86,168 @@ const EN: Readonly<Record<string, string>> = {
   "ui.error.geminiFailed": "Gemini could not generate the summary: {message}",
 };
 
+const DE: Readonly<Record<string, string>> = {
+  "ui.appTitle": "📊 YouTube Summarizer",
+  "ui.hint":
+    "Füge einen YouTube-Link ein und erhalte die gleiche verifizierte Zusammenfassung wie vom Bot (Band 1780-1980 Zeichen, bereit für Discord).",
+  "ui.urlLabel": "YouTube-URL",
+  "ui.summarize": "Zusammenfassen",
+  "ui.resultTitle": "Zusammenfassung",
+  "ui.charCountTitle": "Zeichen (Unicode-Codepunkte)",
+  "ui.charCount": "{count} Zeichen (Band {min}-{max})",
+  "ui.copy": "Für Discord kopieren",
+  "ui.settings": "⚙️ Einstellungen",
+  "ui.ngEmail": "NoteGPT — E-Mail",
+  "ui.ngPassword": "NoteGPT — Passwort",
+  "ui.geminiKey": "Gemini — API-Schlüssel",
+  "ui.language": "Sprache (Zusammenfassung und Oberfläche)",
+  "ui.saveSettings": "Einstellungen speichern",
+  "ui.settingsHint":
+    "Die Schlüssel werden nur auf diesem Gerät gespeichert (Details pro Plattform siehe App-README) und nur an NoteGPT und Google gesendet.",
+  "ui.copied": "Zusammenfassung in die Zwischenablage kopiert.",
+  "ui.copyFallback":
+    "Automatisches Kopieren war nicht möglich: Der Text ist markiert, kopiere ihn manuell.",
+  "ui.settingsSaved": "Einstellungen gespeichert.",
+  "ui.stageTranscript": "Transkript wird von NoteGPT abgerufen…",
+  "ui.stageSummary": "Zusammenfassung wird mit Gemini erstellt…",
+  "ui.readyInBand": "Zusammenfassung fertig, innerhalb des Bandes.",
+  "ui.readyOutBand":
+    "Zusammenfassung fertig (nach den Wiederholungen außerhalb des Bandes; der nächstgelegene Versuch wurde übernommen).",
+  "ui.unexpectedError": "Unerwarteter Fehler: {message}",
+  "ui.missingElement": "Das Element #{id} fehlt in index.html",
+  "ui.error.invalidUrl":
+    "Die URL sieht nicht nach YouTube aus. Füge einen gültigen Link ein (youtube.com/watch?v=… oder youtu.be/…).",
+  "ui.error.missingGeminiKey": "Der Gemini-Schlüssel fehlt: Trage ihn in den Einstellungen ein.",
+  "ui.error.missingNoteGpt":
+    "Die NoteGPT-Zugangsdaten (E-Mail und Passwort) fehlen in den Einstellungen: Ohne sie gibt es kein Transkript.",
+  "ui.error.noTranscript":
+    "NoteGPT hat für dieses Video kein Transkript zurückgegeben. Prüfe die Zugangsdaten oder versuche ein anderes Video.",
+  "ui.error.geminiFailed": "Gemini konnte die Zusammenfassung nicht erstellen: {message}",
+};
+
+const FR: Readonly<Record<string, string>> = {
+  "ui.appTitle": "📊 YouTube Summarizer",
+  "ui.hint":
+    "Colle un lien YouTube et obtiens le même résumé vérifié que le bot (plage de 1780 à 1980 caractères, prêt pour Discord).",
+  "ui.urlLabel": "URL YouTube",
+  "ui.summarize": "Résumer",
+  "ui.resultTitle": "Résumé",
+  "ui.charCountTitle": "Caractères (points de code Unicode)",
+  "ui.charCount": "{count} caractères (plage {min}-{max})",
+  "ui.copy": "Copier pour Discord",
+  "ui.settings": "⚙️ Réglages",
+  "ui.ngEmail": "NoteGPT — e-mail",
+  "ui.ngPassword": "NoteGPT — mot de passe",
+  "ui.geminiKey": "Gemini — clé API",
+  "ui.language": "Langue (résumé et interface)",
+  "ui.saveSettings": "Enregistrer les réglages",
+  "ui.settingsHint":
+    "Les clés sont conservées uniquement sur cet appareil (voir le README de l'app pour le détail par plateforme) et ne sont envoyées qu'à NoteGPT et à Google.",
+  "ui.copied": "Résumé copié dans le presse-papiers.",
+  "ui.copyFallback":
+    "Copie automatique impossible : le texte est sélectionné, copie-le manuellement.",
+  "ui.settingsSaved": "Réglages enregistrés.",
+  "ui.stageTranscript": "Récupération de la transcription depuis NoteGPT…",
+  "ui.stageSummary": "Génération du résumé avec Gemini…",
+  "ui.readyInBand": "Résumé prêt, dans la plage.",
+  "ui.readyOutBand":
+    "Résumé prêt (hors plage après les tentatives ; la tentative la plus proche a été livrée).",
+  "ui.unexpectedError": "Erreur inattendue : {message}",
+  "ui.missingElement": "L'élément #{id} est absent de index.html",
+  "ui.error.invalidUrl":
+    "L'URL ne ressemble pas à une URL YouTube. Colle un lien valide (youtube.com/watch?v=… ou youtu.be/…).",
+  "ui.error.missingGeminiKey": "La clé Gemini est manquante : ajoute-la dans les Réglages.",
+  "ui.error.missingNoteGpt":
+    "Les identifiants NoteGPT (e-mail et mot de passe) manquent dans les Réglages : sans eux, pas de transcription.",
+  "ui.error.noTranscript":
+    "NoteGPT n'a renvoyé aucune transcription pour cette vidéo. Vérifie les identifiants ou essaie une autre vidéo.",
+  "ui.error.geminiFailed": "Gemini n'a pas pu générer le résumé : {message}",
+};
+
+const IT: Readonly<Record<string, string>> = {
+  "ui.appTitle": "📊 YouTube Summarizer",
+  "ui.hint":
+    "Incolla un link di YouTube e ottieni lo stesso riassunto verificato del bot (intervallo 1780-1980 caratteri, pronto per Discord).",
+  "ui.urlLabel": "URL di YouTube",
+  "ui.summarize": "Riassumi",
+  "ui.resultTitle": "Riassunto",
+  "ui.charCountTitle": "Caratteri (punti di codice Unicode)",
+  "ui.charCount": "{count} caratteri (intervallo {min}-{max})",
+  "ui.copy": "Copia per Discord",
+  "ui.settings": "⚙️ Impostazioni",
+  "ui.ngEmail": "NoteGPT — email",
+  "ui.ngPassword": "NoteGPT — password",
+  "ui.geminiKey": "Gemini — chiave API",
+  "ui.language": "Lingua (riassunto e interfaccia)",
+  "ui.saveSettings": "Salva impostazioni",
+  "ui.settingsHint":
+    "Le chiavi vengono salvate solo su questo dispositivo (vedi il README dell'app per i dettagli per piattaforma) e vengono inviate solo a NoteGPT e a Google.",
+  "ui.copied": "Riassunto copiato negli appunti.",
+  "ui.copyFallback":
+    "Impossibile copiare automaticamente: il testo è selezionato, copialo manualmente.",
+  "ui.settingsSaved": "Impostazioni salvate.",
+  "ui.stageTranscript": "Recupero della trascrizione da NoteGPT…",
+  "ui.stageSummary": "Generazione del riassunto con Gemini…",
+  "ui.readyInBand": "Riassunto pronto, entro l'intervallo.",
+  "ui.readyOutBand":
+    "Riassunto pronto (fuori intervallo dopo i tentativi; è stato consegnato il tentativo più vicino).",
+  "ui.unexpectedError": "Errore imprevisto: {message}",
+  "ui.missingElement": "L'elemento #{id} manca in index.html",
+  "ui.error.invalidUrl":
+    "L'URL non sembra di YouTube. Incolla un link valido (youtube.com/watch?v=… o youtu.be/…).",
+  "ui.error.missingGeminiKey": "Manca la chiave di Gemini: aggiungila nelle Impostazioni.",
+  "ui.error.missingNoteGpt":
+    "Mancano le credenziali di NoteGPT (email e password) nelle Impostazioni: senza di esse non c'è trascrizione.",
+  "ui.error.noTranscript":
+    "NoteGPT non ha restituito alcuna trascrizione per questo video. Controlla le credenziali o prova con un altro video.",
+  "ui.error.geminiFailed": "Gemini non è riuscito a generare il riassunto: {message}",
+};
+
+const ZH: Readonly<Record<string, string>> = {
+  "ui.appTitle": "📊 YouTube Summarizer",
+  "ui.hint":
+    "粘贴一个 YouTube 链接,即可获得与机器人相同的已验证摘要(1780-1980 字符区间,可直接用于 Discord)。",
+  "ui.urlLabel": "YouTube URL",
+  "ui.summarize": "生成摘要",
+  "ui.resultTitle": "摘要",
+  "ui.charCountTitle": "字符数(Unicode 码点)",
+  "ui.charCount": "{count} 个字符(区间 {min}-{max})",
+  "ui.copy": "复制(用于 Discord)",
+  "ui.settings": "⚙️ 设置",
+  "ui.ngEmail": "NoteGPT — 邮箱",
+  "ui.ngPassword": "NoteGPT — 密码",
+  "ui.geminiKey": "Gemini — API 密钥",
+  "ui.language": "语言(摘要和界面)",
+  "ui.saveSettings": "保存设置",
+  "ui.settingsHint":
+    "密钥仅保存在此设备上(各平台的详情见应用 README),且仅发送给 NoteGPT 和 Google。",
+  "ui.copied": "摘要已复制到剪贴板。",
+  "ui.copyFallback": "无法自动复制:文本已选中,请手动复制。",
+  "ui.settingsSaved": "设置已保存。",
+  "ui.stageTranscript": "正在从 NoteGPT 获取字幕…",
+  "ui.stageSummary": "正在用 Gemini 生成摘要…",
+  "ui.readyInBand": "摘要已就绪,在区间内。",
+  "ui.readyOutBand": "摘要已就绪(重试后仍超出区间;已交付最接近的尝试结果)。",
+  "ui.unexpectedError": "意外错误:{message}",
+  "ui.missingElement": "index.html 中缺少元素 #{id}",
+  "ui.error.invalidUrl":
+    "该 URL 看起来不是 YouTube 链接。请粘贴有效的链接(youtube.com/watch?v=… 或 youtu.be/…)。",
+  "ui.error.missingGeminiKey": "缺少 Gemini 密钥:请在设置中添加。",
+  "ui.error.missingNoteGpt":
+    "设置中缺少 NoteGPT 凭据(邮箱和密码):没有它们就无法获取字幕。",
+  "ui.error.noTranscript": "NoteGPT 未返回该视频的字幕。请检查凭据或换一个视频重试。",
+  "ui.error.geminiFailed": "Gemini 无法生成摘要:{message}",
+};
+
 export type UiLanguage = (typeof UI_LANGUAGES)[number];
 
 export const UI_CATALOGS: Readonly<Record<UiLanguage, Readonly<Record<string, string>>>> = {
   es: ES,
   en: EN,
-  // Phase 2: de/fr/it/zh catalogs. Empty on purpose — t()'s fallback
-  // chain lands on en/es in the meantime.
-  de: {},
-  fr: {},
-  it: {},
-  zh: {},
+  de: DE,
+  fr: FR,
+  it: IT,
+  zh: ZH,
 };
 
 /** Normalizes a code ('en-US', 'ZH_cn'...) into the closed set. */

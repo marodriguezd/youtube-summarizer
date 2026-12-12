@@ -1,6 +1,6 @@
-// Parity tests for the languages standard (phase 1): the core's
-// LANGUAGE_NAMES must be exactly the closed set, and the UI catalogs must
-// have identical es/en keys with working fallback — mirroring
+// Parity tests for the languages standard: the core's LANGUAGE_NAMES
+// must be exactly the closed set, and the UI catalogs must have
+// identical keys in all six languages with working fallback — mirroring
 // tests/test_i18n.py on the Python side.
 
 import { describe, expect, it } from "vitest";
@@ -27,31 +27,38 @@ describe("core LANGUAGE_NAMES closed set", () => {
 });
 
 describe("UI catalogs parity", () => {
-  it("es and en have exactly the same keys", () => {
-    expect(Object.keys(UI_CATALOGS.es).sort()).toEqual(
-      Object.keys(UI_CATALOGS.en).sort(),
-    );
+  it("all six languages have exactly the same keys", () => {
+    for (const lang of CLOSED_SET) {
+      expect(Object.keys(UI_CATALOGS[lang as keyof typeof UI_CATALOGS]).sort()).toEqual(
+        Object.keys(UI_CATALOGS.es).sort(),
+      );
+    }
   });
 
-  it("no empty strings in es/en", () => {
-    for (const lang of ["es", "en"] as const) {
-      for (const [key, value] of Object.entries(UI_CATALOGS[lang])) {
+  it("no empty strings in any language", () => {
+    for (const lang of CLOSED_SET) {
+      for (const [key, value] of Object.entries(
+        UI_CATALOGS[lang as keyof typeof UI_CATALOGS],
+      )) {
         expect(value.trim(), `${lang}:${key}`).not.toBe("");
       }
     }
   });
 
-  it("placeholders match between es and en", () => {
+  it("placeholders match across all six languages", () => {
     const placeholders = (s: string) =>
       [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
     for (const key of Object.keys(UI_CATALOGS.es)) {
-      expect(placeholders(UI_CATALOGS.es[key] ?? ""), key).toEqual(
-        placeholders(UI_CATALOGS.en[key] ?? ""),
-      );
+      for (const lang of CLOSED_SET) {
+        expect(
+          placeholders(UI_CATALOGS[lang as keyof typeof UI_CATALOGS][key] ?? ""),
+          `${lang}:${key}`,
+        ).toEqual(placeholders(UI_CATALOGS.es[key] ?? ""));
+      }
     }
   });
 
-  it("catalogs cover the closed set (de/fr/it/zh empty until phase 2)", () => {
+  it("catalogs cover the closed set", () => {
     expect(Object.keys(UI_CATALOGS).sort()).toEqual(CLOSED_SET);
   });
 });
@@ -66,10 +73,13 @@ describe("UI t() fallback", () => {
     expect(t("ui.summarize")).toBe("Resumir");
   });
 
-  it("phase-2 languages fall back to en", () => {
-    for (const lang of ["de", "fr", "it", "zh"]) {
-      expect(t("ui.summarize", lang)).toBe("Summarize");
+  it("phase-2 languages use their own catalogs", () => {
+    for (const lang of ["de", "fr", "it", "zh"] as const) {
+      expect(t("ui.summarize", lang)).toBe(UI_CATALOGS[lang]["ui.summarize"]);
+      expect(UI_CATALOGS[lang]["ui.summarize"]).not.toBe(UI_CATALOGS.en["ui.summarize"]);
     }
+    expect(t("ui.summarize", "de")).toBe("Zusammenfassen");
+    expect(t("ui.summarize", "zh")).toBe("生成摘要");
   });
 
   it("unknown key returns the key itself", () => {

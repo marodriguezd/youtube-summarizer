@@ -72,9 +72,11 @@ campo `outputLanguage` de `AppSettings` — y mueve a la vez el idioma del
 resumen y el de la interfaz: al cambiar el selector, la página entera se
 re-renderiza en el idioma elegido.
 
-Fase 1: catálogos **es (fuente) y en completos**. Los catálogos de/fr/it/zh
-son la fase 2: el mecanismo ya está listo y, mientras tanto, la reserva cae
-a en/es y todo sigue funcionando.
+Los seis catálogos están **completos** — es (fuente), en, de, fr, it y zh —
+tanto aquí (29 claves de UI) como en el lado Python (135 claves en
+`src/i18n.py`), con tests de paridad que exigen las mismas claves y los
+mismos placeholders en los seis idiomas; la reserva solo actúa ante claves
+ausentes.
 
 ## Ajustes por plataforma (`SettingsStore`)
 
