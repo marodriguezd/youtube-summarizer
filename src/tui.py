@@ -17,6 +17,7 @@ def _c():
     if os.name == "nt":
         try:
             import ctypes
+
             kernel32 = ctypes.windll.kernel32
             kernel32.SetConsoleMode(kernel32.GetStdHandle(-11), 7)
             return True
@@ -51,7 +52,7 @@ def _bold(s):
 def _input(prompt):
     try:
         return input(prompt).strip()
-    except (EOFError, KeyboardInterrupt):
+    except EOFError, KeyboardInterrupt:
         print()
         return ""
 
@@ -85,7 +86,9 @@ def _show_status():
         val = creds.get(key, "")
         status = validation.get(key)
         icon = _status_icon(status, info["required"])
-        masked = val[:8] + "*" * min(len(val) - 8, 12) if val and info["secret"] else val
+        masked = (
+            val[:8] + "*" * min(len(val) - 8, 12) if val and info["secret"] else val
+        )
         label = f"{key:25s}"
         print(f"    {label} {icon}  {masked if val else _red('(vacío)')}")
     print()
@@ -134,7 +137,7 @@ def _configure_one():
             icon = _green("✓") if val else _red("✗")
             req = _red("*") if info["required"] else ""
             print(f"    [{i}] {key:25s} {icon} {req}")
-        print(f"    [{len(keys)+1}] Volver")
+        print(f"    [{len(keys) + 1}] Volver")
         print()
         op = _input(f"  Selecciona [1-{len(keys) + 1}]: ")
         try:
@@ -247,6 +250,7 @@ def show_main_menu():
             print(_yellow("  Presiona Ctrl+C para detener.\n"))
             _input("  Presiona Enter para iniciar...")
             from .bot import main
+
             main()
         elif op == "3":
             if not has_minimum():
@@ -254,6 +258,7 @@ def show_main_menu():
                 _input("  Presiona Enter...")
                 continue
             from .daemon import start
+
             start()
             _input("  Presiona Enter...")
         elif op == "4":
@@ -262,24 +267,29 @@ def show_main_menu():
                 _input("  Presiona Enter...")
                 continue
             from .daemon import run_forever
+
             run_forever()
         elif op == "5":
             from .daemon import status as daemon_status
+
             daemon_status()
             print()
             _input("  Presiona Enter...")
         elif op == "6":
             from .daemon import logs
+
             logs()
             print()
             _input("  Presiona Enter...")
         elif op == "7":
             from .daemon import stop
+
             stop()
             _input("  Presiona Enter...")
         elif op == "8":
             from .daemon import start as dst
             from .daemon import stop as ds
+
             ds()
             print()
             dst()
@@ -288,6 +298,7 @@ def show_main_menu():
             url = _input("  URL de YouTube: ")
             if url:
                 from .pipeline import run_pipeline
+
                 run_pipeline(url)
                 _input("\n  Presiona Enter...")
         elif op == "0":

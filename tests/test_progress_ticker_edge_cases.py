@@ -10,17 +10,17 @@ Targets:
 
 import sys
 import time
-import threading
 import unittest
-from unittest.mock import patch, MagicMock
 from pathlib import Path
+from unittest.mock import MagicMock, patch
+
 import requests
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.bot import TelegramProgressTicker, tg_send, tg_edit
+from src.bot import TelegramProgressTicker, tg_edit, tg_send
 
 
 def _wait_until(predicate, timeout=5.0, poll=0.005):
@@ -45,7 +45,9 @@ class TestTickerConcurrencyAndLifecycle(unittest.TestCase):
     def test_rapid_start_stop_cycles(self):
         """Stress-test 50 rapid start-stop cycles to verify no deadlocks, hangs, or thread leaks."""
         for i in range(50):
-            ticker = TelegramProgressTicker(chat_id=1000 + i, message_id=2000 + i, interval=0.01)
+            ticker = TelegramProgressTicker(
+                chat_id=1000 + i, message_id=2000 + i, interval=0.01
+            )
             ticker.start()
             self.assertTrue(ticker._thread.is_alive())
             ticker.stop()
@@ -70,11 +72,15 @@ class TestTickerConcurrencyAndLifecycle(unittest.TestCase):
     def test_context_manager_exception_propagation_and_cleanup(self):
         """Exceptions raised inside 'with' block must propagate while guaranteeing ticker thread stops."""
         ticker_ref = None
-        with self.assertRaises(ValueError):
-            with TelegramProgressTicker(chat_id=123, message_id=456, interval=0.05) as ticker:
-                ticker_ref = ticker
-                self.assertTrue(ticker._thread.is_alive())
-                raise ValueError("Simulated pipeline crash inside context manager")
+        with (
+            self.assertRaises(ValueError),
+            TelegramProgressTicker(
+                chat_id=123, message_id=456, interval=0.05
+            ) as ticker,
+        ):
+            ticker_ref = ticker
+            self.assertTrue(ticker._thread.is_alive())
+            raise ValueError("Simulated pipeline crash inside context manager")
 
         self.assertIsNotNone(ticker_ref)
         self.assertFalse(ticker_ref._thread.is_alive())
@@ -86,7 +92,9 @@ class TestTickerConcurrencyAndLifecycle(unittest.TestCase):
         num_tickers = 20
         tickers = []
         for i in range(num_tickers):
-            t = TelegramProgressTicker(chat_id=10000 + i, message_id=20000 + i, interval=0.02, max_ticks=3)
+            t = TelegramProgressTicker(
+                chat_id=10000 + i, message_id=20000 + i, interval=0.02, max_ticks=3
+            )
             tickers.append(t)
 
         for t in tickers:
@@ -148,13 +156,19 @@ class TestTickerLongRunningSimulation(unittest.TestCase):
     def test_ticker_thread_runs_past_4_ticks_without_max_ticks(self, mock_edit):
         """Run ticker thread with fast interval to verify it does not stop at 4 ticks when max_ticks=None."""
         mock_edit.return_value = True
-        with TelegramProgressTicker(chat_id=777, message_id=888, interval=0.02, max_ticks=None):
+        with TelegramProgressTicker(
+            chat_id=777, message_id=888, interval=0.02, max_ticks=None
+        ):
             self.assertTrue(
                 _wait_until(lambda: mock_edit.call_count > 4),
                 f"Ticker was capped at {mock_edit.call_count} ticks!",
             )
 
-        self.assertGreater(mock_edit.call_count, 4, f"Ticker was capped at {mock_edit.call_count} ticks!")
+        self.assertGreater(
+            mock_edit.call_count,
+            4,
+            f"Ticker was capped at {mock_edit.call_count} ticks!",
+        )
 
 
 class TestNetworkFailureAndResilience(unittest.TestCase):
@@ -162,19 +176,25 @@ class TestNetworkFailureAndResilience(unittest.TestCase):
 
     @patch("requests.post")
     def test_tg_edit_resilience_to_timeout(self, mock_post):
-        mock_post.side_effect = requests.exceptions.Timeout("Connection timed out after 15s")
+        mock_post.side_effect = requests.exceptions.Timeout(
+            "Connection timed out after 15s"
+        )
         ok = tg_edit(chat_id=123, message_id=456, text="Status update")
         self.assertFalse(ok)
 
     @patch("requests.post")
     def test_tg_edit_resilience_to_connection_error(self, mock_post):
-        mock_post.side_effect = requests.exceptions.ConnectionError("Failed to resolve api.telegram.org")
+        mock_post.side_effect = requests.exceptions.ConnectionError(
+            "Failed to resolve api.telegram.org"
+        )
         ok = tg_edit(chat_id=123, message_id=456, text="Status update")
         self.assertFalse(ok)
 
     @patch("requests.post")
     def test_tg_edit_resilience_to_ssl_error(self, mock_post):
-        mock_post.side_effect = requests.exceptions.SSLError("SSL certificate verification failed")
+        mock_post.side_effect = requests.exceptions.SSLError(
+            "SSL certificate verification failed"
+        )
         ok = tg_edit(chat_id=123, message_id=456, text="Status update")
         self.assertFalse(ok)
 
@@ -183,7 +203,9 @@ class TestNetworkFailureAndResilience(unittest.TestCase):
         """Telegram/Cloudflare returns HTML error page 502/500, resp.json() raises ValueError."""
         mock_resp = MagicMock()
         mock_resp.status_code = 502
-        mock_resp.json.side_effect = ValueError("No JSON object could be decoded from HTML response")
+        mock_resp.json.side_effect = ValueError(
+            "No JSON object could be decoded from HTML response"
+        )
         mock_post.return_value = mock_resp
 
         ok = tg_edit(chat_id=123, message_id=456, text="Status update")
@@ -231,7 +253,9 @@ class TestNetworkFailureAndResilience(unittest.TestCase):
         # First 2 fail with errors, then 3rd succeeds
         mock_edit.side_effect = [False, False, True, True]
 
-        with TelegramProgressTicker(chat_id=123, message_id=456, interval=0.02, max_ticks=4) as ticker:
+        with TelegramProgressTicker(
+            chat_id=123, message_id=456, interval=0.02, max_ticks=4
+        ):
             self.assertTrue(
                 _wait_until(lambda: mock_edit.call_count == 4),
                 f"Expected 4 ticks, got {mock_edit.call_count}",
@@ -244,7 +268,9 @@ class TestNetworkFailureAndResilience(unittest.TestCase):
         """Even if tick() raises an unexpected exception, the loop logs warning and continues."""
         mock_tick.side_effect = [RuntimeError("Unexpected fault"), True, True]
 
-        with TelegramProgressTicker(chat_id=123, message_id=456, interval=0.02, max_ticks=3):
+        with TelegramProgressTicker(
+            chat_id=123, message_id=456, interval=0.02, max_ticks=3
+        ):
             self.assertTrue(
                 _wait_until(lambda: mock_tick.call_count == 3),
                 f"Expected 3 ticks, got {mock_tick.call_count}",
@@ -261,7 +287,9 @@ class TestTickerFallbackBehavior(unittest.TestCase):
     def test_fallback_to_tg_send_when_message_id_none(self, mock_edit, mock_send):
         """When message_id is None, ticker must fallback to tg_send."""
         mock_send.return_value = 5555
-        ticker = TelegramProgressTicker(chat_id=999, message_id=None, interval=0.02, max_ticks=2)
+        ticker = TelegramProgressTicker(
+            chat_id=999, message_id=None, interval=0.02, max_ticks=2
+        )
         ticker.start()
         self.assertTrue(
             _wait_until(lambda: mock_send.call_count >= 2),
@@ -280,7 +308,9 @@ class TestTickerFallbackBehavior(unittest.TestCase):
     def test_fallback_resilience_when_tg_send_fails(self, mock_edit, mock_send):
         """When message_id is None and tg_send returns None (fails), ticker survives without crashing."""
         mock_send.return_value = None
-        ticker = TelegramProgressTicker(chat_id=999, message_id=None, interval=0.02, max_ticks=3)
+        ticker = TelegramProgressTicker(
+            chat_id=999, message_id=None, interval=0.02, max_ticks=3
+        )
         ticker.start()
         self.assertTrue(
             _wait_until(lambda: mock_send.call_count == 3),
@@ -343,7 +373,11 @@ class TestTgSendRobustness(unittest.TestCase):
     @patch("requests.post")
     def test_tg_send_telegram_api_error_returns_none(self, mock_post):
         mock_resp = MagicMock()
-        mock_resp.json.return_value = {"ok": False, "error_code": 403, "description": "Forbidden: bot was blocked by the user"}
+        mock_resp.json.return_value = {
+            "ok": False,
+            "error_code": 403,
+            "description": "Forbidden: bot was blocked by the user",
+        }
         mock_post.return_value = mock_resp
         res = tg_send(chat_id=123, text="Hello")
         self.assertIsNone(res)

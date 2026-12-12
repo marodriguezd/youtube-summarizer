@@ -1,0 +1,33 @@
+[project]
+name = "youtube-summarizer"
+version = "0.1.0"
+description = "Telegram bot + CLI to transcribe and summarize YouTube videos."
+requires-python = ">=3.14"
+
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+
+[tool.ruff.lint]
+# Reglas que el guantelete hace cumplir (avisos = errores).
+# E4/E7/E9: errores de sintaxis y estilo de pycodestyle.
+# F: pyflakes. I: orden de imports. B: bugbear. C4: comprensiones.
+# SIM: simplificaciones. PIE: miscelánea. RUF: reglas propias de ruff.
+# EXE: coherencia shebang / permiso de ejecución.
+select = ["E4", "E7", "E9", "F", "I", "B", "C4", "SIM", "PIE", "RUF", "EXE"]
+
+# NO seleccionadas, a propósito (documentado, no olvido):
+# - BLE (blind-except) y S (bandit: S110/S112): el bot/daemon es un proceso
+#   de larga vida y su resiliencia depende de `except Exception` amplios y
+#   de fallbacks try/except/pass/continue deliberados (un vídeo no debe
+#   tumbar el bot). Estrechar un except concreto es una decisión de diseño,
+#   no un lint.
+# - RUF001 (caracteres Unicode ambiguos): la GUI usa tipografía deliberada
+#   (p. ej. el guion largo "–" como marcador de estado en src/gui.py);
+#   cambiarlo alteraría texto visible al usuario.
+ignore = ["RUF001"]
+
+[tool.ruff.lint.per-file-ignores]
+# Los tests importan src/ tras ajustar sys.path (patrón estándar del repo):
+# ese import a nivel de módulo no puede ir arriba del todo.
+"tests/*.py" = ["E402"]
