@@ -4,7 +4,9 @@
     "forceConsistentCasingInFileNames": true,
     "isolatedModules": true,
     "lib": [
-      "ES2022"
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
     ],
     "module": "ESNext",
     "moduleResolution": "bundler",
@@ -20,6 +22,8 @@
   },
   "include": [
     "core/**/*.ts",
-    "tests/**/*.ts"
+    "ui/**/*.ts",
+    "tests/**/*.ts",
+    "vite.config.ts"
   ]
 }

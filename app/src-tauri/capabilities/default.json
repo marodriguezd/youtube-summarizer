@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/capabilities.json",
+  "identifier": "default",
+  "description": "Ventana principal: core + HTTP nativo (NoteGPT/Gemini) + store de ajustes.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://**"
+        }
+      ]
+    },
+    "store:default"
+  ]
+}
