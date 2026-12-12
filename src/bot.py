@@ -184,7 +184,7 @@ def tg_edit(
 
 def chunk_message(text: str, max_len: int = 1980) -> list[str]:
     """
-    Divide un mensaje en fragmentos donde cada uno es <= max_len (defecto 1980: 99 % del límite de 2000 de Discord).
+    Divide un mensaje en fragmentos donde cada uno es <= max_len (por defecto 1980: 99 % del límite de 2000 de Discord).
     Prioriza cortes en:
     1. Encabezados markdown (\\n\\n###  o \\n\\n## )
     2. Párrafos (\\n\\n)
