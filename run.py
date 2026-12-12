@@ -18,8 +18,8 @@ Uso:
   python run.py pipeline <url> -o arch  Guardar resumen a archivo
 """
 
-import sys
 import argparse
+import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).parent
@@ -80,19 +80,23 @@ def main():
 
 def _show_menu():
     from src.tui import show_main_menu
+
     show_main_menu()
 
 
 def _run_setup(tui=False, gui=False):
     if gui:
         from src.gui import run_gui_setup
+
         run_gui_setup()
     elif tui:
         from src.tui import run_tui_setup
+
         run_tui_setup()
     else:
         try:
             from src.gui import run_gui_setup
+
             # Si la GUI no está disponible (tkinter ausente o sin DISPLAY),
             # run_gui_setup() devuelve False SIN lanzar excepción. Detectamos
             # ese caso y lo forzamos al except común para que caiga a TUI.
@@ -102,52 +106,62 @@ def _run_setup(tui=False, gui=False):
                 )
         except Exception:
             from src.tui import run_tui_setup
+
             run_tui_setup()
 
 
 def _run_bot():
     from src.config import has_minimum
     from src.i18n import t
+
     if not has_minimum():
         print(t("run.configure_first"))
         sys.exit(1)
     from src.bot import main
+
     main()
 
 
 def _run_start():
     from src.config import has_minimum
     from src.i18n import t
+
     if not has_minimum():
         print(t("run.configure_first"))
         sys.exit(1)
     from src.daemon import start
+
     start()
 
 
 def _run_stop():
     from src.daemon import stop
+
     stop()
 
 
 def _run_status():
     from src.daemon import status as daemon_status
+
     if not daemon_status():
         sys.exit(1)
 
 
 def _run_logs():
     from src.daemon import logs
+
     logs()
 
 
 def _run_forever():
     from src.daemon import run_forever
+
     run_forever()
 
 
 def _run_pipeline(url, output):
     from src.pipeline import run_pipeline
+
     run_pipeline(url, output)
 
 

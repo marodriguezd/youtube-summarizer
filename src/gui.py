@@ -30,10 +30,12 @@ def run_gui_setup():
     frame = ttk.Frame(root, padding="20")
     frame.pack(fill="both", expand=True)
 
-    ttk.Label(frame, text=t("gui.title"),
-              font=("", 14, "bold")).pack(anchor="w", pady=(0, 5))
-    ttk.Label(frame, text=t("gui.subtitle"),
-              font=("", 9)).pack(anchor="w", pady=(0, 15))
+    ttk.Label(frame, text=t("gui.title"), font=("", 14, "bold")).pack(
+        anchor="w", pady=(0, 5)
+    )
+    ttk.Label(frame, text=t("gui.subtitle"), font=("", 9)).pack(
+        anchor="w", pady=(0, 15)
+    )
 
     creds = get_creds()
     entries = {}
@@ -44,7 +46,9 @@ def run_gui_setup():
     scrollbar = ttk.Scrollbar(frame, orient="vertical", command=canvas.yview)
     scroll_frame = ttk.Frame(canvas)
 
-    scroll_frame.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+    scroll_frame.bind(
+        "<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
+    )
     canvas.create_window((0, 0), window=scroll_frame, anchor="nw", width=480)
     canvas.configure(yscrollcommand=scrollbar.set)
 
@@ -56,12 +60,17 @@ def run_gui_setup():
         label_frame = ttk.Frame(row)
         label_frame.pack(fill="x")
 
-        ttk.Label(label_frame, text=f"{info['label']}", font=("", 9, "bold")).pack(side="left")
+        ttk.Label(label_frame, text=f"{info['label']}", font=("", 9, "bold")).pack(
+            side="left"
+        )
         req_text = " *" if info["required"] else t("common.optional_suffix")
-        ttk.Label(label_frame, text=req_text,
-                  foreground="red" if info["required"] else "gray").pack(side="left")
+        ttk.Label(
+            label_frame, text=req_text, foreground="red" if info["required"] else "gray"
+        ).pack(side="left")
 
-        help_btn = ttk.Label(label_frame, text=" [?]", foreground="blue", cursor="hand2")
+        help_btn = ttk.Label(
+            label_frame, text=" [?]", foreground="blue", cursor="hand2"
+        )
         help_btn.pack(side="right")
         url = info["help"]
         if url.startswith("http"):
@@ -87,8 +96,9 @@ def run_gui_setup():
             if FIELDS[key]["secret"]:
                 entries[key].configure(show="" if show else "*")
 
-    ttk.Checkbutton(frame, text=t("gui.show_passwords"), variable=show_var,
-                    command=toggle_show).pack(anchor="w", pady=(5, 0))
+    ttk.Checkbutton(
+        frame, text=t("gui.show_passwords"), variable=show_var, command=toggle_show
+    ).pack(anchor="w", pady=(5, 0))
 
     def _collect():
         creds = {}
@@ -113,7 +123,9 @@ def run_gui_setup():
         results = validate_creds(creds)
         missing = [k for k, v in results.items() if v is False]
         if missing:
-            fields = "\n".join(t("gui.missing_field_line", label=FIELDS[k]['label']) for k in missing)
+            fields = "\n".join(
+                t("gui.missing_field_line", label=FIELDS[k]["label"]) for k in missing
+            )
             msg = t("gui.missing_fields", fields=fields)
             messagebox.showerror(t("gui.dialog.error"), msg)
             return
@@ -126,8 +138,12 @@ def run_gui_setup():
 
     btn_frame = ttk.Frame(frame)
     btn_frame.pack(fill="x", pady=(10, 0))
-    ttk.Button(btn_frame, text=t("gui.validate"), command=validate).pack(side="left", padx=(0, 5))
-    ttk.Button(btn_frame, text=t("gui.save_exit"), command=save).pack(side="right", padx=(5, 0))
+    ttk.Button(btn_frame, text=t("gui.validate"), command=validate).pack(
+        side="left", padx=(0, 5)
+    )
+    ttk.Button(btn_frame, text=t("gui.save_exit"), command=save).pack(
+        side="right", padx=(5, 0)
+    )
     ttk.Button(btn_frame, text=t("gui.cancel"), command=cancel).pack(side="right")
 
     canvas.pack(side="left", fill="both", expand=True, pady=(0, 5))

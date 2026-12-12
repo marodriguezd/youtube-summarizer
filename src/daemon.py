@@ -9,6 +9,7 @@ import signal
 import subprocess
 import sys
 import time
+from contextlib import suppress
 
 try:
     from .config import get_env_path, load_env
@@ -24,21 +25,21 @@ PROJECT_ROOT = get_env_path().parent
 
 # Health-check: tras lanzar el bot, esperamos hasta que escriba "Bot iniciado" al log
 # Y que su proceso siga vivo para evitar falsos positivos cuando el bot ya murió.
-HEALTH_CHECK_TIMEOUT = 30    # segundos máximos
-HEALTH_CHECK_INTERVAL = 1    # cada cuánto re-leer el log
+HEALTH_CHECK_TIMEOUT = 30  # segundos máximos
+HEALTH_CHECK_INTERVAL = 1  # cada cuánto re-leer el log
 
 
 def _is_running(pid: int) -> bool:
     try:
         os.kill(pid, 0)
-    except (ProcessLookupError, OSError):
+    except ProcessLookupError, OSError:
         return False
 
     # Extra check for Linux to avoid false positives with stale PIDs reused by other processes
     if sys.platform.startswith("linux"):
         try:
             with open(f"/proc/{pid}/cmdline", "rb") as f:
-                cmdline = f.read().split(b'\x00')
+                cmdline = f.read().split(b"\x00")
                 if not any(b"python" in arg or b"src.bot" in arg for arg in cmdline):
                     return False
         except Exception:
@@ -76,7 +77,7 @@ def _wait_for_healthy(pid: int) -> bool:
             return False
         try:
             # Seek al final del log (no cargar entero en RAM — puede ser grande).
-            tail_size = 4096   # 4 KB bastan para encontrar "Bot iniciado"
+            tail_size = 4096  # 4 KB bastan para encontrar "Bot iniciado"
             with open(BOT_LOG, "rb") as f:
                 f.seek(0, os.SEEK_END)
                 size = f.tell()
@@ -91,7 +92,7 @@ def _wait_for_healthy(pid: int) -> bool:
         except Exception:
             pass
         time.sleep(HEALTH_CHECK_INTERVAL)
-    return False     # timeout sin señal de ready + proceso vivo
+    return False  # timeout sin señal de ready + proceso vivo
 
 
 def _kill_process(pid: int):
@@ -101,7 +102,7 @@ def _kill_process(pid: int):
             os.kill(pid, signal.CTRL_BREAK_EVENT)
         else:
             os.kill(pid, signal.SIGTERM)
-    except (ProcessLookupError, PermissionError):
+    except ProcessLookupError, PermissionError:
         pass
     except Exception as e:
         print(t("daemon.kill_error", pid=pid, error=e))
@@ -132,7 +133,7 @@ def start():
     else:
         print(t("daemon.failed_start", timeout=HEALTH_CHECK_TIMEOUT))
         print(t("daemon.check_log", path=BOT_LOG))
-        _kill_process(proc.pid)               # kill ANTES del unlink (evita carrera)
+        _kill_process(proc.pid)  # kill ANTES del unlink (evita carrera)
         PID_FILE.unlink(missing_ok=True)
 
 
@@ -187,10 +188,8 @@ def stop():
 
     # Forzar si sigue vivo
     if _is_running(pid):
-        try:
+        with suppress(Exception):
             os.kill(pid, signal.SIGKILL if os.name != "nt" else signal.SIGTERM)
-        except Exception:
-            pass
 
     PID_FILE.unlink(missing_ok=True)
     print(t("daemon.stopped", pid=pid))
@@ -239,6 +238,6 @@ def _fmt_size(bytes_: int) -> str:
     if bytes_ < 1024:
         return f"{bytes_} B"
     elif bytes_ < 1024**2:
-        return f"{bytes_/1024:.1f} KB"
+        return f"{bytes_ / 1024:.1f} KB"
     else:
-        return f"{bytes_/1024**2:.1f} MB"
+        return f"{bytes_ / 1024**2:.1f} MB"

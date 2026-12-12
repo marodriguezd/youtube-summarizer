@@ -15,7 +15,9 @@ from pathlib import Path
 
 import requests
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
+)
 log = logging.getLogger("bot")
 
 try:
@@ -37,7 +39,7 @@ running = True
 _processed_ids = set()
 _MAX_PROCESSED = 100
 _failed_ids: dict[str, bool] = {}
-_MAX_FAILED = 200     # más permisivo que _MAX_PROCESSED: los fallos son útiles para /retry
+_MAX_FAILED = 200  # más permisivo que _MAX_PROCESSED: los fallos son útiles para /retry
 
 
 class TelegramProgressTicker:
@@ -78,7 +80,12 @@ class TelegramProgressTicker:
 
     def tick(self, elapsed: int, count: int = 0) -> bool:
         """Emite una actualización de progreso editando el mensaje en su lugar o enviando uno nuevo."""
-        messages = [t("bot.ticker.1"), t("bot.ticker.2"), t("bot.ticker.3"), t("bot.ticker.4")]
+        messages = [
+            t("bot.ticker.1"),
+            t("bot.ticker.2"),
+            t("bot.ticker.3"),
+            t("bot.ticker.4"),
+        ]
         msg_text = messages[count % len(messages)]
         text = f"{msg_text} {t('bot.ticker.elapsed', elapsed=elapsed)}"
         if self.message_id is not None:
@@ -147,7 +154,9 @@ def tg_send(chat_id: int, text: str, parse_mode: str | None = "HTML") -> int | N
         return None
 
 
-def tg_edit(chat_id: int, message_id: int, text: str, parse_mode: str | None = "HTML") -> bool:
+def tg_edit(
+    chat_id: int, message_id: int, text: str, parse_mode: str | None = "HTML"
+) -> bool:
     """Edita un mensaje existente en su lugar vía editMessageText."""
     url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/editMessageText"
     try:
@@ -248,7 +257,7 @@ def chunk_message(text: str, max_len: int = 1980) -> list[str]:
             split_len = 0
 
         head = remaining[:split_idx]
-        tail = remaining[split_idx + split_len:]
+        tail = remaining[split_idx + split_len :]
 
         code_fence_count = head.count("```")
         if code_fence_count % 2 == 1:
@@ -267,7 +276,7 @@ def chunk_message(text: str, max_len: int = 1980) -> list[str]:
             verified_chunks.append(c)
         else:
             for sub in range(0, len(c), max_len):
-                verified_chunks.append(c[sub:sub + max_len])
+                verified_chunks.append(c[sub : sub + max_len])
 
     return verified_chunks
 
@@ -311,11 +320,15 @@ def main():
     while running:
         try:
             url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/getUpdates"
-            resp = requests.get(url, params={
-                "offset": offset,
-                "timeout": 30,
-                "allowed_updates": ["message"],
-            }, timeout=35)
+            resp = requests.get(
+                url,
+                params={
+                    "offset": offset,
+                    "timeout": 30,
+                    "allowed_updates": ["message"],
+                },
+                timeout=35,
+            )
             data = resp.json()
 
             if not data.get("ok"):
@@ -353,7 +366,7 @@ def main():
                     tg_send(chat_id, t("bot.retry.cleared"))
                     continue
 
-                if not re.search(r'(youtube\.com|youtu\.be)', text):
+                if not re.search(r"(youtube\.com|youtu\.be)", text):
                     continue
 
                 video_id = extract_video_id(text)
@@ -377,7 +390,9 @@ def main():
 
                 status_msg_id = tg_send(chat_id, t("bot.processing"))
 
-                with TelegramProgressTicker(chat_id, message_id=status_msg_id, interval=10.0):
+                with TelegramProgressTicker(
+                    chat_id, message_id=status_msg_id, interval=10.0
+                ):
                     transcript = fetch_transcript(video_id)
                     if not transcript:
                         _mark_failed(video_id)
@@ -388,7 +403,12 @@ def main():
 
                     video_url = f"https://youtu.be/{video_id}"
                     try:
-                        summary = call_gemini(transcript, video_url, GOOGLE_API_KEY, os.environ.get("SUMMARY_LANGUAGE", "es"))
+                        summary = call_gemini(
+                            transcript,
+                            video_url,
+                            GOOGLE_API_KEY,
+                            os.environ.get("SUMMARY_LANGUAGE", "es"),
+                        )
                     except RuntimeError as e:
                         log.error(f"Gemini error: {e}")
                         _mark_failed(video_id)
@@ -400,11 +420,12 @@ def main():
                     cleaned = clean_result(summary)
                     is_valid, errors = verify_summary(cleaned)
                     if not is_valid:
-                        log.error(f"Verification harness rejected summary for video {video_id}: {errors}")
+                        log.error(
+                            f"Verification harness rejected summary for video {video_id}: {errors}"
+                        )
                         _mark_failed(video_id)
                         tg_send(
-                            chat_id,
-                            t("bot.verify_error", errors="; ".join(errors))
+                            chat_id, t("bot.verify_error", errors="; ".join(errors))
                         )
                         continue
 
@@ -418,7 +439,9 @@ def main():
                         log.info(f"Resumen enviado ({len(cleaned)} chars)")
                     else:
                         _mark_failed(video_id)
-                        log.error(f"Fallo al enviar resumen por Telegram para {video_id}")
+                        log.error(
+                            f"Fallo al enviar resumen por Telegram para {video_id}"
+                        )
 
         except requests.exceptions.Timeout:
             continue

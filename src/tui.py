@@ -19,6 +19,7 @@ def _c():
     if os.name == "nt":
         try:
             import ctypes
+
             kernel32 = ctypes.windll.kernel32
             kernel32.SetConsoleMode(kernel32.GetStdHandle(-11), 7)
             return True
@@ -53,7 +54,7 @@ def _bold(s):
 def _input(prompt):
     try:
         return input(prompt).strip()
-    except (EOFError, KeyboardInterrupt):
+    except EOFError, KeyboardInterrupt:
         print()
         return ""
 
@@ -87,7 +88,9 @@ def _show_status():
         val = creds.get(key, "")
         status = validation.get(key)
         icon = _status_icon(status, info["required"])
-        masked = val[:8] + "*" * min(len(val) - 8, 12) if val and info["secret"] else val
+        masked = (
+            val[:8] + "*" * min(len(val) - 8, 12) if val and info["secret"] else val
+        )
         label = f"{key:25s}"
         print(f"    {label} {icon}  {masked if val else _red(t('tui.status.empty'))}")
     print()
@@ -171,7 +174,11 @@ def _configure_all():
 def _prompt_field(key, creds):
     info = FIELDS[key]
     current = creds.get(key, "")
-    req = _red(t("tui.field.required")) if info["required"] else _yellow(t("common.optional_suffix"))
+    req = (
+        _red(t("tui.field.required"))
+        if info["required"]
+        else _yellow(t("common.optional_suffix"))
+    )
     label = f"{info['label']}{req}"
     print(f"\n  {label}")
     print(f"    {_cyan(t(f'config.help.{key}'))}")
@@ -197,7 +204,7 @@ def _validate():
     else:
         print(_red(t("tui.validate.missing")))
         for k in missing:
-            print(t("tui.validate.missing_item", key=k, label=FIELDS[k]['label']))
+            print(t("tui.validate.missing_item", key=k, label=FIELDS[k]["label"]))
         print()
         print(t("tui.validate.run_setup"))
     print()
@@ -249,6 +256,7 @@ def show_main_menu():
             print(_yellow(t("tui.ctrl_c_hint")))
             _input(t("tui.press_enter_start"))
             from .bot import main
+
             main()
         elif op == "3":
             if not has_minimum():
@@ -256,6 +264,7 @@ def show_main_menu():
                 _input(t("common.press_enter"))
                 continue
             from .daemon import start
+
             start()
             _input(t("common.press_enter"))
         elif op == "4":
@@ -264,24 +273,29 @@ def show_main_menu():
                 _input(t("common.press_enter"))
                 continue
             from .daemon import run_forever
+
             run_forever()
         elif op == "5":
             from .daemon import status as daemon_status
+
             daemon_status()
             print()
             _input(t("common.press_enter"))
         elif op == "6":
             from .daemon import logs
+
             logs()
             print()
             _input(t("common.press_enter"))
         elif op == "7":
             from .daemon import stop
+
             stop()
             _input(t("common.press_enter"))
         elif op == "8":
             from .daemon import start as dst
             from .daemon import stop as ds
+
             ds()
             print()
             dst()
@@ -290,6 +304,7 @@ def show_main_menu():
             url = _input(t("tui.pipeline.url_prompt"))
             if url:
                 from .pipeline import run_pipeline
+
                 run_pipeline(url)
                 _input(t("tui.press_enter_nl"))
         elif op == "0":

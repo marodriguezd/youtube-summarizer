@@ -48,13 +48,17 @@ class TestFallbackChain(unittest.TestCase):
     def test_phase2_languages_fall_back_to_en(self):
         # de/fr/it/zh aún no tienen catálogo: la reserva cae a en.
         for lang in ("de", "fr", "it", "zh"):
-            self.assertEqual(t("bot.processing", lang=lang), CATALOGS["en"]["bot.processing"])
+            self.assertEqual(
+                t("bot.processing", lang=lang), CATALOGS["en"]["bot.processing"]
+            )
 
     def test_unknown_key_returns_key(self):
         self.assertEqual(t("no.existe.esta.clave"), "no.existe.esta.clave")
 
     def test_format_params(self):
-        self.assertEqual(t("bot.ticker.elapsed", lang="es", elapsed=7), "(7s transcurridos)")
+        self.assertEqual(
+            t("bot.ticker.elapsed", lang="es", elapsed=7), "(7s transcurridos)"
+        )
         self.assertEqual(t("bot.ticker.elapsed", lang="en", elapsed=7), "(7s elapsed)")
 
     def test_normalize_language(self):

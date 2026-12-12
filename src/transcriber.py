@@ -23,11 +23,11 @@ NOTE_SESSION = None
 NOTE_TOKEN_TIME = 0
 
 LANG_PRIORITY = ("es", "es-ES", "es-419", "en", "en-US", "en-GB")
-_VIDEO_ID_RE = re.compile(r'^[A-Za-z0-9_-]{11}$')
+_VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
 
 def extract_video_id(text: str) -> str | None:
-    urls = re.findall(r'(https?://[^\s]+)', text)
+    urls = re.findall(r"(https?://[^\s]+)", text)
     for url in urls:
         parsed = urlparse(url)
         if parsed.hostname in ("youtu.be",):
@@ -41,7 +41,7 @@ def extract_video_id(text: str) -> str | None:
                     return vid
             for prefix in ("/embed/", "/v/", "/shorts/"):
                 if parsed.path.startswith(prefix):
-                    vid = parsed.path[len(prefix):].split("?")[0]
+                    vid = parsed.path[len(prefix) :].split("?")[0]
                     if _VIDEO_ID_RE.match(vid):
                         return vid
     return None
@@ -60,14 +60,19 @@ def note_login(force: bool = False) -> bool:
             log.warning("NoteGPT: NG_EMAIL/NG_PASSWORD no configurados")
             return False
         s = requests.Session()
-        s.headers.update({
-            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36",
-            "Accept": "application/json, text/plain, */*",
-            "Origin": "https://notegpt.io",
-            "Referer": "https://notegpt.io/youtube-transcript-generator",
-        })
-        r = s.post("https://notegpt.io/api/v1/auth/email/login",
-            json={"email": email, "password": password}, timeout=15)
+        s.headers.update(
+            {
+                "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36",
+                "Accept": "application/json, text/plain, */*",
+                "Origin": "https://notegpt.io",
+                "Referer": "https://notegpt.io/youtube-transcript-generator",
+            }
+        )
+        r = s.post(
+            "https://notegpt.io/api/v1/auth/email/login",
+            json={"email": email, "password": password},
+            timeout=15,
+        )
         data = r.json()
         if data.get("code") == 100000:
             token = data["data"]["access_token"]
@@ -148,18 +153,21 @@ def fetch_transcript(video_id: str) -> str | None:
                 log.warning("NoteGPT: sesión expirada, re-login forzado...")
                 continue
             else:
-                log.warning(f"NoteGPT: code {data.get('code')}: {data.get('message', '')}")
+                log.warning(
+                    f"NoteGPT: code {data.get('code')}: {data.get('message', '')}"
+                )
                 if attempt == 0:
                     continue
                 break
         except Exception as e:
-            log.warning(f"NoteGPT error (intento {attempt+1}): {e}")
+            log.warning(f"NoteGPT error (intento {attempt + 1}): {e}")
             if attempt == 0:
                 continue
             break
 
     try:
         from youtube_transcript_api import YouTubeTranscriptApi
+
         api = YouTubeTranscriptApi()
         tl = api.list(video_id)
         for lang in LANG_PRIORITY:

@@ -43,7 +43,9 @@ def run_pipeline(url: str, output: str | None = None):
     print(t("pipeline.summarizing"), file=sys.stderr)
 
     try:
-        summary = call_gemini(transcript, url, api_key, os.environ.get("SUMMARY_LANGUAGE", "es"))
+        summary = call_gemini(
+            transcript, url, api_key, os.environ.get("SUMMARY_LANGUAGE", "es")
+        )
     except RuntimeError as e:
         print(t("pipeline.error", error=e), file=sys.stderr)
         sys.exit(1)
@@ -61,4 +63,6 @@ if __name__ == "__main__":
     if len(sys.argv) < 2:
         print(t("pipeline.usage"), file=sys.stderr)
         sys.exit(1)
-    run_pipeline(sys.argv[1], sys.argv[3] if len(sys.argv) > 3 and sys.argv[2] == "-o" else None)
+    run_pipeline(
+        sys.argv[1], sys.argv[3] if len(sys.argv) > 3 and sys.argv[2] == "-o" else None
+    )
