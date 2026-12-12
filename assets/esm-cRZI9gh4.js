@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-CWHiljns.js","assets/dist-DftGne1n.js"])))=>i.map(i=>d[i]);
+import{registerPlugin as e}from"./dist-DftGne1n.js";import{t}from"./index-nXlDL2cy.js";var n=e(`Preferences`,{web:()=>t(()=>import(`./web-CWHiljns.js`).then(e=>new e.PreferencesWeb),__vite__mapDeps([0,1]))});export{n as Preferences};
