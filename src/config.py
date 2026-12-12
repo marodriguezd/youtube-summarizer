@@ -38,19 +38,19 @@ FIELDS = {
         "label": "Summary Language",
         "required": False,
         "secret": False,
-        "help": "Opcional — idioma del resumen (defecto: es)",
+        "help": "Opcional — idioma del resumen (por defecto: es)",
     },
     "UI_LANGUAGE": {
         "label": "UI Language",
         "required": False,
         "secret": False,
-        "help": "Opcional — idioma de la interfaz (defecto: es)",
+        "help": "Opcional — idioma de la interfaz (por defecto: es)",
     },
     "GEMINI_MODEL": {
         "label": "Gemini Model",
         "required": False,
         "secret": False,
-        "help": "Opcional — modelo primario (defecto: gemini-3.5-flash-lite)",
+        "help": "Opcional — modelo primario (por defecto: gemini-3.5-flash-lite)",
     },
 }
 

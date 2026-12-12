@@ -2,9 +2,9 @@
 """
 tests/test_i18n.py — Paridad de catálogos i18n y conjunto cerrado de idiomas.
 
-Fase 1 del estándar de idiomas: mecanismo + extracción completa + catálogos
-es/en. Los catálogos de/fr/it/zh son fase 2 (llegan vacíos a propósito y la
-reserva cae a en/es), así que la paridad exigible hoy es es ↔ en.
+Estándar de idiomas completo: los seis catálogos (es, en, de, fr, it, zh)
+deben tener exactamente las mismas claves, sin cadenas vacías y con los
+mismos placeholders en los seis idiomas.
 """
 
 import os
@@ -18,11 +18,14 @@ CLOSED_SET = {"es", "en", "de", "fr", "it", "zh"}
 
 
 class TestCatalogParity(unittest.TestCase):
-    def test_es_en_same_keys(self):
-        self.assertEqual(set(CATALOGS["es"]), set(CATALOGS["en"]))
+    def test_all_languages_same_keys(self):
+        for lang in CLOSED_SET:
+            self.assertEqual(
+                set(CATALOGS[lang]), set(CATALOGS["es"]), f"claves difieren en {lang}"
+            )
 
     def test_no_empty_strings(self):
-        for lang in ("es", "en"):
+        for lang in CLOSED_SET:
             for key, value in CATALOGS[lang].items():
                 self.assertTrue(value.strip(), f"{lang}:{key} vacío")
 
@@ -30,27 +33,38 @@ class TestCatalogParity(unittest.TestCase):
         self.assertEqual(set(CATALOGS), CLOSED_SET)
         self.assertEqual(set(SUPPORTED_LANGUAGES), CLOSED_SET)
 
-    def test_placeholders_match_between_es_and_en(self):
+    def test_placeholders_match_in_all_languages(self):
         import re
 
         def placeholders(s):
             return set(re.findall(r"\{(\w+)\}", s))
 
-        for key in CATALOGS["es"]:
-            self.assertEqual(
-                placeholders(CATALOGS["es"][key]),
-                placeholders(CATALOGS["en"][key]),
-                f"placeholders difieren en {key}",
-            )
+        for lang in CLOSED_SET:
+            for key in CATALOGS["es"]:
+                self.assertEqual(
+                    placeholders(CATALOGS["es"][key]),
+                    placeholders(CATALOGS[lang][key]),
+                    f"placeholders difieren en {lang}:{key}",
+                )
 
 
 class TestFallbackChain(unittest.TestCase):
-    def test_phase2_languages_fall_back_to_en(self):
-        # de/fr/it/zh aún no tienen catálogo: la reserva cae a en.
+    def test_phase2_languages_have_own_catalogs(self):
+        # de/fr/it/zh tienen catálogo propio completo: t() devuelve su
+        # traducción, no la reserva a en.
         for lang in ("de", "fr", "it", "zh"):
             self.assertEqual(
-                t("bot.processing", lang=lang), CATALOGS["en"]["bot.processing"]
+                t("bot.processing", lang=lang), CATALOGS[lang]["bot.processing"]
             )
+            self.assertNotEqual(
+                CATALOGS[lang]["bot.processing"], CATALOGS["en"]["bot.processing"]
+            )
+
+    def test_format_params_in_phase2_languages(self):
+        self.assertEqual(
+            t("bot.ticker.elapsed", lang="de", elapsed=7), "(7s vergangen)"
+        )
+        self.assertEqual(t("bot.ticker.elapsed", lang="zh", elapsed=7), "(已耗时 7 秒)")
 
     def test_unknown_key_returns_key(self):
         self.assertEqual(t("no.existe.esta.clave"), "no.existe.esta.clave")

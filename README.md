@@ -85,7 +85,7 @@ The language set is **closed**: exactly **es, en, de, fr, it, zh** (simplified C
 - `SUMMARY_LANGUAGE` — the language of the summary itself (default `es`). The offered set is this closed set on both the Python side (`LANGUAGE_NAMES` in `src/summarizer.py`) and the TypeScript core.
 - `UI_LANGUAGE` — the language of the bot messages and the setup/CLI chrome (default `es`), resolved by the catalog mechanism in `src/i18n.py` with fallback *language → en → es → key*.
 
-Phase 1 ships the mechanism with the **es (source) and en catalogs complete**. The de/fr/it/zh UI catalogs are phase 2: the mechanism is ready and the fallback keeps everything working in the meantime. In the app (`app/`), a single language preference drives both the summary language and the UI language.
+All six catalogs are **complete** — es (source), en, de, fr, it and zh — on both sides (135 keys in `src/i18n.py`, 29 UI keys in `app/ui/i18n.ts`), with parity tests asserting identical keys and placeholders across the six languages; the fallback only acts on missing keys. In the app (`app/`), a single language preference drives both the summary language and the UI language.
 
 ## Customization
 
