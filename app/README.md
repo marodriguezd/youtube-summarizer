@@ -87,7 +87,7 @@ elegida en tiempo de ejecución:
 
 | Carcasa | Implementación | Dónde vive |
 |---|---|---|
-| Web (build plano) | `localStorage` | Navegador, clave `youtube-summarizer.settings` |
+| Web (GitHub Pages) | `sessionStorage` | **Solo la sesión del navegador**: muere al cerrar la pestaña |
 | Tauri | `@tauri-apps/plugin-store` | `settings.json` en el directorio de config de la app |
 | Capacitor | `@capacitor/preferences` | SharedPreferences de Android |
 
@@ -97,14 +97,19 @@ planos, igual que el `.env` del bot es un fichero plano (con permisos
 del SO en escritorio y al Android Keystore en móvil vía plugin; la
 interfaz `SettingsStore` ya es el punto de cambio. Las claves son del
 usuario, viven en su dispositivo y solo se envían a NoteGPT y a Google.
+En la web ni siquiera viven en el dispositivo: solo en la sesión.
 
-El HTTP sigue la misma idea (`ui/http.ts`): NoteGPT no sirve CORS a un
-origen WebView, así que las peticiones salen por HTTP nativo —
-`tauri-plugin-http` en escritorio (con scope `https://**` en
-`src-tauri/capabilities/default.json`) y `CapacitorHttp` en Android. El
-build web plano usa `fetch` del navegador: sirve para desarrollar la UI,
-pero un navegador bloqueará NoteGPT por CORS; las carcasas nativas son el
-producto.
+El HTTP sigue la misma idea (`ui/http.ts`): en las carcasas las
+peticiones salen por HTTP nativo — `tauri-plugin-http` en escritorio
+(con scope `https://**` en `src-tauri/capabilities/default.json`) y
+`CapacitorHttp` en Android. El build web usa `fetch` del navegador, y
+contra lo que se asumió en la fase 2, **sí es viable**: verificado el
+12 dic 2026, la API de NoteGPT responde `Access-Control-Allow-Origin: *`
+(login y transcripción, con `authorization` entre las cabeceras
+permitidas) y la de Gemini refleja el origen — el navegador puede
+llamarlas directamente desde GitHub Pages, sin ningún servidor
+intermedio. La build de Pages se compila con
+`VITE_BASE=/youtube-summarizer/` y se publica desde la rama `gh-pages`.
 
 ## Desarrollo
 

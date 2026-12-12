@@ -1,13 +1,17 @@
 // Settings storage behind a single interface, one implementation per shell.
 //
-// - Plain web build: localStorage.
+// - Plain web build: sessionStorage — SESSION-ONLY BY DESIGN. The web
+//   build is deployed publicly (GitHub Pages), so credentials typed there
+//   must never persist: sessionStorage dies with the tab/session, and
+//   nothing is stored on any server (the browser calls NoteGPT and
+//   Google directly).
 // - Tauri (desktop): @tauri-apps/plugin-store (a JSON file in the app's
 //   config directory, managed by the Rust side).
 // - Capacitor (Android): @capacitor/preferences (Android SharedPreferences).
 //
-// NONE of these is encrypted OS storage: localStorage and Preferences are
-// plain storage, and plugin-store writes a plain JSON file. Real OS secure
-// storage (keychain / Android Keystore via a plugin) is a later hardening
+// NONE of these is encrypted OS storage: Preferences is plain storage
+// and plugin-store writes a plain JSON file. Real OS secure storage
+// (keychain / Android Keystore via a plugin) is a later hardening
 // step — see app/README.md. The credentials are the user's own keys, kept
 // on their own device, and nothing is sent anywhere except to NoteGPT and
 // Google, exactly like the Python bot's .env model.
@@ -60,12 +64,12 @@ export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-class LocalStorageSettingsStore implements SettingsStore {
+class SessionStorageSettingsStore implements SettingsStore {
   async load(): Promise<AppSettings> {
-    return parseSettings(localStorage.getItem(STORAGE_KEY));
+    return parseSettings(sessionStorage.getItem(STORAGE_KEY));
   }
   async save(settings: AppSettings): Promise<void> {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
   }
 }
 
@@ -101,5 +105,5 @@ export async function createSettingsStore(): Promise<SettingsStore> {
   if (isTauriRuntime()) return createTauriSettingsStore();
   const { Capacitor } = await import("@capacitor/core");
   if (Capacitor.isNativePlatform()) return createCapacitorSettingsStore();
-  return new LocalStorageSettingsStore();
+  return new SessionStorageSettingsStore();
 }

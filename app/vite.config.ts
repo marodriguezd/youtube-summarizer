@@ -2,7 +2,12 @@ import { defineConfig } from "vite";
 
 // One Vite build feeds all three shells: the plain web build, Tauri's
 // frontendDist and Capacitor's webDir both point at dist/.
+//
+// The GitHub Pages deployment lives under /youtube-summarizer/, so its
+// build sets VITE_BASE=/youtube-summarizer/; the shells keep the default
+// "/" (their webviews serve the app from the root).
 export default defineConfig({
+  base: process.env.VITE_BASE ?? "/",
   clearScreen: false,
   server: {
     port: 5173,
