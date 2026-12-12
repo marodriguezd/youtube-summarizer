@@ -5,15 +5,15 @@ tests/test_harness.py — Offline test suite for summary verification harness an
 
 import sys
 import unittest
-from unittest.mock import patch, MagicMock
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 # Ensure src/ is importable
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.summarizer import verify_summary, clean_result, call_gemini
+from src.summarizer import call_gemini, clean_result, verify_summary
 
 
 def _pad_to_band(summary: str) -> str:
@@ -21,18 +21,20 @@ def _pad_to_band(summary: str) -> str:
     nl = chr(10)
     filler = "- Dato adicional verificado del contenido, explicado con el detalle que merece."
     out = summary
-    markers = (nl + nl + "[Video completo]", nl + nl + "[Vídeo completo]", nl + nl + "Video completo")
+    markers = (
+        nl + nl + "[Video completo]",
+        nl + nl + "[Vídeo completo]",
+        nl + nl + "Video completo",
+    )
     while len(out) < 1830:
         idx = -1
         for m in markers:
             idx = out.rfind(m)
             if idx != -1:
                 break
-        if idx == -1:
-            out = out + nl + filler
-        else:
-            out = out[:idx] + nl + filler + out[idx:]
+        out = out + nl + filler if idx == -1 else out[:idx] + nl + filler + out[idx:]
     return out
+
 
 def _create_valid_summary(extra_text: str = "") -> str:
     return _pad_to_band(
@@ -44,8 +46,7 @@ def _create_valid_summary(extra_text: str = "") -> str:
         "- Consecuencia relevante para el usuario.\n\n"
         "### 🎯 Conclusión\n\n"
         "- Resumen final sintético e informativo.\n\n"
-        "[Video completo](https://youtu.be/test_video_id)"
-        + extra_text
+        "[Video completo](https://youtu.be/test_video_id)" + extra_text
     )
 
 
@@ -55,12 +56,16 @@ class TestVerificationHarnessGates(unittest.TestCase):
     def test_valid_summary_passes(self):
         summary = _create_valid_summary()
         is_valid, errors = verify_summary(summary)
-        self.assertTrue(is_valid, f"Expected valid summary to pass, got errors: {errors}")
+        self.assertTrue(
+            is_valid, f"Expected valid summary to pass, got errors: {errors}"
+        )
         self.assertEqual(len(errors), 0)
 
     def test_oversized_summary_fails_length_gate(self):
         # Create a summary > 1980 characters
-        long_body = " - Esta es una sección exageradamente larga para superar el límite. " * 35
+        long_body = (
+            " - Esta es una sección exageradamente larga para superar el límite. " * 35
+        )
         summary = (
             "📊 **Título descriptivo largo**\n\n"
             "### 🚨 Punto principal\n" + long_body + "\n\n"
@@ -91,7 +96,9 @@ class TestVerificationHarnessGates(unittest.TestCase):
         )
         is_valid, errors = verify_summary(summary)
         self.assertFalse(is_valid)
-        self.assertTrue(any("Falta la sección de puntos principales" in e for e in errors))
+        self.assertTrue(
+            any("Falta la sección de puntos principales" in e for e in errors)
+        )
 
     def test_missing_conclusion_fails(self):
         summary = (
@@ -147,7 +154,10 @@ class TestVerificationHarnessGates(unittest.TestCase):
         cleaned = clean_result(raw)
         self.assertIn("```python\nprint('hello')\n```", cleaned)
         is_valid, errors = verify_summary(_pad_to_band(raw))
-        self.assertTrue(is_valid, f"Expected inner codeblock summary to be valid, got errors: {errors}")
+        self.assertTrue(
+            is_valid,
+            f"Expected inner codeblock summary to be valid, got errors: {errors}",
+        )
 
     def test_title_check_does_not_false_positive_on_later_bold_text(self):
         no_title_summary = (
@@ -163,8 +173,7 @@ class TestVerificationHarnessGates(unittest.TestCase):
 
     def test_section_checks_do_not_false_positive_on_title_emojis(self):
         emoji_title_only = (
-            "📊 🎯 **Video de Objetivos 🚨**\n\n"
-            "[Video completo](https://youtu.be/123)"
+            "📊 🎯 **Video de Objetivos 🚨**\n\n[Video completo](https://youtu.be/123)"
         )
         is_valid, errors = verify_summary(emoji_title_only)
         self.assertFalse(is_valid)
@@ -181,7 +190,9 @@ class TestVerificationHarnessGates(unittest.TestCase):
             "Video completo: https://youtu.be/dQw4w9WgXcQ"
         )
         is_valid, errors = verify_summary(_pad_to_band(summary))
-        self.assertTrue(is_valid, f"Expected raw ending URL summary to pass, got errors: {errors}")
+        self.assertTrue(
+            is_valid, f"Expected raw ending URL summary to pass, got errors: {errors}"
+        )
 
     def test_spanish_accents_and_alternate_headers_pass_verification(self):
         summary = (
@@ -193,7 +204,9 @@ class TestVerificationHarnessGates(unittest.TestCase):
             "[Vídeo completo](https://youtu.be/dQw4w9WgXcQ)"
         )
         is_valid, errors = verify_summary(_pad_to_band(summary))
-        self.assertTrue(is_valid, f"Expected Spanish accent summary to pass, got errors: {errors}")
+        self.assertTrue(
+            is_valid, f"Expected Spanish accent summary to pass, got errors: {errors}"
+        )
 
     def test_ending_with_percentages_and_numbers_passes_verification(self):
         summary = (
@@ -205,7 +218,10 @@ class TestVerificationHarnessGates(unittest.TestCase):
             "[Video completo](https://youtu.be/123)"
         )
         is_valid, errors = verify_summary(_pad_to_band(summary))
-        self.assertTrue(is_valid, f"Expected percentage/number ending summary to pass, got errors: {errors}")
+        self.assertTrue(
+            is_valid,
+            f"Expected percentage/number ending summary to pass, got errors: {errors}",
+        )
 
     def test_unclosed_outer_markdown_codeblock_is_cleaned_and_passes(self):
         unclosed = (
@@ -220,7 +236,10 @@ class TestVerificationHarnessGates(unittest.TestCase):
         cleaned = clean_result(unclosed)
         self.assertFalse(cleaned.startswith("```"))
         is_valid, errors = verify_summary(_pad_to_band(unclosed))
-        self.assertTrue(is_valid, f"Expected unclosed outer codeblock to be cleaned and pass, got errors: {errors}")
+        self.assertTrue(
+            is_valid,
+            f"Expected unclosed outer codeblock to be cleaned and pass, got errors: {errors}",
+        )
 
     def test_alternate_title_emojis_and_headers_pass(self):
         summary1 = (
@@ -255,7 +274,10 @@ class TestVerificationHarnessGates(unittest.TestCase):
             "[Video completo](https://youtu.be/123) 🍿"
         )
         is_valid, errors = verify_summary(_pad_to_band(summary))
-        self.assertTrue(is_valid, f"Expected unicode emoji ending summary to pass, got errors: {errors}")
+        self.assertTrue(
+            is_valid,
+            f"Expected unicode emoji ending summary to pass, got errors: {errors}",
+        )
 
     def test_insights_and_definitiva_headers_pass(self):
         summary = (
@@ -267,7 +289,10 @@ class TestVerificationHarnessGates(unittest.TestCase):
             "[Video completo](https://youtu.be/123)"
         )
         is_valid, errors = verify_summary(_pad_to_band(summary))
-        self.assertTrue(is_valid, f"Expected Insights/En definitiva summary to pass, got errors: {errors}")
+        self.assertTrue(
+            is_valid,
+            f"Expected Insights/En definitiva summary to pass, got errors: {errors}",
+        )
 
 
 class TestGeminiAutoRetryEngine(unittest.TestCase):
@@ -278,13 +303,7 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
         mock_resp.status_code = 200
         mock_resp.raise_for_status = MagicMock()
         mock_resp.json.return_value = {
-            "candidates": [
-                {
-                    "content": {
-                        "parts": [{"text": text}]
-                    }
-                }
-            ]
+            "candidates": [{"content": {"parts": [{"text": text}]}}]
         }
         return mock_resp
 
@@ -299,32 +318,31 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
             "[Video completo](link_placeholder)"
         )
         valid_summary = _create_valid_summary()
-        
+
         mock_post.side_effect = [
             self._make_response(oversized),
             self._make_response(valid_summary),
         ]
 
         result = call_gemini("Transcript text...", "https://youtu.be/test", "fake_key")
-        
+
         # Verify 2 post calls were made
         self.assertEqual(mock_post.call_count, 2)
-        
+
         # Verify the 2nd prompt contains the reinforcement feedback about length
         second_call_payload = mock_post.call_args_list[1][1]["json"]
         prompt_text = second_call_payload["contents"][0]["parts"][0]["text"]
         self.assertIn("⚠️ IMPORTANTE (Reintento 1/10)", prompt_text)
         self.assertIn("Excede el límite de 1980 caracteres", prompt_text)
-        
-        self.assertEqual(result, valid_summary.replace("link_placeholder", "https://youtu.be/test"))
+
+        self.assertEqual(
+            result, valid_summary.replace("link_placeholder", "https://youtu.be/test")
+        )
 
     @patch("requests.post")
     def test_incomplete_output_triggers_retry_until_complete(self, mock_post):
         # Attempt 1 returns output missing conclusion and footer
-        incomplete = (
-            "📊 **Título**\n\n"
-            "### 🚨 Punto principal\n- Idea 1."
-        )
+        incomplete = "📊 **Título**\n\n### 🚨 Punto principal\n- Idea 1."
         valid_summary = _create_valid_summary()
 
         mock_post.side_effect = [
@@ -333,14 +351,14 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
         ]
 
         result = call_gemini("Transcript text...", "https://youtu.be/test", "fake_key")
-        
+
         self.assertEqual(mock_post.call_count, 2)
         second_call_payload = mock_post.call_args_list[1][1]["json"]
         prompt_text = second_call_payload["contents"][0]["parts"][0]["text"]
         self.assertIn("Falta la sección de conclusión", prompt_text)
         self.assertIn("Falta el enlace final", prompt_text)
-        
-        is_valid, errors = verify_summary(result)
+
+        is_valid, _ = verify_summary(result)
         self.assertTrue(is_valid)
 
     @patch("requests.post")
@@ -349,7 +367,7 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
         mock_post.return_value = self._make_response(valid_summary)
 
         result = call_gemini("Transcript text...", "https://youtu.be/test", "fake_key")
-        
+
         self.assertEqual(mock_post.call_count, 1)
         is_valid, _ = verify_summary(result)
         self.assertTrue(is_valid)
@@ -358,19 +376,29 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
     @patch("requests.post")
     def test_all_attempts_invalid_returns_best_effort(self, mock_post):
         from src.summarizer import MAX_SUMMARY_ATTEMPTS
+
         # Siempre devuelve un resumen que no supera la verificación: tras
         # agotar los intentos se entrega el mejor intento, sin excepción.
-        incomplete = "📊 **Título**" + chr(10) + chr(10) + "### 🚨 Punto principal" + chr(10) + "- Incompleto"
+        incomplete = (
+            "📊 **Título**"
+            + chr(10)
+            + chr(10)
+            + "### 🚨 Punto principal"
+            + chr(10)
+            + "- Incompleto"
+        )
         mock_post.return_value = self._make_response(incomplete)
 
         result = call_gemini("Transcript text...", "https://youtu.be/test", "fake_key")
 
         self.assertEqual(mock_post.call_count, MAX_SUMMARY_ATTEMPTS)
         self.assertEqual(result, clean_result(incomplete))
+
     @patch("time.sleep")
     @patch("requests.post")
     def test_http_503_error_retries_http_attempts(self, mock_post, mock_sleep):
         import requests
+
         err_resp = MagicMock()
         err_resp.status_code = 503
         http_err = requests.exceptions.HTTPError("503 Service Error", response=err_resp)
@@ -384,9 +412,13 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
         result = call_gemini("Transcript text...", "https://youtu.be/test", "fake_key")
         self.assertEqual(mock_post.call_count, 2)
         self.assertTrue(mock_sleep.called)
-        self.assertEqual(result, valid_summary.replace("link_placeholder", "https://youtu.be/test"))
+        self.assertEqual(
+            result, valid_summary.replace("link_placeholder", "https://youtu.be/test")
+        )
 
-    @patch("src.summarizer.MODELS_TO_TRY", ["gemini-3.5-flash-lite", "gemini-3.5-flash"])
+    @patch(
+        "src.summarizer.MODELS_TO_TRY", ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
+    )
     @patch("src.summarizer._call_gemini_single_model")
     def test_call_gemini_falls_back_to_secondary_model(self, mock_single):
         primary = "gemini-3.5-flash-lite"
@@ -411,6 +443,7 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
     @patch("requests.post")
     def test_tg_send_long_handles_markdown_with_html_brackets(self, mock_post):
         from src.bot import tg_send_long
+
         mock_resp = MagicMock()
         mock_resp.json.return_value = {"ok": True}
         mock_post.return_value = mock_resp
@@ -430,10 +463,16 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
     @patch("src.bot.call_gemini")
     @patch("requests.get")
     def test_only_valid_summaries_are_sent(
-        self, mock_get, mock_call_gemini, mock_fetch, mock_tg_send_long, mock_tg_send, mock_note_login
+        self,
+        mock_get,
+        mock_call_gemini,
+        mock_fetch,
+        mock_tg_send_long,
+        mock_tg_send,
+        mock_note_login,
     ):
-        from src.bot import main as bot_main
         import src.bot as bot_mod
+        from src.bot import main as bot_main
 
         # Reset bot global running flag and caches
         bot_mod.running = True
@@ -463,7 +502,10 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
             KeyboardInterrupt("Stop loop"),
         ]
 
-        with patch.dict("os.environ", {"TELEGRAM_BOT_TOKEN": "test_token_123", "GOOGLE_API_KEY": "test_key_123"}):
+        with patch.dict(
+            "os.environ",
+            {"TELEGRAM_BOT_TOKEN": "test_token_123", "GOOGLE_API_KEY": "test_key_123"},
+        ):
             bot_main()
 
         # Check that tg_send_long was called with the valid summary
@@ -477,11 +519,16 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
     @patch("src.bot.call_gemini")
     @patch("requests.get")
     def test_invalid_summary_rejected_and_not_sent(
-        self, mock_get, mock_call_gemini, mock_fetch, mock_tg_send_long, mock_tg_send, mock_note_login
+        self,
+        mock_get,
+        mock_call_gemini,
+        mock_fetch,
+        mock_tg_send_long,
+        mock_tg_send,
+        mock_note_login,
     ):
-        import os
-        from src.bot import main as bot_main
         import src.bot as bot_mod
+        from src.bot import main as bot_main
 
         bot_mod.running = True
         bot_mod._processed_ids.clear()
@@ -510,7 +557,10 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
             KeyboardInterrupt("Stop loop"),
         ]
 
-        with patch.dict("os.environ", {"TELEGRAM_BOT_TOKEN": "test_token_123", "GOOGLE_API_KEY": "test_key_123"}):
+        with patch.dict(
+            "os.environ",
+            {"TELEGRAM_BOT_TOKEN": "test_token_123", "GOOGLE_API_KEY": "test_key_123"},
+        ):
             bot_main()
 
         # Check that tg_send_long was NEVER called for invalid summary
@@ -521,7 +571,9 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
     @patch("src.bot.tg_send")
     def test_telegram_progress_ticker_emits_messages(self, mock_tg_send):
         import time
+
         from src.bot import TelegramProgressTicker
+
         mock_tg_send.return_value = True
 
         with TelegramProgressTicker(chat_id=9999, interval=0.1):
@@ -535,7 +587,9 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
     @patch("src.bot.tg_send")
     def test_telegram_progress_ticker_does_not_loop_infinitely(self, mock_tg_send):
         import time
+
         from src.bot import TelegramProgressTicker
+
         mock_tg_send.return_value = True
 
         # With interval 0.05 and max_ticks=4, it terminates after 4 ticks
@@ -550,6 +604,7 @@ class TestMessageChunkingAndDiscordFormatting(unittest.TestCase):
 
     def test_chunk_under_1900_chars(self):
         from src.bot import chunk_message
+
         text = "📊 **Título**\n\n### 🚨 Punto principal\n- Idea 1\n- Idea 2"
         chunks = chunk_message(text, max_len=1900)
         self.assertEqual(len(chunks), 1)
@@ -557,6 +612,7 @@ class TestMessageChunkingAndDiscordFormatting(unittest.TestCase):
 
     def test_chunk_exact_1900_chars(self):
         from src.bot import chunk_message
+
         text = "a" * 1900
         chunks = chunk_message(text, max_len=1900)
         self.assertEqual(len(chunks), 1)
@@ -564,6 +620,7 @@ class TestMessageChunkingAndDiscordFormatting(unittest.TestCase):
 
     def test_chunk_1901_chars_splits_cleanly(self):
         from src.bot import chunk_message
+
         part1 = "a" * 1000
         part2 = "b" * 901
         text = f"{part1}\n\n{part2}"
@@ -576,6 +633,7 @@ class TestMessageChunkingAndDiscordFormatting(unittest.TestCase):
 
     def test_chunk_splits_at_section_headers(self):
         from src.bot import chunk_message
+
         section1 = "📊 **Título**\n\n" + "Palabra " * 150
         section2 = "### 🚨 Punto principal\n\n" + "Detalle " * 100
         section3 = "### 💡 Implicaciones\n\n" + "Efecto " * 100
@@ -584,19 +642,23 @@ class TestMessageChunkingAndDiscordFormatting(unittest.TestCase):
         self.assertGreaterEqual(len(chunks), 2)
         for c in chunks:
             self.assertLessEqual(len(c), 1900)
-        self.assertTrue(any(c.startswith("### 🚨") or c.startswith("### 💡") for c in chunks[1:]))
+        self.assertTrue(any(c.startswith(("### 🚨", "### 💡")) for c in chunks[1:]))
 
     def test_chunk_preserves_code_fences(self):
         from src.bot import chunk_message
+
         long_code = "```python\n" + ("print('hello world')\n" * 120) + "```"
         chunks = chunk_message(long_code, max_len=1900)
         self.assertGreaterEqual(len(chunks), 2)
         for c in chunks:
             self.assertLessEqual(len(c), 1900)
-            self.assertEqual(c.count("```") % 2, 0, f"Unbalanced code fences in chunk: {c}")
+            self.assertEqual(
+                c.count("```") % 2, 0, f"Unbalanced code fences in chunk: {c}"
+            )
 
     def test_chunk_unbroken_long_token(self):
         from src.bot import chunk_message
+
         long_token = "x" * 2500
         chunks = chunk_message(long_token, max_len=1900)
         self.assertEqual(len(chunks), 2)
@@ -608,6 +670,7 @@ class TestMessageChunkingAndDiscordFormatting(unittest.TestCase):
     @patch("src.bot.tg_send")
     def test_tg_send_long_all_messages_under_1980(self, mock_send):
         from src.bot import tg_send_long
+
         mock_send.return_value = 100
         long_text = "### Sección\n\n" + ("Información importante. " * 120)
         ok = tg_send_long(12345, long_text)
@@ -624,6 +687,7 @@ class TestProgressTickerInPlace(unittest.TestCase):
     @patch("requests.post")
     def test_tg_send_returns_message_id(self, mock_post):
         from src.bot import tg_send
+
         mock_resp = MagicMock()
         mock_resp.json.return_value = {"ok": True, "result": {"message_id": 4242}}
         mock_post.return_value = mock_resp
@@ -634,6 +698,7 @@ class TestProgressTickerInPlace(unittest.TestCase):
     @patch("requests.post")
     def test_tg_send_returns_none_on_failure(self, mock_post):
         from src.bot import tg_send
+
         mock_resp = MagicMock()
         mock_resp.json.return_value = {"ok": False, "description": "Forbidden"}
         mock_post.return_value = mock_resp
@@ -644,6 +709,7 @@ class TestProgressTickerInPlace(unittest.TestCase):
     @patch("requests.post")
     def test_tg_edit_calls_edit_message_text(self, mock_post):
         from src.bot import tg_edit
+
         mock_resp = MagicMock()
         mock_resp.json.return_value = {"ok": True, "result": {"message_id": 123}}
         mock_post.return_value = mock_resp
@@ -659,6 +725,7 @@ class TestProgressTickerInPlace(unittest.TestCase):
     @patch("requests.post")
     def test_tg_edit_handles_not_modified_error(self, mock_post):
         from src.bot import tg_edit
+
         mock_resp = MagicMock()
         mock_resp.json.return_value = {
             "ok": False,
@@ -673,6 +740,7 @@ class TestProgressTickerInPlace(unittest.TestCase):
     @patch("src.bot.tg_edit")
     def test_progress_ticker_in_place_edit(self, mock_edit):
         from src.bot import TelegramProgressTicker
+
         mock_edit.return_value = True
 
         ticker = TelegramProgressTicker(chat_id=12345, message_id=888, interval=10.0)
@@ -687,6 +755,7 @@ class TestProgressTickerInPlace(unittest.TestCase):
     @patch("src.bot.tg_send")
     def test_progress_ticker_fallback_when_no_message_id(self, mock_send):
         from src.bot import TelegramProgressTicker
+
         mock_send.return_value = 1
 
         ticker = TelegramProgressTicker(chat_id=12345, message_id=None, interval=10.0)
@@ -703,6 +772,7 @@ class TestModelConfigAndPromptPreservation(unittest.TestCase):
 
     def test_gemini_model_configuration(self):
         from src.summarizer import DEFAULT_GEMINI_MODEL, MODELS_TO_TRY
+
         self.assertEqual(DEFAULT_GEMINI_MODEL, "gemini-3.5-flash-lite")
         self.assertEqual(MODELS_TO_TRY[0], "gemini-3.5-flash-lite")
         self.assertIn("gemini-flash-lite-latest", MODELS_TO_TRY)
@@ -711,6 +781,7 @@ class TestModelConfigAndPromptPreservation(unittest.TestCase):
 
     def test_prompt_preserves_tuned_structure(self):
         from src.summarizer import SUMMARIZER_PROMPT
+
         self.assertIn("Act as expert_summarizer", SUMMARIZER_PROMPT)
         self.assertIn("📊 **Descriptive title**", SUMMARIZER_PROMPT)
         self.assertIn("### 🚨 Main point", SUMMARIZER_PROMPT)
@@ -723,6 +794,7 @@ class TestModelConfigAndPromptPreservation(unittest.TestCase):
 
     def test_language_name_mapping(self):
         from src.summarizer import language_name
+
         self.assertEqual(language_name("es"), "Spanish")
         self.assertEqual(language_name("EN"), "English")
         self.assertEqual(language_name(""), "Spanish")
@@ -733,9 +805,16 @@ class TestModelConfigAndPromptPreservation(unittest.TestCase):
         mock_resp = MagicMock()
         mock_resp.status_code = 200
         mock_resp.raise_for_status = MagicMock()
-        mock_resp.json.return_value = {"candidates": [{"content": {"parts": [{"text": _create_valid_summary()}]}}]}
+        mock_resp.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": _create_valid_summary()}]}}]
+        }
         mock_post.return_value = mock_resp
-        call_gemini("Transcript text...", "https://youtu.be/test", "fake_key", output_language="en")
+        call_gemini(
+            "Transcript text...",
+            "https://youtu.be/test",
+            "fake_key",
+            output_language="en",
+        )
         prompt_text = mock_post.call_args[1]["json"]["contents"][0]["parts"][0]["text"]
         self.assertIn("Write the summary in English", prompt_text)
 
