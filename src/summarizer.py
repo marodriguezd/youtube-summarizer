@@ -14,6 +14,19 @@ import requests
 
 log = logging.getLogger("summarizer")
 
+_SECRET_RE = re.compile(r"(?i)\b(key|api_key|apikey|token|password|secret)=[^&\s\"']+")
+
+
+def redact_secrets(text: str) -> str:
+    """Oculta credenciales (key=…, token=…) de un texto antes de mostrarlo.
+
+    Las excepciones de red pueden arrastrar URLs o parámetros con
+    secretos; ningún texto que acabe en un log, en la terminal o en un
+    mensaje debe contenerlos.
+    """
+    return _SECRET_RE.sub(r"\1=***", text)
+
+
 VALID_END_CHARS = frozenset(
     {
         ".",
@@ -343,11 +356,11 @@ def call_gemini(
             )
         except Exception as e:
             log.warning(
-                f"Modelo {model} falló ({e}), probando siguiente modelo de la lista fallback"
+                f"Modelo {model} falló ({redact_secrets(str(e))}), probando siguiente modelo de la lista fallback"
             )
             last_err = e
     raise RuntimeError(
-        f"Todos los modelos Gemini fallaron. Probados: {MODELS_TO_TRY}. Último error: {last_err}"
+        f"Todos los modelos Gemini fallaron. Probados: {MODELS_TO_TRY}. Último error: {redact_secrets(str(last_err))}"
     )
 
 
@@ -373,7 +386,7 @@ def _call_gemini_single_model(
         video_url=video_url,
         output_language=language_name(output_language),
     )
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
     reinforce = ""  # acumulamos refuerzos entre length_attempt para no perderlos
 
@@ -390,7 +403,9 @@ def _call_gemini_single_model(
         result = None
         for http_attempt in range(1, 4):
             try:
-                resp = requests.post(url, json=payload, timeout=45)
+                resp = requests.post(
+                    url, json=payload, timeout=45, headers={"x-goog-api-key": api_key}
+                )
                 if resp.status_code == 404:
                     raise GeminiModelUnavailable(model)
                 resp.raise_for_status()
@@ -423,16 +438,18 @@ def _call_gemini_single_model(
                     )
                     time.sleep(wait)
                     continue
-                raise RuntimeError(f"Gemini HTTP {code}: {str(e)[:200]}") from e
+                raise RuntimeError(
+                    f"Gemini HTTP {code}: {redact_secrets(str(e))[:200]}"
+                ) from e
             except Exception as e:
                 if http_attempt < 3:
                     wait = 10 * (2 ** (http_attempt - 1))
                     log.warning(
-                        f"Gemini error (intento {http_attempt}/3), reintento en {wait}s: {str(e)[:100]}"
+                        f"Gemini error (intento {http_attempt}/3), reintento en {wait}s: {redact_secrets(str(e))[:100]}"
                     )
                     time.sleep(wait)
                     continue
-                raise RuntimeError(str(e)) from e
+                raise RuntimeError(redact_secrets(str(e))) from e
 
         if result is None:
             raise RuntimeError(

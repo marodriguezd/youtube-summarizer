@@ -22,11 +22,11 @@ log = logging.getLogger("bot")
 
 try:
     from .i18n import t
-    from .summarizer import call_gemini, clean_result, verify_summary
+    from .summarizer import call_gemini, clean_result, redact_secrets, verify_summary
     from .transcriber import extract_video_id, fetch_transcript, note_login
 except ImportError:
     from src.i18n import t
-    from src.summarizer import call_gemini, clean_result, verify_summary
+    from src.summarizer import call_gemini, clean_result, redact_secrets, verify_summary
     from src.transcriber import extract_video_id, fetch_transcript, note_login
 
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
@@ -410,9 +410,12 @@ def main():
                             os.environ.get("SUMMARY_LANGUAGE", "es"),
                         )
                     except RuntimeError as e:
-                        log.error(f"Gemini error: {e}")
+                        log.error(f"Gemini error: {redact_secrets(str(e))}")
                         _mark_failed(video_id)
-                        tg_send(chat_id, t("bot.gemini_error", error=str(e)[:200]))
+                        tg_send(
+                            chat_id,
+                            t("bot.gemini_error", error=redact_secrets(str(e))[:200]),
+                        )
                         continue
                     finally:
                         last_gemini_time = time.time()

@@ -114,7 +114,7 @@ export async function callGeminiSingleModel(
     videoUrl,
     outputLanguage: options.outputLanguage ?? "es",
   });
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
   let reinforce = ""; // acumulamos refuerzos entre length_attempt para no perderlos
   let bestResult: string | null = null;
@@ -130,7 +130,7 @@ export async function callGeminiSingleModel(
     let result: string | null = null;
     for (let httpAttempt = 1; httpAttempt <= 3; httpAttempt++) {
       try {
-        const resp = await http.postJson(url, payload);
+        const resp = await http.postJson(url, payload, { "x-goog-api-key": apiKey });
         if (resp.status === 404) {
           throw new GeminiModelUnavailable(model);
         }
