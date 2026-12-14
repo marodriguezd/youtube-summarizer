@@ -14,8 +14,11 @@ Salidas:
 Los casos sintéticos reproducen los de tests/test_harness.py
 (TestVerificationHarnessGates), reutilizando sus helpers _pad_to_band y
 _create_valid_summary para que las entradas sean idénticas. Los casos
-"real_*" son salidas reales de Gemini guardadas en ~/workspace/ys-ab/
-(results.json de la comparativa v1/v2 y results_v3.json de la v3).
+"real_*" son salidas reales de Gemini versionadas en app/tools/corpus/
+(results.json de la comparativa v1/v2 y results_v3.json de la v3;
+procedencia en app/tools/corpus/README.md). El corpus vive en el repo:
+las fixtures se regeneran desde un clon limpio, sin dependencias
+externas (auditoría I-T5).
 
 Uso: python3 app/tools/gen_fixtures.py   (o `npm run gen-fixtures` en app/)
 No editar los JSON a mano: regenerar.
@@ -27,7 +30,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 FIXTURES_DIR = REPO_ROOT / "app" / "core" / "fixtures"
-YS_AB = REPO_ROOT.parent / "ys-ab"
+CORPUS_DIR = Path(__file__).resolve().parent / "corpus"
 
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "tests"))
@@ -157,20 +160,20 @@ def synthetic_cases():
 def real_cases():
     """Salidas reales de Gemini guardadas durante las comparativas A/B."""
     cases = []
-    results = json.loads((YS_AB / "results.json").read_text(encoding="utf-8"))
+    results = json.loads((CORPUS_DIR / "results.json").read_text(encoding="utf-8"))
     for video_id, versions in results.items():
         for version in ("v1", "v2"):
             cases.append((f"real_{video_id}_{version}", versions[version]["output"]))
-    results_v3 = json.loads((YS_AB / "results_v3.json").read_text(encoding="utf-8"))
+    results_v3 = json.loads((CORPUS_DIR / "results_v3.json").read_text(encoding="utf-8"))
     for tag, entry in results_v3.items():
         cases.append((f"real_v3_{tag}", entry["output"]))
     return cases
 
 
 def main():
-    if not (YS_AB / "results.json").exists() or not (YS_AB / "results_v3.json").exists():
+    if not (CORPUS_DIR / "results.json").exists() or not (CORPUS_DIR / "results_v3.json").exists():
         raise SystemExit(
-            f"Faltan las salidas reales en {YS_AB} (results.json / results_v3.json); "
+            f"Faltan las salidas reales en {CORPUS_DIR} (results.json / results_v3.json); "
             "sin ellas el corpus quedaría incompleto. Abortando."
         )
 
