@@ -10,8 +10,8 @@ Telegram bot + CLI to transcribe and summarize YouTube videos.
 
 ## Requirements
 
-- Python 3.14+
-- `pip install -r requirements.txt`
+- Python 3.14+ (lo provisiona uv)
+- [uv](https://docs.astral.sh/uv/) — `uv sync` instala intérprete y dependencias desde `pyproject.toml` + `uv.lock`
 
 ## Installation
 
@@ -20,9 +20,7 @@ Telegram bot + CLI to transcribe and summarize YouTube videos.
 ./setup.sh
 
 # Option B: manual (all platforms)
-python3 -m venv venv
-source venv/bin/activate              # Windows: venv\Scripts\activate
-pip install -r requirements.txt
+uv sync
 cp .env.example .env
 ```
 
@@ -30,10 +28,10 @@ cp .env.example .env
 
 ```bash
 # Terminal (recommended, no extra dependencies)
-python run.py setup --tui
+uv run python run.py setup --tui
 
 # GUI window (tkinter)
-python run.py setup --gui
+uv run python run.py setup --gui
 
 # Or edit .env manually
 nano .env
@@ -52,24 +50,24 @@ All credentials are stored in a local `.env` file with `600` permissions.
 
 ```bash
 # Foreground (Ctrl+C to stop)
-python run.py bot
+uv run python run.py bot
 
 # Background (cross-platform)
-python run.py start
-python run.py status
-python run.py logs
-python run.py stop
-python run.py restart
+uv run python run.py start
+uv run python run.py status
+uv run python run.py logs
+uv run python run.py stop
+uv run python run.py restart
 
 # Watchdog: auto-restart if the bot crashes (production-ready)
-python run.py forever
+uv run python run.py forever
 ```
 
 ### CLI (transcription + summary)
 
 ```bash
-python run.py pipeline "https://youtu.be/VIDEO_ID"
-python run.py pipeline "https://youtu.be/VIDEO_ID" -o summary.md
+uv run python run.py pipeline "https://youtu.be/VIDEO_ID"
+uv run python run.py pipeline "https://youtu.be/VIDEO_ID" -o summary.md
 ```
 
 ### Interactive menu
@@ -129,7 +127,7 @@ The summarizer (`call_gemini()` in `src/summarizer.py`) enforces a hard limit of
 ### Watchdog (auto-restart)
 
 ```bash
-python run.py forever
+uv run python run.py forever
 ```
 
 Launches the bot with a watchdog that automatically restarts it if it crashes.
@@ -139,7 +137,7 @@ Runs in the foreground. Ideal as a Docker entrypoint or systemd service.
 
 ```bash
 # View recent lines
-python run.py logs
+uv run python run.py logs
 
 # View full log
 cat logs/bot.log

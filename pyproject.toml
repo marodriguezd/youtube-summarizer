@@ -3,6 +3,24 @@ name = "youtube-summarizer"
 version = "0.1.0"
 description = "Telegram bot + CLI to transcribe and summarize YouTube videos."
 requires-python = ">=3.14"
+# Dependencias fijadas con == a propósito (estándar de higiene del repo);
+# uv.lock registra el árbol completo resuelto.
+dependencies = [
+    "requests==2.34.2",
+    "youtube-transcript-api==1.2.6",
+]
+
+# Herramientas de desarrollo: el guantelete las invoca vía `uv run`.
+[dependency-groups]
+dev = [
+    "ruff==0.17.7",
+]
+
+# Es una aplicación que se ejecuta desde el checkout (run.py), no un
+# paquete instalable: uv gestiona intérprete, entorno (.venv) y
+# dependencias sin construir el proyecto.
+[tool.uv]
+package = false
 
 [tool.ruff]
 target-version = "py314"

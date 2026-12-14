@@ -8,7 +8,7 @@ Un solo comando, idéntico en local y en CI: `./tool/gauntlet.sh`
 
 `ruff format --check` → `ruff check` (avisos = errores) → suite Python completa → `tsc --noEmit` + suite Vitest → guardarraíles.
 
-Nada se da por bueno sin el guantelete en verde; la CI de cada PR ejecuta ese mismo script. Preparación (una vez): `./setup.sh` y ruff en el PATH (`uv tool install ruff`).
+Nada se da por bueno sin el guantelete en verde; la CI de cada PR ejecuta ese mismo script. Preparación (una vez): `./setup.sh` (es `uv sync`: intérprete, dependencias y ruff salen de `pyproject.toml` + `uv.lock`, nunca de pip).
 
 ## Reglas mecanizadas (mecanismos, no prosa)
 
