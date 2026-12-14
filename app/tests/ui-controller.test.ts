@@ -102,6 +102,30 @@ describe("summarizeVideo", () => {
     expect(result.charCount).toBeLessThanOrEqual(1980);
   });
 
+  it("reutiliza la sesión de NoteGPT entre resúmenes (un login para dos vídeos)", async () => {
+    let logins = 0;
+    const base = fakeHttp();
+    const counting: HttpClient = {
+      async postJson(url, body, headers, timeoutMs) {
+        if (url === LOGIN_URL) logins++;
+        return base.postJson(url, body, headers, timeoutMs);
+      },
+      async getJson(url, params, headers, timeoutMs) {
+        return base.getJson(url, params, headers, timeoutMs);
+      },
+    };
+    await summarizeVideo({ http: counting, settings: FULL_SETTINGS }, VIDEO_URL);
+    await summarizeVideo({ http: counting, settings: FULL_SETTINGS }, VIDEO_URL);
+    expect(logins).toBe(1);
+
+    // Si cambian las credenciales, el cliente cacheado se descarta.
+    await summarizeVideo(
+      { http: counting, settings: { ...FULL_SETTINGS, ngPassword: "otra" } },
+      VIDEO_URL,
+    );
+    expect(logins).toBe(2);
+  });
+
   it("sin clave de Gemini -> error de credenciales", async () => {
     await expect(
       summarizeVideo(

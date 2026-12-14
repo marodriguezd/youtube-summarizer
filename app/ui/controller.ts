@@ -45,6 +45,41 @@ export interface SummarizeDeps {
   onStage?: (stage: SummarizeStage) => void;
 }
 
+// Reutilización de la sesión de NoteGPT entre resúmenes (auditoría
+// I-T2): el cliente ya sabe cachear el token ~25 min y re-loguear solo
+// cuando caduca o el servicio lo rechaza, pero para eso tiene que
+// SOBREVIVIR entre llamadas — antes se construía uno nuevo por resumen
+// y cada vídeo pagaba un login completo. Se conserva un único cliente
+// por (transporte, email, contraseña); si algo de eso cambia, se
+// descarta y se crea otro.
+let cachedNoteGpt: {
+  http: HttpClient;
+  email: string;
+  password: string;
+  client: NoteGptClient;
+} | null = null;
+
+function noteGptClientFor(
+  http: HttpClient,
+  email: string,
+  password: string,
+): NoteGptClient {
+  if (
+    !cachedNoteGpt ||
+    cachedNoteGpt.http !== http ||
+    cachedNoteGpt.email !== email ||
+    cachedNoteGpt.password !== password
+  ) {
+    cachedNoteGpt = {
+      http,
+      email,
+      password,
+      client: new NoteGptClient(http, email, password),
+    };
+  }
+  return cachedNoteGpt.client;
+}
+
 export async function summarizeVideo(
   deps: SummarizeDeps,
   urlText: string,
@@ -66,7 +101,7 @@ export async function summarizeVideo(
   const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
   deps.onStage?.("transcript");
-  const noteGpt = new NoteGptClient(http, settings.ngEmail.trim(), settings.ngPassword);
+  const noteGpt = noteGptClientFor(http, settings.ngEmail.trim(), settings.ngPassword);
   const provider = new NoteGptTranscriptProvider(noteGpt);
   const transcript = await provider.fetchTranscript(videoId);
   if (!transcript) {
