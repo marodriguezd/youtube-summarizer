@@ -1,0 +1,75 @@
+{
+ "HeQX2HjkcNo": {
+  "label": "candidato tech/opinion",
+  "lang": "en",
+  "tchars": 28931,
+  "v1": {
+   "chars": 91,
+   "verify_ok": false,
+   "verify_errors": [
+    "Falta la sección de conclusión (ej. ### 🎯 Conclusión)",
+    "Falta el enlace final de 'Video completo'",
+    "Oración final truncada o incompleta (termina en 'l' en lugar de puntuación válida)"
+   ],
+   "in_band": false,
+   "mentions_brilliant": false,
+   "mentions_sponsor": false,
+   "output": "```markdown\n📊 **Los límites de la matemática y el nacimiento de la computación**\n\n### 🚨 Punto principal"
+  },
+  "v2": {
+   "chars": 1199,
+   "verify_ok": true,
+   "verify_errors": [],
+   "in_band": false,
+   "mentions_brilliant": false,
+   "mentions_sponsor": false,
+   "output": "```markdown\n📊 **Los Límites Fundamentales de las Matemáticas y la Computación**\n\n### 🚨 Punto principal\n\n- **Teoremas de Incompletitud de Gödel**: Demuestran que cualquier sistema matemático con **aritmética básica** tiene **declaraciones verdaderas imposibles de probar**, y un sistema consistente **no puede probar su propia consistencia**.\n- **Indecidibilidad (Problema de la Parada)**: Alan Turing demostró que **no existe un algoritmo** universal para determinar de antemano si un programa se detendrá o entrará en bucle infinito.\n\n### 💡 Implicaciones\n\n- **Infinitos de distintos tamaños**: Georg Cantor probó mediante diagonalización que los **números reales** entre 0 y 1 forman un **infinito incontable**, estrictamente mayor que los **números naturales**.\n- **Sistemas Turing completos**: Fenómenos como los **azulejos de Wang**, la **brecha espectral** en física cuántica, el **Game of Life** de Conway (1970) y **Magic: The Gathering** son indecidibles.\n\n### 🎯 Conclusión\n\n- La **verdad y la provabilidad no son equivalentes**, revelando que las matemáticas y los sistemas computacionales poseen límites intrínsecos insuperables derivados de la **autorreferencia**.\n\n[Video completo](link_placeholder)\n```"
+  }
+ },
+ "iG9CE55wbtY": {
+  "label": "TED Ken Robinson",
+  "lang": "es",
+  "tchars": 16885,
+  "v1": {
+   "chars": 941,
+   "verify_ok": true,
+   "verify_errors": [],
+   "in_band": false,
+   "mentions_brilliant": false,
+   "mentions_sponsor": false,
+   "output": "```markdown\n📊 **La escuela mata la creatividad**\n\n### 🚨 Punto principal\n\n- La **creatividad** es tan importante en la educación como la alfabetización y debemos darle el mismo estatus.\n- Los niños **no tienen miedo a equivocarse**; sin embargo, los sistemas educativos actuales estigmatizan los errores y destruyen esa capacidad original.\n\n### 💡 Implicaciones\n\n- Los sistemas educativos globales comparten una misma **jerarquía de materias**, priorizando las matemáticas y las lenguas sobre las artes y el cuerpo.\n- La inteligencia es **diversa, dinámica y única**, pero la educación actual funciona como un proceso masivo de admisión universitaria enfocado exclusivamente en la habilidad académica.\n\n### 🎯 Conclusión\n\n- Necesitamos una nueva concepción de la **ecología humana** que valore la riqueza de nuestras capacidades creativas para preparar a los niños ante un futuro impredecible.\n\n[Video completo](https://www.youtube.com/watch?v=iG9CE55wbtY)\n```"
+  },
+  "v2": {
+   "chars": 844,
+   "verify_ok": true,
+   "verify_errors": [],
+   "in_band": false,
+   "mentions_brilliant": false,
+   "mentions_sponsor": false,
+   "output": "```markdown\n📊 **Educación, creatividad e inteligencia**\n\n### 🚨 Punto principal\n\n- La **creatividad** es tan importante en la educación como la **alfabetización** y debe recibir su mismo estatus.\n- Los sistemas educativos actuales estigmatizan los **errores** y penalizan la **creatividad**, haciendo que los adultos pierdan la capacidad de arriesgarse.\n\n### 💡 Implicaciones\n\n- La **educación pública** prioriza la habilidad académica y la industrialización, jerarquizando las materias (matemáticas arriba, artes abajo).\n- La **inteligencia** es diversa, dinámica y única; no se limita a la cabeza, sino que involucra a todo el cuerpo.\n\n### 🎯 Conclusión\n\n- Es necesario repensar la **ecología humana** y reformar los principios educativos para potenciar todas las **capacidades creativas** de los niños de cara al futuro.\n\n[Video completo](link_placeholder)\n```"
+  }
+ },
+ "aircAruvnKk": {
+  "label": "candidato social media",
+  "lang": "es",
+  "tchars": 16820,
+  "v1": {
+   "chars": 1193,
+   "verify_ok": true,
+   "verify_errors": [],
+   "in_band": false,
+   "mentions_brilliant": false,
+   "mentions_sponsor": false,
+   "output": "```markdown\n📊 **Estructura y funcionamiento de las redes neuronales**\n\n### 🚨 Punto principal\n\n- Las **redes neuronales** están formadas por capas de **neuronas**, donde cada una contiene un número entre 0 y 1 llamado **activación**.\n- El objetivo de este sistema es procesar entradas complejas (como **imágenes de 28x28 píxeles**) y clasificarlas correctamente en **10 dígitos** posibles.\n\n### 💡 Implicaciones\n\n- **Organización por capas**: La primera capa recibe los píxeles, las **capas ocultas** detectan características progresivas (como **bordes**, **patrones** y **formas**), y la capa final determina el resultado.\n- **Parámetros internos**: El funcionamiento depende de **pesos**, **sesgos** y funciones de activación como la **sigmoide** o **ReLU**, acumulando miles de parámetros ajustables.\n- **Álgebra lineal**: La transición de activaciones entre capas se calcula eficientemente mediante **multiplicación de matrices** y vectores.\n\n### 🎯 Conclusión\n\n- Una red neuronal funciona esencialmente como una **función matemática compleja** que transforma entradas numéricas en salidas estructuradas mediante el ajuste de sus conexiones.\n\n[Video completo](https://www.youtube.com/watch?v=aircAruvnKk)\n```"
+  },
+  "v2": {
+   "chars": 1660,
+   "verify_ok": true,
+   "verify_errors": [],
+   "in_band": false,
+   "mentions_brilliant": false,
+   "mentions_sponsor": false,
+   "output": "```markdown\n📊 **Estructura y funcionamiento de las redes neuronales**\n\n### 🧠 ¿Qué es una red neuronal?\n\n- Una **neurona artificial** es simplemente un contenedor de un número entre **0 y 1**, llamado **activación**, que indica su nivel de brillo o actividad.\n- La red está organizada en **capas**: una capa de entrada con **784 neuronas** (para imágenes de 28x28 píxeles), **capas ocultas** intermedias y una capa de salida con **10 neuronas** (dígitos del 0 al 9).\n- Según el autor, el objetivo de las capas intermedias es descomponer problemas complejos en subproblemas: la segunda capa detecta **bordes pequeños**, la penúltima combina bordes en **patrones y componentes** (como círculos o líneas), y la salida decide el dígito.\n\n### ⚙️ Pesos, sesgos y matemáticas\n\n- Las conexiones entre capas utilizan **pesos** (números que indican la importancia de cada conexión) y **sesgos** (valores que determinan qué tan alta debe ser la suma ponderada para activar la neurona).\n- La red explicada contiene **casi 13,000 parámetros** (pesos y sesgos) que deben calibrarse para que el sistema funcione correctamente.\n- Para mantener los valores entre 0 y 1, las sumas ponderadas se procesan mediante una función de activación; tradicionalmente se usa la **función sigmoide**, aunque según la experta Lisha Li, hoy en día se prefiere **ReLU** (unidad lineal rectificada) por ser más fácil de entrenar en redes profundas.\n\n### 🎯 Conclusión\n\n- Toda la red neuronal funciona en realidad como una **gran función matemática** muy compleja que transforma 784 entradas en 10 salidas mediante productos de matrices, vectores y funciones de activación.\n\n[Video completo](link_placeholder)\n```"
+  }
+ }
+}
