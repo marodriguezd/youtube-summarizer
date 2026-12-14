@@ -11,7 +11,10 @@
       "identifier": "http:default",
       "allow": [
         {
-          "url": "https://**"
+          "url": "https://notegpt.io/**"
+        },
+        {
+          "url": "https://generativelanguage.googleapis.com/**"
         }
       ]
     },

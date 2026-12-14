@@ -11,11 +11,12 @@ function jsonResponse(data: unknown): HttpResponse {
 }
 
 class FakeHttp implements HttpClient {
-  posts: Array<{ url: string; body: unknown; headers: Record<string, string> | undefined }> = [];
+  posts: Array<{ url: string; body: unknown; headers: Record<string, string> | undefined; timeoutMs: number | undefined }> = [];
   gets: Array<{
     url: string;
     params: Record<string, string>;
     headers: Record<string, string> | undefined;
+    timeoutMs: number | undefined;
   }> = [];
   private postQueue: HttpResponse[];
   private getQueue: HttpResponse[];
@@ -23,8 +24,8 @@ class FakeHttp implements HttpClient {
     this.postQueue = [...posts];
     this.getQueue = [...gets];
   }
-  async postJson(url: string, body: unknown, headers?: Record<string, string>): Promise<HttpResponse> {
-    this.posts.push({ url, body, headers });
+  async postJson(url: string, body: unknown, headers?: Record<string, string>, timeoutMs?: number): Promise<HttpResponse> {
+    this.posts.push({ url, body, headers, timeoutMs });
     const next = this.postQueue.shift();
     if (!next) throw new Error("FakeHttp: no more queued POST responses");
     return next;
@@ -33,8 +34,9 @@ class FakeHttp implements HttpClient {
     url: string,
     params: Record<string, string>,
     headers?: Record<string, string>,
+    timeoutMs?: number,
   ): Promise<HttpResponse> {
-    this.gets.push({ url, params, headers });
+    this.gets.push({ url, params, headers, timeoutMs });
     const next = this.getQueue.shift();
     if (!next) throw new Error("FakeHttp: no more queued GET responses");
     return next;
@@ -67,6 +69,10 @@ describe("NoteGptClient", () => {
     expect(http.gets[0]?.params).toEqual({ platform: "youtube", video_id: "dQw4w9WgXcQ" });
     expect(http.gets[0]?.headers?.Authorization).toBe("Bearer tok123");
     expect(http.gets[0]?.headers?.Origin).toBe("https://notegpt.io");
+    // Timeouts equivalentes a los del bot Python: login 15 s,
+    // transcripción 30 s (I-T1).
+    expect(http.posts[0]?.timeoutMs).toBe(15_000);
+    expect(http.gets[0]?.timeoutMs).toBe(30_000);
   });
 
   it("reuses the session within the TTL (single login for two fetches)", async () => {

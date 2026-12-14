@@ -24,6 +24,11 @@ const BASE_HEADERS: Record<string, string> = {
 
 export const LANG_PRIORITY: readonly string[] = ["es", "es-ES", "es-419", "en", "en-US", "en-GB"];
 const SESSION_TTL_MS = 1500_000; // ~25 min, as in transcriber.py
+// Timeouts por petición, equivalentes a los del bot Python (I-T1):
+// login 15 s, transcripción 30 s — sin ellos una petición colgada
+// bloqueaba la interfaz para siempre.
+const LOGIN_TIMEOUT_MS = 15_000;
+const TRANSCRIPT_TIMEOUT_MS = 30_000;
 
 const LOGIN_URL = "https://notegpt.io/api/v1/auth/email/login";
 const TRANSCRIPT_URL = "https://notegpt.io/api/v2/video-transcript";
@@ -74,6 +79,7 @@ export class NoteGptClient {
         LOGIN_URL,
         { email: this.email, password: this.password },
         BASE_HEADERS,
+        LOGIN_TIMEOUT_MS,
       );
       const data = (await r.json()) as NoteGptLoginData | null;
       if (data?.code === 100000 && data.data?.access_token) {
@@ -133,6 +139,7 @@ export class NoteGptClient {
           TRANSCRIPT_URL,
           { platform: "youtube", video_id: videoId },
           { ...BASE_HEADERS, Authorization: `Bearer ${this.token}` },
+          TRANSCRIPT_TIMEOUT_MS,
         );
         const data = (await r.json()) as NoteGptTranscriptData | null;
         if (data?.code === 100000) {
