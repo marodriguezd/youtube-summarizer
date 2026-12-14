@@ -241,9 +241,7 @@ LANGUAGE_NAMES = {
 
 def language_name(code: str) -> str:
     """Nombre del idioma para el prompt; códigos fuera del mapa pasan tal cual."""
-    return LANGUAGE_NAMES.get(
-        (code or "es").strip().lower(), (code or "es").strip()
-    )  # red de seguridad del bucle de banda en _call_gemini_single_model
+    return LANGUAGE_NAMES.get((code or "es").strip().lower(), (code or "es").strip())
 
 
 SUMMARY_MIN_CHARS = (

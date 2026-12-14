@@ -135,7 +135,7 @@ export class NoteGptClient {
           { ...BASE_HEADERS, Authorization: `Bearer ${this.token}` },
         );
         const data = (await r.json()) as NoteGptTranscriptData | null;
-        if (data?.code === 100000 && data !== null) {
+        if (data?.code === 100000) {
           const result = this.parseTranscript(data);
           if (result) return result;
           this.log("NoteGPT: sin transcripción disponible");
