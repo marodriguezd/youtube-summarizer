@@ -293,6 +293,38 @@ def tg_send_long(chat_id: int, text: str, parse_mode: str | None = None) -> bool
     return success
 
 
+def parse_allowed_chat_ids(raw: str | None) -> set[int]:
+    """Parsea ALLOWED_CHAT_IDS (ids separados por comas o punto y coma).
+
+    Una entrada no numérica se ignora con aviso: un typo no debe tumbar
+    el bot, pero tampoco autoriza a nadie por accidente.
+    """
+    ids: set[int] = set()
+    for part in (raw or "").replace(";", ",").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            ids.add(int(part))
+        except ValueError:
+            log.warning(f"ALLOWED_CHAT_IDS: entrada no numérica ignorada: {part!r}")
+    return ids
+
+
+def chat_allowed(chat_id: int, allowed: set[int]) -> bool:
+    """Con lista blanca configurada, solo pasan los chats que estén en ella.
+
+    Sin lista (set vacío) el bot atiende a cualquier chat, como siempre;
+    main() avisa de ese estado al arrancar para que nunca sea silencioso.
+    """
+    return not allowed or chat_id in allowed
+
+
+# Chats ya anunciados en el log cuando no hay lista blanca (para que el
+# dueño pueda copiar su chat_id sin que el aviso se repita por mensaje).
+_seen_open_chats: set[int] = set()
+
+
 def main():
 
     try:
@@ -311,6 +343,16 @@ def main():
     if not GOOGLE_API_KEY:
         log.error("GOOGLE_API_KEY no configurado. Ejecuta: python run.py setup")
         sys.exit(1)
+
+    allowed_chats = parse_allowed_chat_ids(os.environ.get("ALLOWED_CHAT_IDS"))
+    if allowed_chats:
+        log.info(f"Lista blanca de chats activa: {sorted(allowed_chats)}")
+    else:
+        log.warning(
+            "ALLOWED_CHAT_IDS no configurado: el bot responderá a CUALQUIER "
+            "chat que lo encuentre. Pon tu chat_id en .env para restringirlo; "
+            "lo verás en este log al escribir al bot."
+        )
 
     note_login()
 
@@ -342,6 +384,15 @@ def main():
                     continue
 
                 chat_id = message["chat"]["id"]
+                if not chat_allowed(chat_id, allowed_chats):
+                    log.warning(f"Chat no autorizado ignorado: chat_id={chat_id}")
+                    continue
+                if not allowed_chats and chat_id not in _seen_open_chats:
+                    _seen_open_chats.add(chat_id)
+                    log.info(
+                        f"Chat atendido sin lista blanca: chat_id={chat_id} "
+                        "(ese es el id a poner en ALLOWED_CHAT_IDS)"
+                    )
                 text = message.get("text", "").strip()
 
                 if not text:
