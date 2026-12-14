@@ -62,7 +62,6 @@ class TestVerificationHarnessGates(unittest.TestCase):
         self.assertEqual(len(errors), 0)
 
     def test_oversized_summary_fails_length_gate(self):
-        # Create a summary > 1980 characters
         long_body = (
             " - Esta es una sección exageradamente larga para superar el límite. " * 35
         )
@@ -326,7 +325,6 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
 
         result = call_gemini("Transcript text...", "https://youtu.be/test", "fake_key")
 
-        # Verify 2 post calls were made
         self.assertEqual(mock_post.call_count, 2)
 
         # Verify the 2nd prompt contains the reinforcement feedback about length
@@ -474,7 +472,6 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
         import src.bot as bot_mod
         from src.bot import main as bot_main
 
-        # Reset bot global running flag and caches
         bot_mod.running = True
         bot_mod._processed_ids.clear()
         bot_mod._failed_ids.clear()
@@ -508,7 +505,6 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
         ):
             bot_main()
 
-        # Check that tg_send_long was called with the valid summary
         mock_tg_send_long.assert_called_once_with(12345, clean_result(valid_summary))
         self.assertIn("dQw4w9WgXcQ", bot_mod._processed_ids)
 
@@ -563,7 +559,6 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
         ):
             bot_main()
 
-        # Check that tg_send_long was NEVER called for invalid summary
         mock_tg_send_long.assert_not_called()
         self.assertNotIn("xyz12345678", bot_mod._processed_ids)
         self.assertIn("xyz12345678", bot_mod._failed_ids)
