@@ -238,6 +238,13 @@ FALLBACK_MODELS = [
 MODELS_TO_TRY = list(dict.fromkeys([DEFAULT_GEMINI_MODEL, *FALLBACK_MODELS]))
 MAX_SUMMARY_ATTEMPTS = 10
 
+# Presupuesto global de tiempo por vídeo (auditoría I-P3): sin él, la
+# cadena 4 modelos x 10 intentos x 3 reintentos HTTP podía bloquear al
+# llamante (el bot es de hilo único) ~110 min con un solo vídeo. Al
+# agotarse, se entrega el mejor intento disponible (criterio único del
+# «casi») o se falla con un error claro si aún no hay ninguno.
+SUMMARY_TIME_BUDGET_SECONDS = 600
+
 # Idiomas de salida admitidos por la preferencia SUMMARY_LANGUAGE.
 # Conjunto CERRADO del estándar de idiomas: es, en, de, fr, it, zh
 # (simplificado). El prompt canónico está redactado en inglés; el idioma
@@ -347,18 +354,37 @@ VIDEO_URL: {video_url}"""
 def call_gemini(
     transcript: str, video_url: str, api_key: str, output_language: str = "es"
 ) -> str:
-    """Prueba MODELS_TO_TRY secuencialmente hasta que uno funcione."""
+    """Prueba MODELS_TO_TRY secuencialmente hasta que uno funcione.
+
+    Todo el proceso comparte el presupuesto global
+    SUMMARY_TIME_BUDGET_SECONDS: ningún vídeo tarda más que eso.
+    """
+    deadline = time.monotonic() + SUMMARY_TIME_BUDGET_SECONDS
     last_err: Exception | None = None
+    expired = False
     for model in MODELS_TO_TRY:
+        if time.monotonic() >= deadline:
+            expired = True
+            break
         try:
             return _call_gemini_single_model(
-                model, transcript, video_url, api_key, output_language
+                model,
+                transcript,
+                video_url,
+                api_key,
+                output_language,
+                deadline=deadline,
             )
         except Exception as e:
             log.warning(
                 f"Modelo {model} falló ({redact_secrets(str(e))}), probando siguiente modelo de la lista fallback"
             )
             last_err = e
+    if expired:
+        raise RuntimeError(
+            f"Tiempo máximo por vídeo agotado ({SUMMARY_TIME_BUDGET_SECONDS} s) "
+            "sin obtener un resumen entregable."
+        )
     raise RuntimeError(
         f"Todos los modelos Gemini fallaron. Probados: {MODELS_TO_TRY}. Último error: {redact_secrets(str(last_err))}"
     )
@@ -370,8 +396,13 @@ def _call_gemini_single_model(
     video_url: str,
     api_key: str,
     output_language: str = "es",
+    deadline: float | None = None,
 ) -> str:
-    """Llama a Gemini con UN modelo, preservando la lógica interna de length/http retries."""
+    """Llama a Gemini con UN modelo, preservando la lógica interna de length/http retries.
+
+    `deadline` (time.monotonic) acota TODO el trabajo del modelo: al
+    agotarse se corta y se devuelve el mejor intento que haya, si hay.
+    """
     # Banda objetivo: 1780-1980 caracteres (89-99 % del límite de 2000 de
     # Discord). El modelo no sabe contar caracteres, así que la convergencia
     # la fuerza el bucle: se reintenta con refuerzo hasta que la medición
@@ -390,10 +421,22 @@ def _call_gemini_single_model(
 
     reinforce = ""  # acumulamos refuerzos entre length_attempt para no perderlos
 
+    def _sleep_capped(seconds: float) -> None:
+        # Ninguna espera de reintento puede cruzar el presupuesto global.
+        if deadline is not None:
+            seconds = min(seconds, max(0.0, deadline - time.monotonic()))
+        if seconds > 0:
+            time.sleep(seconds)
+
+    deadline_hit = False
+
     best_result = None
     best_score = None
 
     for length_attempt in range(1, MAX_SUMMARY_ATTEMPTS + 1):
+        if deadline is not None and time.monotonic() >= deadline:
+            deadline_hit = True
+            break
         prompt = base_prompt + reinforce
         payload = {
             "contents": [{"parts": [{"text": prompt}]}],
@@ -402,9 +445,18 @@ def _call_gemini_single_model(
 
         result = None
         for http_attempt in range(1, 4):
+            if deadline is not None and time.monotonic() >= deadline:
+                deadline_hit = True
+                break
+            timeout = 45
+            if deadline is not None:
+                timeout = min(45, max(1.0, deadline - time.monotonic()))
             try:
                 resp = requests.post(
-                    url, json=payload, timeout=45, headers={"x-goog-api-key": api_key}
+                    url,
+                    json=payload,
+                    timeout=timeout,
+                    headers={"x-goog-api-key": api_key},
                 )
                 if resp.status_code == 404:
                     raise GeminiModelUnavailable(model)
@@ -416,7 +468,7 @@ def _call_gemini_single_model(
                         log.warning(
                             f"Gemini sin candidatos (intento {http_attempt}/3), reintentando..."
                         )
-                        time.sleep(3)
+                        _sleep_capped(3)
                         continue
                     raise RuntimeError("Gemini respuesta sin candidatos")
 
@@ -436,7 +488,7 @@ def _call_gemini_single_model(
                     log.warning(
                         f"Gemini HTTP {code} (intento {http_attempt}/3), reintento en {wait}s"
                     )
-                    time.sleep(wait)
+                    _sleep_capped(wait)
                     continue
                 raise RuntimeError(
                     f"Gemini HTTP {code}: {redact_secrets(str(e))[:200]}"
@@ -447,10 +499,12 @@ def _call_gemini_single_model(
                     log.warning(
                         f"Gemini error (intento {http_attempt}/3), reintento en {wait}s: {redact_secrets(str(e))[:100]}"
                     )
-                    time.sleep(wait)
+                    _sleep_capped(wait)
                     continue
                 raise RuntimeError(redact_secrets(str(e))) from e
 
+        if deadline_hit:
+            break
         if result is None:
             raise RuntimeError(
                 "Gemini no devolvió respuesta válida tras reintentos HTTP"
@@ -491,10 +545,16 @@ def _call_gemini_single_model(
             )
 
     if best_result is not None:
-        log.warning(
-            f"Ningún intento entró en banda tras {MAX_SUMMARY_ATTEMPTS} intentos con {model}; "
-            f"se entrega el más cercano (score {best_score})."
-        )
+        if deadline_hit:
+            log.warning(
+                f"Presupuesto de tiempo por vídeo agotado con {model}; "
+                f"se entrega el intento más cercano (score {best_score})."
+            )
+        else:
+            log.warning(
+                f"Ningún intento entró en banda tras {MAX_SUMMARY_ATTEMPTS} intentos con {model}; "
+                f"se entrega el más cercano (score {best_score})."
+            )
         return clean_result(best_result)
 
     raise VerificationFailedError(

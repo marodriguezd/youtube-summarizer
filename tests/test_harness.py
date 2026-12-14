@@ -422,7 +422,9 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
         primary = "gemini-3.5-flash-lite"
         secondary = "gemini-3.5-flash"
 
-        def side_effect(model, transcript, video_url, api_key, output_language="es"):
+        def side_effect(
+            model, transcript, video_url, api_key, output_language="es", deadline=None
+        ):
             if model == primary:
                 raise RuntimeError("503 Primary model down")
             return _create_valid_summary().replace("link_placeholder", video_url)
