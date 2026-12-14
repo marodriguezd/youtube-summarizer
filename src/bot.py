@@ -474,16 +474,17 @@ def main():
                     cleaned = clean_result(summary)
                     is_valid, errors = verify_summary(cleaned)
                     if not is_valid:
-                        log.error(
-                            f"Verification harness rejected summary for video {video_id}: {errors}"
+                        # Criterio único del «casi» (decisión de Miguel,
+                        # 14 dic): se entrega el mejor intento, avisando
+                        # de que quedó fuera de banda — no se rechaza.
+                        log.warning(
+                            f"Resumen fuera de banda para {video_id} "
+                            f"(se entrega el mejor intento): {errors}"
                         )
-                        _mark_failed(video_id)
-                        tg_send(
-                            chat_id, t("bot.verify_error", errors="; ".join(errors))
-                        )
-                        continue
+                        tg_send(chat_id, t("bot.out_of_band", chars=len(cleaned)))
 
-                    # Solo marcar como procesado si se envió el resumen con éxito y aprobó verificación
+                    # Solo marcar como procesado si el resumen se envió con
+                    # éxito (en banda o como mejor intento entregado)
                     sent_ok = tg_send_long(chat_id, cleaned)
                     if sent_ok:
                         _processed_ids.add(video_id)

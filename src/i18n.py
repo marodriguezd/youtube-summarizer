@@ -61,10 +61,7 @@ _ES = {
         "O usa /retry para gestionar los fallos."
     ),
     "bot.gemini_error": "❌ Error al resumir: {error}\n\nReenvía el enlace para reintentar.",
-    "bot.verify_error": (
-        "❌ Error: El resumen generado no superó la verificación de calidad ({errors}).\n\n"
-        "Reenvía el enlace para reintentar."
-    ),
+    "bot.out_of_band": "⚠️ Este resumen no alcanzó la banda objetivo (1780–1980 caracteres) tras todos los intentos; te entrego el más cercano ({chars} caracteres).",
     # --- comunes ---
     "common.press_enter": "  Presiona Enter...",
     "common.press_enter_continue": "  Presiona Enter para continuar...",
@@ -174,6 +171,7 @@ _ES = {
     "pipeline.transcript_chars": "📏 Transcripción: {count} caracteres",
     "pipeline.summarizing": "🤖 Resumiendo con Gemini...",
     "pipeline.error": "❌ {error}",
+    "pipeline.out_of_band": "⚠️ Aviso: el resumen no alcanzó la banda objetivo de 1780–1980 caracteres ({chars} caracteres); se entrega el intento más cercano.",
     "pipeline.saved": "📄 Resumen guardado en: {path}",
     "pipeline.usage": "Uso: python src/pipeline.py <url> [-o archivo]",
     # --- run.py ---
@@ -251,10 +249,7 @@ _EN = {
         "Or use /retry to manage the failures."
     ),
     "bot.gemini_error": "❌ Error while summarizing: {error}\n\nResend the link to retry.",
-    "bot.verify_error": (
-        "❌ Error: The generated summary did not pass the quality check ({errors}).\n\n"
-        "Resend the link to retry."
-    ),
+    "bot.out_of_band": "⚠️ This summary didn't reach the target band (1780–1980 characters) after all attempts; here is the closest one ({chars} characters).",
     # --- common ---
     "common.press_enter": "  Press Enter...",
     "common.press_enter_continue": "  Press Enter to continue...",
@@ -364,6 +359,7 @@ _EN = {
     "pipeline.transcript_chars": "📏 Transcript: {count} characters",
     "pipeline.summarizing": "🤖 Summarizing with Gemini...",
     "pipeline.error": "❌ {error}",
+    "pipeline.out_of_band": "⚠️ Note: the summary didn't reach the target band of 1780–1980 characters ({chars} characters); delivering the closest attempt.",
     "pipeline.saved": "📄 Summary saved to: {path}",
     "pipeline.usage": "Usage: python src/pipeline.py <url> [-o file]",
     # --- run.py ---
@@ -441,10 +437,7 @@ _DE = {
         "Oder verwalte die Fehler mit /retry."
     ),
     "bot.gemini_error": "❌ Fehler beim Zusammenfassen: {error}\n\nSende den Link erneut, um es noch einmal zu versuchen.",
-    "bot.verify_error": (
-        "❌ Fehler: Die erstellte Zusammenfassung hat die Qualitätsprüfung nicht bestanden ({errors}).\n\n"
-        "Sende den Link erneut, um es noch einmal zu versuchen."
-    ),
+    "bot.out_of_band": "⚠️ Diese Zusammenfassung hat das Zielband (1780–1980 Zeichen) nach allen Versuchen nicht erreicht; hier ist der nächste Versuch ({chars} Zeichen).",
     # --- Gemeinsames ---
     "common.press_enter": "  Drücke Enter...",
     "common.press_enter_continue": "  Drücke Enter, um fortzufahren...",
@@ -554,6 +547,7 @@ _DE = {
     "pipeline.transcript_chars": "📏 Transkript: {count} Zeichen",
     "pipeline.summarizing": "🤖 Zusammenfassung mit Gemini...",
     "pipeline.error": "❌ {error}",
+    "pipeline.out_of_band": "⚠️ Hinweis: Die Zusammenfassung hat das Zielband von 1780–1980 Zeichen nicht erreicht ({chars} Zeichen); der nächste Versuch wird geliefert.",
     "pipeline.saved": "📄 Zusammenfassung gespeichert unter: {path}",
     "pipeline.usage": "Verwendung: python src/pipeline.py <url> [-o Datei]",
     # --- run.py ---
@@ -631,10 +625,7 @@ _FR = {
         "Ou utilise /retry pour gérer les échecs."
     ),
     "bot.gemini_error": "❌ Erreur lors du résumé : {error}\n\nRenvoie le lien pour réessayer.",
-    "bot.verify_error": (
-        "❌ Erreur : le résumé généré n'a pas passé la vérification de qualité ({errors}).\n\n"
-        "Renvoie le lien pour réessayer."
-    ),
+    "bot.out_of_band": "⚠️ Ce résumé n'a pas atteint la bande cible (1780–1980 caractères) après tous les essais ; voici la tentative la plus proche ({chars} caractères).",
     # --- communs ---
     "common.press_enter": "  Appuie sur Entrée...",
     "common.press_enter_continue": "  Appuie sur Entrée pour continuer...",
@@ -744,6 +735,7 @@ _FR = {
     "pipeline.transcript_chars": "📏 Transcription : {count} caractères",
     "pipeline.summarizing": "🤖 Résumé avec Gemini...",
     "pipeline.error": "❌ {error}",
+    "pipeline.out_of_band": "⚠️ Remarque : le résumé n'a pas atteint la bande cible de 1780–1980 caractères ({chars} caractères) ; la tentative la plus proche est livrée.",
     "pipeline.saved": "📄 Résumé enregistré dans : {path}",
     "pipeline.usage": "Utilisation : python src/pipeline.py <url> [-o fichier]",
     # --- run.py ---
@@ -821,10 +813,7 @@ _IT = {
         "Oppure usa /retry per gestire gli errori."
     ),
     "bot.gemini_error": "❌ Errore durante il riassunto: {error}\n\nReinvia il link per riprovare.",
-    "bot.verify_error": (
-        "❌ Errore: il riassunto generato non ha superato la verifica di qualità ({errors}).\n\n"
-        "Reinvia il link per riprovare."
-    ),
+    "bot.out_of_band": "⚠️ Questo riassunto non ha raggiunto la banda obiettivo (1780–1980 caratteri) dopo tutti i tentativi; ecco il tentativo più vicino ({chars} caratteri).",
     # --- comuni ---
     "common.press_enter": "  Premi Invio...",
     "common.press_enter_continue": "  Premi Invio per continuare...",
@@ -934,6 +923,7 @@ _IT = {
     "pipeline.transcript_chars": "📏 Trascrizione: {count} caratteri",
     "pipeline.summarizing": "🤖 Riassunto con Gemini...",
     "pipeline.error": "❌ {error}",
+    "pipeline.out_of_band": "⚠️ Avviso: il riassunto non ha raggiunto la banda obiettivo di 1780–1980 caratteri ({chars} caratteri); viene consegnato il tentativo più vicino.",
     "pipeline.saved": "📄 Riassunto salvato in: {path}",
     "pipeline.usage": "Uso: python src/pipeline.py <url> [-o file]",
     # --- run.py ---
@@ -1008,9 +998,7 @@ _ZH = {
         "或使用 /retry 管理失败记录。"
     ),
     "bot.gemini_error": "❌ 生成摘要时出错:{error}\n\n请重新发送链接以重试。",
-    "bot.verify_error": (
-        "❌ 错误:生成的摘要未通过质量检查({errors})。\n\n请重新发送链接以重试。"
-    ),
+    "bot.out_of_band": "⚠️ 这篇摘要经过所有尝试仍未达到目标区间（1780–1980 个字符）；这是最接近的一次（{chars} 个字符）。",
     # --- 通用 ---
     "common.press_enter": "  按回车键…",
     "common.press_enter_continue": "  按回车键继续…",
@@ -1120,6 +1108,7 @@ _ZH = {
     "pipeline.transcript_chars": "📏 字幕:{count} 个字符",
     "pipeline.summarizing": "🤖 正在用 Gemini 生成摘要…",
     "pipeline.error": "❌ {error}",
+    "pipeline.out_of_band": "⚠️ 提示：摘要未达到 1780–1980 个字符的目标区间（{chars} 个字符）；将交付最接近的尝试。",
     "pipeline.saved": "📄 摘要已保存到:{path}",
     "pipeline.usage": "用法:python src/pipeline.py <url> [-o 文件]",
     # --- run.py ---

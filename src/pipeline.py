@@ -9,12 +9,12 @@ import sys
 try:
     from .config import load_env
     from .i18n import t
-    from .summarizer import call_gemini, redact_secrets
+    from .summarizer import call_gemini, redact_secrets, verify_summary
     from .transcriber import extract_video_id, fetch_transcript, note_login
 except ImportError:
     from src.config import load_env
     from src.i18n import t
-    from src.summarizer import call_gemini, redact_secrets
+    from src.summarizer import call_gemini, redact_secrets, verify_summary
     from src.transcriber import extract_video_id, fetch_transcript, note_login
 
 
@@ -49,6 +49,12 @@ def run_pipeline(url: str, output: str | None = None):
     except RuntimeError as e:
         print(t("pipeline.error", error=redact_secrets(str(e))), file=sys.stderr)
         sys.exit(1)
+
+    # Criterio único del «casi»: si el mejor intento quedó fuera de
+    # banda, se entrega igual, con el aviso visible en stderr.
+    is_valid, _errors = verify_summary(summary)
+    if not is_valid:
+        print(t("pipeline.out_of_band", chars=len(summary)), file=sys.stderr)
 
     if output:
         with open(output, "w", encoding="utf-8") as f:

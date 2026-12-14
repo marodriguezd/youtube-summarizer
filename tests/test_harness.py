@@ -514,7 +514,7 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
     @patch("src.bot.fetch_transcript")
     @patch("src.bot.call_gemini")
     @patch("requests.get")
-    def test_invalid_summary_rejected_and_not_sent(
+    def test_invalid_summary_delivered_with_out_of_band_warning(
         self,
         mock_get,
         mock_call_gemini,
@@ -559,9 +559,17 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
         ):
             bot_main()
 
-        mock_tg_send_long.assert_not_called()
-        self.assertNotIn("xyz12345678", bot_mod._processed_ids)
-        self.assertIn("xyz12345678", bot_mod._failed_ids)
+        # Criterio único del «casi»: el mejor intento SE ENTREGA (no se
+        # rechaza), con el aviso de fuera de banda, y el vídeo cuenta
+        # como procesado, no como fallido.
+        mock_tg_send_long.assert_called_once_with(12345, clean_result(invalid_summary))
+        sent_texts = [call.args[1] for call in mock_tg_send.call_args_list]
+        self.assertTrue(
+            any("banda objetivo" in text for text in sent_texts),
+            f"sin aviso de fuera de banda en: {sent_texts}",
+        )
+        self.assertIn("xyz12345678", bot_mod._processed_ids)
+        self.assertNotIn("xyz12345678", bot_mod._failed_ids)
 
     @patch("src.bot.tg_send")
     def test_telegram_progress_ticker_emits_messages(self, mock_tg_send):
