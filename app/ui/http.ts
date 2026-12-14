@@ -19,18 +19,22 @@ function wrapFetch(
     json: () => r.json(),
   });
   return {
-    async postJson(url, body, headers = {}) {
-      const r = await doFetch(url, {
+    async postJson(url, body, headers = {}, timeoutMs?: number) {
+      const init: RequestInit = {
         method: "POST",
         headers: { "Content-Type": "application/json", ...headers },
         body: JSON.stringify(body),
-      });
+      };
+      if (timeoutMs) init.signal = AbortSignal.timeout(timeoutMs);
+      const r = await doFetch(url, init);
       return toResponse(r);
     },
-    async getJson(url, params, headers = {}) {
+    async getJson(url, params, headers = {}, timeoutMs?: number) {
       const u = new URL(url);
       for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
-      const r = await doFetch(u.toString(), { headers });
+      const init: RequestInit = { headers };
+      if (timeoutMs) init.signal = AbortSignal.timeout(timeoutMs);
+      const r = await doFetch(u.toString(), init);
       return toResponse(r);
     },
   };
@@ -48,16 +52,26 @@ async function createCapacitorHttpClient(): Promise<HttpClient> {
     json: async () => data,
   });
   return {
-    async postJson(url, body, headers = {}) {
+    async postJson(url, body, headers = {}, timeoutMs?: number) {
       const r = await CapacitorHttp.post({
         url,
         headers: { "Content-Type": "application/json", ...headers },
         data: body,
+        ...(timeoutMs
+          ? { connectTimeout: timeoutMs, readTimeout: timeoutMs }
+          : {}),
       });
       return toResponse(r.status, r.data);
     },
-    async getJson(url, params, headers = {}) {
-      const r = await CapacitorHttp.get({ url, params, headers });
+    async getJson(url, params, headers = {}, timeoutMs?: number) {
+      const r = await CapacitorHttp.get({
+        url,
+        params,
+        headers,
+        ...(timeoutMs
+          ? { connectTimeout: timeoutMs, readTimeout: timeoutMs }
+          : {}),
+      });
       return toResponse(r.status, r.data);
     },
   };

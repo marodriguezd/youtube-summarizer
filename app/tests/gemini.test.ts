@@ -30,13 +30,13 @@ function statusResponse(status: number): HttpResponse {
 }
 
 class FakeHttp implements HttpClient {
-  calls: Array<{ url: string; body: unknown; headers: Record<string, string> | undefined }> = [];
+  calls: Array<{ url: string; body: unknown; headers: Record<string, string> | undefined; timeoutMs: number | undefined }> = [];
   private queue: HttpResponse[];
   constructor(queue: HttpResponse[]) {
     this.queue = [...queue];
   }
-  async postJson(url: string, body: unknown, headers?: Record<string, string>): Promise<HttpResponse> {
-    this.calls.push({ url, body, headers });
+  async postJson(url: string, body: unknown, headers?: Record<string, string>, timeoutMs?: number): Promise<HttpResponse> {
+    this.calls.push({ url, body, headers, timeoutMs });
     const next = this.queue.shift();
     if (!next) throw new Error("FakeHttp: no more queued responses");
     return next;
@@ -68,6 +68,8 @@ describe("callGemini (port of TestGeminiAutoRetryEngine)", () => {
     const call = http.calls[0]!;
     expect(call.url).not.toContain("key=");
     expect(call.headers).toEqual({ "x-goog-api-key": "fake_key" });
+    // Timeout equivalente al del bot Python: 45 s (I-T1).
+    expect(call.timeoutMs).toBe(45_000);
   });
 
   it("oversized output triggers retry with reinforced prompt", async () => {

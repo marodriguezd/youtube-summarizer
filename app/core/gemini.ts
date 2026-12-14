@@ -19,6 +19,9 @@ import type { HttpClient } from "./http";
 import { buildPrompt } from "./prompt";
 import { cleanResult, pyLen, verifySummary, SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS } from "./verify";
 
+// Timeout por petición HTTP, el mismo que el bot Python (45 s, I-T1).
+const REQUEST_TIMEOUT_MS = 45_000;
+
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 export const FALLBACK_MODELS: readonly string[] = [
   "gemini-flash-lite-latest",
@@ -130,7 +133,7 @@ export async function callGeminiSingleModel(
     let result: string | null = null;
     for (let httpAttempt = 1; httpAttempt <= 3; httpAttempt++) {
       try {
-        const resp = await http.postJson(url, payload, { "x-goog-api-key": apiKey });
+        const resp = await http.postJson(url, payload, { "x-goog-api-key": apiKey }, REQUEST_TIMEOUT_MS);
         if (resp.status === 404) {
           throw new GeminiModelUnavailable(model);
         }

@@ -6,6 +6,9 @@
 //   (src/summarizer.py): 2,841 bytes.
 // - The summary length band is 1780-1980 on both sides.
 // - CI runs the gauntlet, not a parallel suite.
+// - Tauri: CSP is set (never null) with no wildcards, and the HTTP
+//   plugin scope is limited to the two API hosts the app really uses
+//   (audit I-T4) — never "https://**" again.
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -20,6 +23,24 @@ describe("guardrails", () => {
   it("summary band is 1780-1980", () => {
     expect(SUMMARY_MIN_CHARS).toBe(1780);
     expect(SUMMARY_MAX_CHARS).toBe(1980);
+  });
+
+  it("Tauri CSP is set and strict; HTTP scope is only NoteGPT + Gemini", () => {
+    const conf = JSON.parse(
+      readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf-8"),
+    ) as { app: { security: { csp: string | null } } };
+    const csp = conf.app.security.csp;
+    expect(csp).toBeTruthy();
+    expect(csp).not.toContain("*");
+    expect(csp).not.toContain("https:");
+
+    const caps = readFileSync(
+      new URL("../src-tauri/capabilities/default.json", import.meta.url),
+      "utf-8",
+    );
+    expect(caps).not.toContain("https://**");
+    expect(caps).toContain("https://notegpt.io/**");
+    expect(caps).toContain("https://generativelanguage.googleapis.com/**");
   });
 
   it("CI runs the gauntlet", () => {
