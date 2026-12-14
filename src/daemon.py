@@ -21,6 +21,32 @@ except ImportError:
 PID_FILE = get_env_path().parent / ".bot.pid"
 LOG_DIR = get_env_path().parent / "logs"
 BOT_LOG = LOG_DIR / "bot.log"
+
+# Rotación del log (auditoría I-P4): bot.log crecía sin cota. Al arrancar,
+# si supera LOG_MAX_BYTES se rota conservando LOG_BACKUPS copias.
+LOG_MAX_BYTES = 5 * 1024 * 1024
+LOG_BACKUPS = 3
+
+
+def _rotate_log() -> None:
+    """Rota bot.log si supera LOG_MAX_BYTES: .1 → .2 → .3 y fuera la más vieja.
+
+    Se llama solo con el bot parado (arranque o reinicio del watchdog),
+    cuando nadie tiene el fichero abierto. Nunca debe impedir arrancar.
+    """
+    try:
+        if not BOT_LOG.exists() or BOT_LOG.stat().st_size < LOG_MAX_BYTES:
+            return
+        BOT_LOG.with_name(f"{BOT_LOG.name}.{LOG_BACKUPS}").unlink(missing_ok=True)
+        for i in range(LOG_BACKUPS - 1, 0, -1):
+            src = BOT_LOG.with_name(f"{BOT_LOG.name}.{i}")
+            if src.exists():
+                src.rename(BOT_LOG.with_name(f"{BOT_LOG.name}.{i + 1}"))
+        BOT_LOG.rename(BOT_LOG.with_name(f"{BOT_LOG.name}.1"))
+    except OSError:
+        pass
+
+
 PROJECT_ROOT = get_env_path().parent
 
 # Health-check: tras lanzar el bot, esperamos hasta que escriba "Bot iniciado" al log
@@ -120,6 +146,7 @@ def start():
             return
 
     LOG_DIR.mkdir(parents=True, exist_ok=True)
+    _rotate_log()
 
     with open(BOT_LOG, "a") as log:
         log.write(f"\n--- Inicio {time.ctime()} ---\n")
@@ -149,6 +176,7 @@ def run_forever():
 
     first = True
     while True:
+        _rotate_log()
         if not first:
             print(t("daemon.retrying"))
             for i in range(5, 0, -1):
@@ -222,17 +250,35 @@ def status():
         return False
 
 
+def _tail_lines(path, count: int) -> list[str]:
+    """Últimas `count` líneas sin cargar el fichero entero en RAM
+    (auditoría I-P4): se lee hacia atrás en bloques de 64 KB hasta
+    juntar suficientes saltos de línea."""
+    block = 65536
+    with open(path, "rb") as f:
+        f.seek(0, os.SEEK_END)
+        pos = f.tell()
+        data = b""
+        newlines = 0
+        while pos > 0 and newlines <= count:
+            step = min(block, pos)
+            pos -= step
+            f.seek(pos)
+            chunk = f.read(step)
+            data = chunk + data
+            newlines += chunk.count(b"\n")
+    return data.decode("utf-8", errors="replace").splitlines()[-count:]
+
+
 def logs(lines: int = 30):
     """Muestra las últimas líneas del log."""
     if not BOT_LOG.exists():
         print(t("daemon.no_log"))
         return
-    with open(BOT_LOG) as f:
-        all_lines = f.readlines()
-    tail = all_lines[-lines:]
+    tail = _tail_lines(BOT_LOG, lines)
     print(t("daemon.logs_header", count=len(tail), path=BOT_LOG))
     for line in tail:
-        print(line, end="")
+        print(line)
 
 
 def _fmt_size(bytes_: int) -> str:
