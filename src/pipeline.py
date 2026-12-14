@@ -9,12 +9,12 @@ import sys
 try:
     from .config import load_env
     from .i18n import t
-    from .summarizer import call_gemini
+    from .summarizer import call_gemini, redact_secrets
     from .transcriber import extract_video_id, fetch_transcript, note_login
 except ImportError:
     from src.config import load_env
     from src.i18n import t
-    from src.summarizer import call_gemini
+    from src.summarizer import call_gemini, redact_secrets
     from src.transcriber import extract_video_id, fetch_transcript, note_login
 
 
@@ -47,7 +47,7 @@ def run_pipeline(url: str, output: str | None = None):
             transcript, url, api_key, os.environ.get("SUMMARY_LANGUAGE", "es")
         )
     except RuntimeError as e:
-        print(t("pipeline.error", error=e), file=sys.stderr)
+        print(t("pipeline.error", error=redact_secrets(str(e))), file=sys.stderr)
         sys.exit(1)
 
     if output:

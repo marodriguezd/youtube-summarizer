@@ -30,13 +30,13 @@ function statusResponse(status: number): HttpResponse {
 }
 
 class FakeHttp implements HttpClient {
-  calls: Array<{ url: string; body: unknown }> = [];
+  calls: Array<{ url: string; body: unknown; headers: Record<string, string> | undefined }> = [];
   private queue: HttpResponse[];
   constructor(queue: HttpResponse[]) {
     this.queue = [...queue];
   }
-  async postJson(url: string, body: unknown): Promise<HttpResponse> {
-    this.calls.push({ url, body });
+  async postJson(url: string, body: unknown, headers?: Record<string, string>): Promise<HttpResponse> {
+    this.calls.push({ url, body, headers });
     const next = this.queue.shift();
     if (!next) throw new Error("FakeHttp: no more queued responses");
     return next;
@@ -57,6 +57,17 @@ describe("callGemini (port of TestGeminiAutoRetryEngine)", () => {
     });
     expect(http.calls.length).toBe(1);
     expect(result).toBe(cleanResult(validSummary));
+  });
+
+  it("sends the API key in the x-goog-api-key header, never in the URL", async () => {
+    const http = new FakeHttp([geminiResponse(validSummary)]);
+    await callGemini(http, "Transcript text...", VIDEO_URL, "fake_key", {
+      sleep: noSleep,
+    });
+    expect(http.calls.length).toBe(1);
+    const call = http.calls[0]!;
+    expect(call.url).not.toContain("key=");
+    expect(call.headers).toEqual({ "x-goog-api-key": "fake_key" });
   });
 
   it("oversized output triggers retry with reinforced prompt", async () => {
