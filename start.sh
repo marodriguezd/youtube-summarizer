@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # start.sh — Arranca el bot en segundo plano (Linux/macOS).
-# Para Windows o multiplataforma, usa: python run.py start
+# Para Windows o multiplataforma, usa: uv run python run.py start
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -10,10 +10,10 @@ if [ ! -f "$SCRIPT_DIR/.env" ]; then
     exit 1
 fi
 
-if [ ! -d "$SCRIPT_DIR/venv" ]; then
-    echo "❌ Entorno virtual no encontrado. Ejecuta ./setup.sh primero."
+if ! command -v uv >/dev/null 2>&1; then
+    echo "❌ uv no encontrado. Instálalo una vez: https://docs.astral.sh/uv/"
     exit 1
 fi
 
-source "$SCRIPT_DIR/venv/bin/activate"
-python "$SCRIPT_DIR/run.py" start
+cd "$SCRIPT_DIR"
+exec uv run python "$SCRIPT_DIR/run.py" start

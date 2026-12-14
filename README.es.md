@@ -10,8 +10,8 @@ Bot de Telegram + CLI para transcribir y resumir videos de YouTube.
 
 ## Requisitos
 
-- Python 3.14+
-- `pip install -r requirements.txt`
+- Python 3.14+ (lo provisiona uv)
+- [uv](https://docs.astral.sh/uv/) — `uv sync` instala intérprete y dependencias desde `pyproject.toml` + `uv.lock`
 
 ## Instalación
 
@@ -20,9 +20,7 @@ Bot de Telegram + CLI para transcribir y resumir videos de YouTube.
 ./setup.sh
 
 # Opción B: manual (todas las plataformas)
-python3 -m venv venv
-source venv/bin/activate              # Windows: venv\Scripts\activate
-pip install -r requirements.txt
+uv sync
 cp .env.example .env
 ```
 
@@ -30,10 +28,10 @@ cp .env.example .env
 
 ```bash
 # Terminal (recomendado, sin dependencias extra)
-python run.py setup --tui
+uv run python run.py setup --tui
 
 # Ventana gráfica (tkinter)
-python run.py setup --gui
+uv run python run.py setup --gui
 
 # O edita .env manualmente
 nano .env
@@ -52,24 +50,24 @@ Todas las credenciales se guardan en `.env` local con permisos `600`.
 
 ```bash
 # Primer plano (Ctrl+C para detener)
-python run.py bot
+uv run python run.py bot
 
 # Segundo plano (multiplataforma)
-python run.py start
-python run.py status
-python run.py logs
-python run.py stop
-python run.py restart
+uv run python run.py start
+uv run python run.py status
+uv run python run.py logs
+uv run python run.py stop
+uv run python run.py restart
 
 # Watchdog: reinicio automático si el bot falla (ideal para producción)
-python run.py forever
+uv run python run.py forever
 ```
 
 ### CLI (transcripción + resumen)
 
 ```bash
-python run.py pipeline "https://youtu.be/VIDEO_ID"
-python run.py pipeline "https://youtu.be/VIDEO_ID" -o resumen.md
+uv run python run.py pipeline "https://youtu.be/VIDEO_ID"
+uv run python run.py pipeline "https://youtu.be/VIDEO_ID" -o resumen.md
 ```
 
 ### Menú interactivo
@@ -120,7 +118,7 @@ El resumidor (`call_gemini()` en `src/summarizer.py`) aplica un **límite estric
 ### Watchdog (auto-restart)
 
 ```bash
-python run.py forever
+uv run python run.py forever
 ```
 
 Lanza el bot con un watchdog que lo reinicia automáticamente si falla.
@@ -130,7 +128,7 @@ Corre en primer plano. Ideal como entrypoint de Docker o service de systemd.
 
 ```bash
 # Ver últimas líneas
-python run.py logs
+uv run python run.py logs
 
 # Ver log completo
 cat logs/bot.log

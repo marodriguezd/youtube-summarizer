@@ -4,6 +4,7 @@ __pycache__/
 *.pid
 logs/
 venv/
+.venv/
 .omg/
 .opencode/
 .agents/
