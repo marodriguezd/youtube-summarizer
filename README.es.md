@@ -41,6 +41,7 @@ El asistente te guía para configurar:
 - `GOOGLE_API_KEY` — [Google AI Studio](https://aistudio.google.com/app/apikey)
 - `TELEGRAM_BOT_TOKEN` — [@BotFather](https://t.me/BotFather)
 - `NG_EMAIL` / `NG_PASSWORD` — [NoteGPT.io](https://notegpt.io) (opcional)
+- `ALLOWED_CHAT_IDS` — ids de chat de Telegram separados por comas (opcional, recomendado): si se configura, el bot **solo** responde a esos chats, para que nadie más gaste tu cuota de Gemini/NoteGPT. Para saber tu chat_id, arranca el bot sin configurarlo, escríbele un mensaje y busca `chat_id=` en el log.
 
 Todas las credenciales se guardan en `.env` local con permisos `600`.
 
