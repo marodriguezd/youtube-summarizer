@@ -7,7 +7,12 @@
 import { callGemini } from "../core/gemini";
 import type { HttpClient } from "../core/http";
 import { NoteGptClient } from "../core/notegpt";
-import { NoteGptTranscriptProvider, extractVideoId } from "../core/transcript";
+import {
+  NoteGptTranscriptProvider,
+  extractVideoId,
+  type TranscriptProvider,
+} from "../core/transcript";
+import { YouTubeCaptionsProvider } from "../core/youtube";
 import { SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS, pyLen } from "../core/verify";
 import { t } from "./i18n";
 import type { AppSettings } from "./settings";
@@ -94,16 +99,28 @@ export async function summarizeVideo(
   if (!settings.geminiApiKey.trim()) {
     throw new SummarizeError("credentials", t("ui.error.missingGeminiKey", lang));
   }
-  if (!settings.ngEmail.trim() || !settings.ngPassword) {
-    throw new SummarizeError("credentials", t("ui.error.missingNoteGpt", lang));
-  }
-
   const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
   deps.onStage?.("transcript");
-  const noteGpt = noteGptClientFor(http, settings.ngEmail.trim(), settings.ngPassword);
-  const provider = new NoteGptTranscriptProvider(noteGpt);
-  const transcript = await provider.fetchTranscript(videoId);
+  // Cadena de transcripción, como en Python: NoteGPT primero (solo si
+  // hay credenciales; sin ellas se va directo al fallback) y subtítulos
+  // de YouTube después. Un proveedor que falla cede el turno al
+  // siguiente; el error visible es el de «sin transcripción».
+  const providers: TranscriptProvider[] = [];
+  if (settings.ngEmail.trim() && settings.ngPassword) {
+    const noteGpt = noteGptClientFor(
+      http,
+      settings.ngEmail.trim(),
+      settings.ngPassword,
+    );
+    providers.push(new NoteGptTranscriptProvider(noteGpt));
+  }
+  providers.push(new YouTubeCaptionsProvider(http));
+  let transcript: string | null = null;
+  for (const provider of providers) {
+    transcript = await provider.fetchTranscript(videoId).catch(() => null);
+    if (transcript) break;
+  }
   if (!transcript) {
     throw new SummarizeError("transcript", t("ui.error.noTranscript", lang));
   }

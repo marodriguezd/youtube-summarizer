@@ -28,15 +28,17 @@ Identidad en ambas carcasas: `com.marodriguezd.youtubesummarizer`.
 | `gemini.ts` | `call_gemini`, `_call_gemini_single_model` | Cadena de modelos con fallback, reintentos HTTP, bucle de longitud con refuerzo bidireccional, `MAX_SUMMARY_ATTEMPTS = 10`, entrega best-effort, temperature 0.2, `maxOutputTokens` 2048, sustitución de `link_placeholder`. |
 | `notegpt.ts` | Parte NoteGPT de `transcriber.py` | Login con sesión ~25 min, re-login forzado ante expiración (100020/100001), prioridad de idiomas es > es-ES > es-419 > en > en-US > en-GB y de pistas custom > default > auto. |
 | `transcript.ts` | `extract_video_id` + estrategia de `fetch_transcript` | Interfaz `TranscriptProvider` y el adaptador real de NoteGPT. |
+| `youtube.ts` | Fallback de `fetch_transcript` (youtube-transcript-api) | `YouTubeCaptionsProvider`: endpoint player de innertube, misma prioridad de idiomas y unión de segmentos que Python. |
 | `http.ts` | — (del spike de fase 0) | Interfaz `HttpClient`: en la app la implementan el plugin HTTP de Tauri y CapacitorHttp; en Node, `fetch`. |
 
-**Fallback de subtítulos de YouTube:** queda solo como interfaz
-(`TranscriptProvider`). `youtube-transcript-api` no tiene equivalente TS
-maduro (riesgo documentado en la investigación §4); no hay stub que finja
-funcionar. Cuando se implemente, será otro `TranscriptProvider` y la
-carcasa compondrá la cadena NoteGPT → subtítulos en orden. Hasta entonces,
-la app necesita credenciales de NoteGPT para transcribir, y el controlador
-lo dice con un error claro si faltan.
+**Fallback de subtítulos de YouTube:** implementado
+(`YouTubeCaptionsProvider` en `core/youtube.ts`). El controlador compone
+la misma cadena que el bot: NoteGPT primero (solo si hay credenciales;
+sin ellas se va directo al fallback) y subtítulos de YouTube vía el
+endpoint player de innertube después, con la misma prioridad de idiomas.
+En la compilación web el fallback no puede funcionar (youtube.com no
+sirve cabeceras CORS) y el error visible es el de NoteGPT; en las
+carcasas nativas (HTTP nativo) funciona igual que en el bot.
 
 ## Conformidad
 

@@ -41,10 +41,8 @@ const ES: Readonly<Record<string, string>> = {
   "ui.error.invalidUrl":
     "La URL no parece de YouTube. Pega un enlace válido (youtube.com/watch?v=… o youtu.be/…).",
   "ui.error.missingGeminiKey": "Falta la clave de Gemini: añádela en Ajustes.",
-  "ui.error.missingNoteGpt":
-    "Faltan las credenciales de NoteGPT (email y contraseña) en Ajustes: sin ellas no hay transcripción.",
   "ui.error.noTranscript":
-    "NoteGPT no devolvió transcripción para este vídeo. Comprueba las credenciales o prueba con otro vídeo.",
+    "No se pudo obtener la transcripción de este vídeo (ni de NoteGPT ni de los subtítulos de YouTube). Prueba con otro vídeo.",
   "ui.error.geminiFailed": "Gemini no pudo generar el resumen: {message}",
 };
 
@@ -81,10 +79,8 @@ const EN: Readonly<Record<string, string>> = {
   "ui.error.invalidUrl":
     "That doesn't look like a YouTube URL. Paste a valid link (youtube.com/watch?v=… or youtu.be/…).",
   "ui.error.missingGeminiKey": "The Gemini key is missing: add it in Settings.",
-  "ui.error.missingNoteGpt":
-    "NoteGPT credentials (email and password) are missing in Settings: without them there is no transcript.",
   "ui.error.noTranscript":
-    "NoteGPT returned no transcript for this video. Check the credentials or try another video.",
+    "Could not get this video's transcript (neither from NoteGPT nor from YouTube captions). Try another video.",
   "ui.error.geminiFailed": "Gemini could not generate the summary: {message}",
 };
 
@@ -121,10 +117,8 @@ const DE: Readonly<Record<string, string>> = {
   "ui.error.invalidUrl":
     "Die URL sieht nicht nach YouTube aus. Füge einen gültigen Link ein (youtube.com/watch?v=… oder youtu.be/…).",
   "ui.error.missingGeminiKey": "Der Gemini-Schlüssel fehlt: Trage ihn in den Einstellungen ein.",
-  "ui.error.missingNoteGpt":
-    "Die NoteGPT-Zugangsdaten (E-Mail und Passwort) fehlen in den Einstellungen: Ohne sie gibt es kein Transkript.",
   "ui.error.noTranscript":
-    "NoteGPT hat für dieses Video kein Transkript zurückgegeben. Prüfe die Zugangsdaten oder versuche ein anderes Video.",
+    "Das Transkript dieses Videos konnte nicht geladen werden (weder von NoteGPT noch aus den YouTube-Untertiteln). Versuche ein anderes Video.",
   "ui.error.geminiFailed": "Gemini konnte die Zusammenfassung nicht erstellen: {message}",
 };
 
@@ -161,10 +155,8 @@ const FR: Readonly<Record<string, string>> = {
   "ui.error.invalidUrl":
     "L'URL ne ressemble pas à une URL YouTube. Colle un lien valide (youtube.com/watch?v=… ou youtu.be/…).",
   "ui.error.missingGeminiKey": "La clé Gemini est manquante : ajoute-la dans les Réglages.",
-  "ui.error.missingNoteGpt":
-    "Les identifiants NoteGPT (e-mail et mot de passe) manquent dans les Réglages : sans eux, pas de transcription.",
   "ui.error.noTranscript":
-    "NoteGPT n'a renvoyé aucune transcription pour cette vidéo. Vérifie les identifiants ou essaie une autre vidéo.",
+    "Impossible d'obtenir la transcription de cette vidéo (ni via NoteGPT ni via les sous-titres YouTube). Essaie une autre vidéo.",
   "ui.error.geminiFailed": "Gemini n'a pas pu générer le résumé : {message}",
 };
 
@@ -201,10 +193,8 @@ const IT: Readonly<Record<string, string>> = {
   "ui.error.invalidUrl":
     "L'URL non sembra di YouTube. Incolla un link valido (youtube.com/watch?v=… o youtu.be/…).",
   "ui.error.missingGeminiKey": "Manca la chiave di Gemini: aggiungila nelle Impostazioni.",
-  "ui.error.missingNoteGpt":
-    "Mancano le credenziali di NoteGPT (email e password) nelle Impostazioni: senza di esse non c'è trascrizione.",
   "ui.error.noTranscript":
-    "NoteGPT non ha restituito alcuna trascrizione per questo video. Controlla le credenziali o prova con un altro video.",
+    "Impossibile ottenere la trascrizione di questo video (né da NoteGPT né dai sottotitoli di YouTube). Prova con un altro video.",
   "ui.error.geminiFailed": "Gemini non è riuscito a generare il riassunto: {message}",
 };
 
@@ -239,9 +229,7 @@ const ZH: Readonly<Record<string, string>> = {
   "ui.error.invalidUrl":
     "该 URL 看起来不是 YouTube 链接。请粘贴有效的链接(youtube.com/watch?v=… 或 youtu.be/…)。",
   "ui.error.missingGeminiKey": "缺少 Gemini 密钥:请在设置中添加。",
-  "ui.error.missingNoteGpt":
-    "设置中缺少 NoteGPT 凭据(邮箱和密码):没有它们就无法获取字幕。",
-  "ui.error.noTranscript": "NoteGPT 未返回该视频的字幕。请检查凭据或换一个视频重试。",
+  "ui.error.noTranscript": "无法获取此视频的转录（NoteGPT 和 YouTube 字幕均失败）。请换一个视频重试。",
   "ui.error.geminiFailed": "Gemini 无法生成摘要:{message}",
 };
 

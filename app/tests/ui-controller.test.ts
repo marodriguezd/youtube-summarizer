@@ -135,19 +135,59 @@ describe("summarizeVideo", () => {
     ).rejects.toMatchObject({ kind: "credentials" });
   });
 
-  it("sin credenciales de NoteGPT -> error de credenciales", async () => {
+  it("sin credenciales de NoteGPT -> el fallback de YouTube resume", async () => {
+    // Como en Python: sin NoteGPT se va directo a los subtítulos de
+    // YouTube (innertube); NoteGPT ya no es obligatorio en la app.
+    const http: HttpClient = {
+      async postJson(url) {
+        if (url.startsWith("https://www.youtube.com/youtubei/v1/player")) {
+          return jsonResponse({
+            playabilityStatus: { status: "OK" },
+            captions: {
+              playerCaptionsTracklistRenderer: {
+                captionTracks: [
+                  {
+                    baseUrl: "https://www.youtube.com/api/timedtext?v=x&lang=es",
+                    languageCode: "es",
+                  },
+                ],
+              },
+            },
+          });
+        }
+        if (url.startsWith("https://generativelanguage.googleapis.com/")) {
+          return jsonResponse({
+            candidates: [{ content: { parts: [{ text: validSummary() }] } }],
+          });
+        }
+        throw new Error(`URL inesperada en el fake: ${url}`);
+      },
+      async getJson(url) {
+        if (url.includes("fmt=json3")) {
+          return jsonResponse({
+            events: [{ segs: [{ utf8: "Transcripción de YouTube." }] }],
+          });
+        }
+        throw new Error(`URL inesperada en el fake: ${url}`);
+      },
+    };
+    const result = await summarizeVideo(
+      {
+        http,
+        settings: { ...FULL_SETTINGS, ngEmail: "", ngPassword: "" },
+      },
+      VIDEO_URL,
+    );
+    expect(result.inBand).toBe(true);
+  });
+
+  it("NoteGPT falla y YouTube tampoco -> error transcript", async () => {
     await expect(
       summarizeVideo(
-        { http: fakeHttp(), settings: { ...FULL_SETTINGS, ngPassword: "" } },
+        { http: fakeHttp({ transcriptCode: 999 }), settings: FULL_SETTINGS },
         VIDEO_URL,
       ),
-    ).rejects.toBeInstanceOf(SummarizeError);
-    await expect(
-      summarizeVideo(
-        { http: fakeHttp(), settings: { ...FULL_SETTINGS, ngPassword: "" } },
-        VIDEO_URL,
-      ),
-    ).rejects.toMatchObject({ kind: "credentials" });
+    ).rejects.toMatchObject({ kind: "transcript" });
   });
 
   it("URL inválida -> error invalid-url", async () => {
