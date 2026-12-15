@@ -26,7 +26,7 @@ _ES = {
     "bot.ticker.4": "⚙️ El proceso está tomando un poco más de tiempo de lo habitual, sigo en ello...",
     "bot.ticker.elapsed": "({elapsed}s transcurridos)",
     "bot.start": (
-        "🎬 <b>YouTube Transcriber</b>\n\n"
+        "🎬 <b>YouTube Summarizer</b>\n\n"
         "Envíame un enlace de YouTube y te devuelvo un resumen "
         "optimizado para Discord.\n\n"
         "<b>Comandos:</b>\n"
@@ -218,7 +218,7 @@ _EN = {
     "bot.ticker.4": "⚙️ The process is taking a bit longer than usual, still on it...",
     "bot.ticker.elapsed": "({elapsed}s elapsed)",
     "bot.start": (
-        "🎬 <b>YouTube Transcriber</b>\n\n"
+        "🎬 <b>YouTube Summarizer</b>\n\n"
         "Send me a YouTube link and I'll give you back a summary "
         "optimized for Discord.\n\n"
         "<b>Commands:</b>\n"
@@ -410,7 +410,7 @@ _DE = {
     "bot.ticker.4": "⚙️ Der Vorgang dauert etwas länger als üblich, ich bin noch dran...",
     "bot.ticker.elapsed": "({elapsed}s vergangen)",
     "bot.start": (
-        "🎬 <b>YouTube Transcriber</b>\n\n"
+        "🎬 <b>YouTube Summarizer</b>\n\n"
         "Sende mir einen YouTube-Link und du erhältst eine für Discord "
         "optimierte Zusammenfassung.\n\n"
         "<b>Befehle:</b>\n"
@@ -602,7 +602,7 @@ _FR = {
     "bot.ticker.4": "⚙️ Le processus prend un peu plus de temps que d'habitude, je m'en occupe toujours...",
     "bot.ticker.elapsed": "({elapsed}s écoulées)",
     "bot.start": (
-        "🎬 <b>YouTube Transcriber</b>\n\n"
+        "🎬 <b>YouTube Summarizer</b>\n\n"
         "Envoie-moi un lien YouTube et je te renverrai un résumé "
         "optimisé pour Discord.\n\n"
         "<b>Commandes :</b>\n"
@@ -794,7 +794,7 @@ _IT = {
     "bot.ticker.4": "⚙️ Il processo sta richiedendo un po' più del solito, ci sto ancora lavorando...",
     "bot.ticker.elapsed": "({elapsed}s trascorsi)",
     "bot.start": (
-        "🎬 <b>YouTube Transcriber</b>\n\n"
+        "🎬 <b>YouTube Summarizer</b>\n\n"
         "Inviami un link di YouTube e ti restituirò un riassunto "
         "ottimizzato per Discord.\n\n"
         "<b>Comandi:</b>\n"
@@ -986,7 +986,7 @@ _ZH = {
     "bot.ticker.4": "⚙️ 处理时间比平时稍长,仍在继续…",
     "bot.ticker.elapsed": "(已耗时 {elapsed} 秒)",
     "bot.start": (
-        "🎬 <b>YouTube Transcriber</b>\n\n"
+        "🎬 <b>YouTube Summarizer</b>\n\n"
         "发送一个 YouTube 链接给我,我会返回一份针对 Discord 优化的摘要。\n\n"
         "<b>命令:</b>\n"
         "/help — 详细帮助\n"
