@@ -77,6 +77,10 @@ class TelegramProgressTicker:
         self._stop_event.set()
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=1.0)
+        # El mensaje «⏳ Obteniendo transcripción…» no debe quedarse en
+        # el chat al terminar (M-P3): el ticker es su dueño y lo borra.
+        if self.message_id is not None:
+            tg_delete(self.chat_id, self.message_id)
 
     def tick(self, elapsed: int, count: int = 0) -> bool:
         """Emite una actualización de progreso editando el mensaje en su lugar o enviando uno nuevo."""
@@ -90,7 +94,13 @@ class TelegramProgressTicker:
         text = f"{msg_text} {t('bot.ticker.elapsed', elapsed=elapsed)}"
         if self.message_id is not None:
             return tg_edit(self.chat_id, self.message_id, text)
-        return bool(tg_send(self.chat_id, text))
+        # Sin id (el envío inicial falló): el primer tick que consiga
+        # enviar ADOPTA ese message_id y los siguientes editan (M-P1;
+        # antes salía un mensaje nuevo cada 10 s).
+        new_id = tg_send(self.chat_id, text)
+        if isinstance(new_id, int) and not isinstance(new_id, bool):
+            self.message_id = new_id
+        return new_id is not None
 
     def _run(self):
         count = 0
@@ -126,14 +136,10 @@ def _signal_handler(signum, frame):
     running = False
 
 
-signal.signal(signal.SIGTERM, _signal_handler)
-signal.signal(signal.SIGINT, _signal_handler)
-
-log.info("Bot iniciado")
-
-
-def tg_send(chat_id: int, text: str, parse_mode: str | None = "HTML") -> int | None:
-    """Envía un mensaje por Telegram y devuelve su message_id si tiene éxito, o None si falla."""
+def _tg_post_send(
+    chat_id: int, text: str, parse_mode: str | None = "HTML"
+) -> tuple[bool, int | None]:
+    """POST a sendMessage: (éxito, message_id si Telegram lo dio)."""
     url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
     try:
         payload = {
@@ -145,13 +151,21 @@ def tg_send(chat_id: int, text: str, parse_mode: str | None = "HTML") -> int | N
             payload["parse_mode"] = parse_mode
         resp = requests.post(url, json=payload, timeout=15)
         data = resp.json()
-        if data.get("ok"):
-            msg_id = data.get("result", {}).get("message_id")
-            return msg_id if isinstance(msg_id, int) else 1
-        return None
+        if not data.get("ok"):
+            return False, None
+        msg_id = data.get("result", {}).get("message_id")
+        return True, msg_id if isinstance(msg_id, int) else None
     except Exception as e:
         log.warning(f"sendMessage error: {e}")
-        return None
+        return False, None
+
+
+def tg_send(chat_id: int, text: str, parse_mode: str | None = "HTML") -> int | None:
+    """Envía un mensaje por Telegram y devuelve su message_id si tiene éxito, o None si falla."""
+    # Sin centinela (M-P2): antes devolvía 1 si faltaba el id y el
+    # ticker acababa editando el mensaje 1 del chat.
+    ok, msg_id = _tg_post_send(chat_id, text, parse_mode)
+    return msg_id if ok else None
 
 
 def tg_edit(
@@ -182,6 +196,21 @@ def tg_edit(
         return False
 
 
+def tg_delete(chat_id: int, message_id: int) -> bool:
+    """Borra un mensaje vía deleteMessage (limpieza del de estado, M-P3)."""
+    if not TELEGRAM_BOT_TOKEN:
+        return False
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/deleteMessage"
+    try:
+        resp = requests.post(
+            url, json={"chat_id": chat_id, "message_id": message_id}, timeout=10
+        )
+        return bool(resp.json().get("ok"))
+    except Exception as e:
+        log.warning(f"deleteMessage error: {e}")
+        return False
+
+
 def chunk_message(text: str, max_len: int = 1980) -> list[str]:
     """
     Divide un mensaje en fragmentos donde cada uno es <= max_len (por defecto 1980: 99 % del límite de 2000 de Discord).
@@ -194,6 +223,8 @@ def chunk_message(text: str, max_len: int = 1980) -> list[str]:
     6. Corte forzado si no hay delimitadores
     Mantiene balanceados los bloques de código (```) entre fragmentos.
     """
+    if max_len <= 0:
+        raise ValueError("max_len debe ser positivo")
     if not text:
         return [""]
     if len(text) <= max_len:
@@ -286,7 +317,9 @@ def tg_send_long(chat_id: int, text: str, parse_mode: str | None = None) -> bool
     chunks = chunk_message(text, max_len=1980)
     success = True
     for chunk in chunks:
-        ok = tg_send(chat_id, chunk, parse_mode=parse_mode)
+        # Éxito por el booleano, no por el id: un envío bueno sin
+        # message_id parseable no es un fallo de entrega (M-P2).
+        ok, _msg_id = _tg_post_send(chat_id, chunk, parse_mode=parse_mode)
         if not ok:
             success = False
         time.sleep(0.3)
@@ -343,6 +376,13 @@ def main():
     if not GOOGLE_API_KEY:
         log.error("GOOGLE_API_KEY no configurado. Ejecuta: python run.py setup")
         sys.exit(1)
+
+    # Sin efectos laterales al importar (M-P13): las señales y el aviso
+    # de arranque viven aquí, en el arranque real — el health-check del
+    # daemon busca «Bot iniciado» en el log de ESTA ejecución.
+    signal.signal(signal.SIGTERM, _signal_handler)
+    signal.signal(signal.SIGINT, _signal_handler)
+    log.info("Bot iniciado")
 
     allowed_chats = parse_allowed_chat_ids(os.environ.get("ALLOWED_CHAT_IDS"))
     if allowed_chats:
