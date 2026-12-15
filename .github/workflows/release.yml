@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Tag name for the release (e.g. v0.2.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release-android:
+    name: Signed Android release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install app dependencies
+        run: npm ci
+        working-directory: app
+
+      - name: Build web assets and sync Android
+        run: |
+          npm run build
+          npx cap sync android
+        working-directory: app
+
+      # Sin secretos no hay release: NADA de clave efímera del runner
+      # (ese es exactamente el fallo que esta pieza corrige en la flota).
+      - name: Set up keystore from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "::error::KEYSTORE_BASE64 secret is missing; refusing to build an unsigned or ephemeral-signed release."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/keystore"
+          echo "${KEYSTORE_BASE64}" | base64 -d > "$RUNNER_TEMP/keystore/release.keystore"
+          {
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/keystore/release.keystore"
+            echo "KEYSTORE_PASSWORD=${KEYSTORE_PASSWORD}"
+            echo "KEY_ALIAS=${KEY_ALIAS}"
+            echo "KEY_PASSWORD=${KEY_PASSWORD}"
+          } >> "$GITHUB_ENV"
+
+      - name: Build signed release APKs
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
+        working-directory: app/android
+
+      - name: Prepare release assets
+        id: assets
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.tag_name || github.ref_name }}"
+          VERSION="${TAG#v}"
+          mkdir -p release_assets
+          for apk in app/android/app/build/outputs/apk/release/app-*-release.apk; do
+            abi="$(basename "$apk" | sed -E 's/^app-(.*)-release\.apk$/\1/')"
+            out="release_assets/YouTubeSummarizer-${VERSION}-android-${abi}.apk"
+            cp "$apk" "$out"
+            (cd release_assets && sha256sum "$(basename "$out")" > "$(basename "$out").sha256")
+          done
+          ls -la release_assets
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.assets.outputs.tag }}"
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --prerelease --title "$TAG" --generate-notes
+          fi
+          gh release upload "$TAG" release_assets/* --clobber
