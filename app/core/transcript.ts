@@ -1,13 +1,11 @@
 // Transcript providers: the seam where src/transcriber.py's
 // fetch_transcript strategy lives in the app.
 //
-// Python tries NoteGPT first and falls back to youtube-transcript-api.
-// In the app, NoteGPT is the real implementation (NoteGptTranscriptProvider).
-// The YouTube-captions fallback is ONLY this interface for now: as documented
-// in docs/app-investigation.md §4, youtube-transcript-api has no mature TS
-// equivalent, so no second provider is implemented yet — and there is
-// deliberately no stub pretending to work. A future provider just implements
-// TranscriptProvider and the shell composes the chain in order.
+// Same chain as Python: NoteGPT first (NoteGptTranscriptProvider),
+// YouTube captions as fallback (YouTubeCaptionsProvider in
+// core/youtube.ts, via the innertube player endpoint). The controller
+// composes the chain in order; a provider that cannot produce a
+// transcript returns null and the next one is tried.
 
 import { NoteGptClient } from "./notegpt";
 
