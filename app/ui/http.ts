@@ -1,48 +1,23 @@
-// Native HttpClient per shell. NoteGPT and YouTube serve no CORS headers to
-// a WebView origin, so requests must leave through native code, never the
-// WebView's own fetch:
+// Native HttpClient per shell, so behaviour is identical everywhere
+// and independent of WebView CORS policy:
 // - Tauri: @tauri-apps/plugin-http (requests run on the Rust side).
 // - Capacitor: CapacitorHttp (native HTTP stack on Android).
-// - Plain web build: the core's fetchHttpClient. It works in Node/tests and
-//   against CORS-friendly endpoints, but a browser will block NoteGPT —
-//   the web build is a development/preview shell, the native shells are
-//   the product. This limitation is documented in app/README.md.
+// - Plain web build: the core's fetchHttpClient. It is a fully working
+//   shell, not just a preview: NoteGPT answers with
+//   Access-Control-Allow-Origin: * and Gemini reflects the origin
+//   (verified live on the deployed GitHub Pages build, 12 Dec 2026).
 
-import { fetchHttpClient, type HttpClient, type HttpResponse } from "../core/http";
+import {
+  fetchHttpClient,
+  httpClientFromFetch,
+  type HttpClient,
+  type HttpResponse,
+} from "../core/http";
 import { isTauriRuntime } from "./settings";
-
-function wrapFetch(
-  doFetch: (url: string, init?: RequestInit) => Promise<Response>,
-): HttpClient {
-  const toResponse = (r: Response): HttpResponse => ({
-    status: r.status,
-    json: () => r.json(),
-  });
-  return {
-    async postJson(url, body, headers = {}, timeoutMs?: number) {
-      const init: RequestInit = {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...headers },
-        body: JSON.stringify(body),
-      };
-      if (timeoutMs) init.signal = AbortSignal.timeout(timeoutMs);
-      const r = await doFetch(url, init);
-      return toResponse(r);
-    },
-    async getJson(url, params, headers = {}, timeoutMs?: number) {
-      const u = new URL(url);
-      for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
-      const init: RequestInit = { headers };
-      if (timeoutMs) init.signal = AbortSignal.timeout(timeoutMs);
-      const r = await doFetch(u.toString(), init);
-      return toResponse(r);
-    },
-  };
-}
 
 async function createTauriHttpClient(): Promise<HttpClient> {
   const { fetch } = await import("@tauri-apps/plugin-http");
-  return wrapFetch(fetch);
+  return httpClientFromFetch(fetch);
 }
 
 async function createCapacitorHttpClient(): Promise<HttpClient> {

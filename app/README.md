@@ -118,7 +118,7 @@ cd app
 npm install
 npm test            # vitest: conformidad + Gemini + NoteGPT + controlador UI
 npm run typecheck   # tsc --noEmit (strict)
-npm run dev         # Vite en http://localhost:5173 (UI; NoteGPT bloqueado por CORS)
+npm run dev         # Vite en http://localhost:5173 (la web funciona: NoteGPT sirve CORS *)
 npm run build       # dist/ — el frontend que consumen ambas carcasas
 ```
 

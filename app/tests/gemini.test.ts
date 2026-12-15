@@ -47,6 +47,35 @@ class FakeHttp implements HttpClient {
 }
 
 const noSleep = async (): Promise<void> => undefined;
+
+describe("callGemini error surfaces (audit minors)", () => {
+  it("non-retryable status error is not duplicated (M-T2)", async () => {
+    const http = new FakeHttp([statusResponse(400)]);
+    await expect(
+      callGemini(http, "Transcript", VIDEO_URL, "fake_key", {
+        sleep: noSleep,
+        models: ["solo-model"],
+      }),
+    ).rejects.toThrow("Gemini HTTP 400");
+    await expect(
+      callGemini(new FakeHttp([statusResponse(400)]), "Transcript", VIDEO_URL, "fake_key", {
+        sleep: noSleep,
+        models: ["solo-model"],
+      }),
+    ).rejects.not.toThrow("HTTP 400: HTTP 400");
+  });
+
+  it("empty model list fails clearly, not with 'Último error: null' (M-T13)", async () => {
+    const http = new FakeHttp([]);
+    await expect(
+      callGemini(http, "Transcript", VIDEO_URL, "fake_key", {
+        sleep: noSleep,
+        models: [],
+      }),
+    ).rejects.toThrow("Sin modelos Gemini configurados");
+  });
+});
+
 const VIDEO_URL = "https://youtu.be/test";
 
 describe("callGemini (port of TestGeminiAutoRetryEngine)", () => {

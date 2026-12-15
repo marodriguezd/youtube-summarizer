@@ -12,8 +12,8 @@
 //   Python it comes from the GEMINI_MODEL env var, which is a shell/config
 //   concern in the app, not core logic.
 // - requests' HTTPError text ("503 Server Error: ... for url: ...") cannot
-//   be reproduced without requests; the RuntimeError for a non-retryable
-//   status keeps Python's prefix format "Gemini HTTP {code}: ...".
+//   be reproduced without requests; the error for a non-retryable status
+//   is simply "Gemini HTTP {code}".
 
 import type { HttpClient } from "./http";
 import { buildPrompt } from "./prompt";
@@ -81,6 +81,10 @@ export async function callGemini(
   options: GeminiOptions = {},
 ): Promise<string> {
   const models = options.models ?? modelsToTry();
+  if (models.length === 0) {
+    // Sin modelos no hay intentos: error claro, no «Último error: null» (M-T13).
+    throw new Error("Sin modelos Gemini configurados");
+  }
   let lastErr: unknown = null;
   for (const model of models) {
     try {
@@ -165,16 +169,18 @@ export async function callGeminiSingleModel(
         }
         if (e instanceof HttpStatusError) {
           const code = e.status;
-          if (code === 404) {
-            throw new GeminiModelUnavailable(model);
-          }
+          // El 404 nunca llega aquí: se convierte en
+          // GeminiModelUnavailable antes de construir HttpStatusError
+          // (la rama que lo comprobaba era inalcanzable, M-T1).
           if (RETRYABLE_HTTP_CODES.has(code) && httpAttempt < 3) {
             const wait = 10 * 2 ** (httpAttempt - 1);
             log(`Gemini HTTP ${code} (intento ${httpAttempt}/3), reintento en ${wait}s`);
             await sleep(wait);
             continue;
           }
-          throw new Error(`Gemini HTTP ${code}: ${e.message}`);
+          // e.message ya es «HTTP {code}»: repetirlo daba
+          // «Gemini HTTP 503: HTTP 503» (M-T2).
+          throw new Error(`Gemini HTTP ${code}`);
         }
         if (httpAttempt < 3) {
           const wait = 10 * 2 ** (httpAttempt - 1);

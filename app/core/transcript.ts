@@ -41,21 +41,25 @@ export function extractVideoId(text: string): string | null {
       continue;
     }
     if (parsed.hostname === "youtu.be") {
-      const vid = parsed.pathname.replace(/^\//, "").split("?")[0] as string;
+      // pathname nunca contiene «?»: el split era código muerto (M-T12).
+      const vid = parsed.pathname.replace(/^\//, "");
       if (VIDEO_ID_RE.test(vid)) return vid;
     }
     if (
       parsed.hostname === "www.youtube.com" ||
       parsed.hostname === "youtube.com" ||
-      parsed.hostname === "m.youtube.com"
+      parsed.hostname === "m.youtube.com" ||
+      parsed.hostname === "music.youtube.com" ||
+      parsed.hostname === "www.youtube-nocookie.com" ||
+      parsed.hostname === "youtube-nocookie.com"
     ) {
       if (parsed.pathname === "/watch") {
         const vid = parsed.searchParams.get("v");
         if (vid && VIDEO_ID_RE.test(vid)) return vid;
       }
-      for (const prefix of ["/embed/", "/v/", "/shorts/"]) {
+      for (const prefix of ["/embed/", "/v/", "/shorts/", "/live/"]) {
         if (parsed.pathname.startsWith(prefix)) {
-          const vid = parsed.pathname.slice(prefix.length).split("?")[0] as string;
+          const vid = parsed.pathname.slice(prefix.length);
           if (VIDEO_ID_RE.test(vid)) return vid;
         }
       }

@@ -30,6 +30,7 @@ const ES: Readonly<Record<string, string>> = {
   "ui.copyFallback":
     "No se pudo copiar automáticamente: el texto está seleccionado, cópialo manualmente.",
   "ui.settingsSaved": "Ajustes guardados.",
+  "ui.settingsSaveFailed": "No se pudieron guardar los ajustes.",
   "ui.stageTranscript": "Obteniendo la transcripción de NoteGPT…",
   "ui.stageSummary": "Generando el resumen con Gemini…",
   "ui.readyInBand": "Resumen listo, dentro de la banda.",
@@ -69,6 +70,7 @@ const EN: Readonly<Record<string, string>> = {
   "ui.copyFallback":
     "Could not copy automatically: the text is selected, copy it manually.",
   "ui.settingsSaved": "Settings saved.",
+  "ui.settingsSaveFailed": "The settings could not be saved.",
   "ui.stageTranscript": "Fetching the transcript from NoteGPT…",
   "ui.stageSummary": "Generating the summary with Gemini…",
   "ui.readyInBand": "Summary ready, within the band.",
@@ -108,6 +110,7 @@ const DE: Readonly<Record<string, string>> = {
   "ui.copyFallback":
     "Automatisches Kopieren war nicht möglich: Der Text ist markiert, kopiere ihn manuell.",
   "ui.settingsSaved": "Einstellungen gespeichert.",
+  "ui.settingsSaveFailed": "Die Einstellungen konnten nicht gespeichert werden.",
   "ui.stageTranscript": "Transkript wird von NoteGPT abgerufen…",
   "ui.stageSummary": "Zusammenfassung wird mit Gemini erstellt…",
   "ui.readyInBand": "Zusammenfassung fertig, innerhalb des Bandes.",
@@ -147,6 +150,7 @@ const FR: Readonly<Record<string, string>> = {
   "ui.copyFallback":
     "Copie automatique impossible : le texte est sélectionné, copie-le manuellement.",
   "ui.settingsSaved": "Réglages enregistrés.",
+  "ui.settingsSaveFailed": "Impossible d'enregistrer les paramètres.",
   "ui.stageTranscript": "Récupération de la transcription depuis NoteGPT…",
   "ui.stageSummary": "Génération du résumé avec Gemini…",
   "ui.readyInBand": "Résumé prêt, dans la plage.",
@@ -186,6 +190,7 @@ const IT: Readonly<Record<string, string>> = {
   "ui.copyFallback":
     "Impossibile copiare automaticamente: il testo è selezionato, copialo manualmente.",
   "ui.settingsSaved": "Impostazioni salvate.",
+  "ui.settingsSaveFailed": "Impossibile salvare le impostazioni.",
   "ui.stageTranscript": "Recupero della trascrizione da NoteGPT…",
   "ui.stageSummary": "Generazione del riassunto con Gemini…",
   "ui.readyInBand": "Riassunto pronto, entro l'intervallo.",
@@ -224,6 +229,7 @@ const ZH: Readonly<Record<string, string>> = {
   "ui.copied": "摘要已复制到剪贴板。",
   "ui.copyFallback": "无法自动复制:文本已选中,请手动复制。",
   "ui.settingsSaved": "设置已保存。",
+  "ui.settingsSaveFailed": "无法保存设置。",
   "ui.stageTranscript": "正在从 NoteGPT 获取字幕…",
   "ui.stageSummary": "正在用 Gemini 生成摘要…",
   "ui.readyInBand": "摘要已就绪,在区间内。",
