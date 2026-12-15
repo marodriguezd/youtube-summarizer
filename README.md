@@ -4,14 +4,14 @@ Telegram bot + CLI to transcribe and summarize YouTube videos.
 
 **Pipeline:** NoteGPT.io → youtube-transcript-api (fallback) → Gemini 3.5 Flash-Lite → Telegram
 
-> 💡 **Default language:** The built-in summarization prompt is in **Spanish** and produces output in Spanish. You can change both the language and the output format by editing the `SUMMARIZER_PROMPT` variable in `src/summarizer.py`. See [Customization](#customization) below.
+**Languages:** English · [Español](README_ES.md) · [Deutsch](README_DE.md) · [Français](README_FR.md) · [Italiano](README_IT.md) · [中文](README_ZH.md)
 
-> 🌐 **Versión en español:** [README.es.md](README.es.md)
+Summaries are written in Spanish by default. `SUMMARY_LANGUAGE` in `.env` picks any of es, en, de, fr, it, zh (see [Languages](#languages-i18n)).
 
 ## Requirements
 
-- Python 3.14+ (lo provisiona uv)
-- [uv](https://docs.astral.sh/uv/) — `uv sync` instala intérprete y dependencias desde `pyproject.toml` + `uv.lock`
+- Python 3.14+ (uv provisions the interpreter)
+- [uv](https://docs.astral.sh/uv/): `uv sync` installs the interpreter and dependencies from `pyproject.toml` + `uv.lock`
 
 ## Installation
 
@@ -38,10 +38,11 @@ nano .env
 ```
 
 The setup wizard will guide you through configuring:
-- `GOOGLE_API_KEY` — [Google AI Studio](https://aistudio.google.com/app/apikey)
-- `TELEGRAM_BOT_TOKEN` — [@BotFather](https://t.me/BotFather)
-- `NG_EMAIL` / `NG_PASSWORD` — [NoteGPT.io](https://notegpt.io) (optional)
-- `ALLOWED_CHAT_IDS` — comma-separated Telegram chat IDs (optional, recommended): if set, the bot **only** answers those chats, so nobody else can spend your Gemini/NoteGPT quota. To learn your chat ID, start the bot without it, send it a message and look for `chat_id=` in the log.
+
+- `GOOGLE_API_KEY`: [Google AI Studio](https://aistudio.google.com/app/apikey)
+- `TELEGRAM_BOT_TOKEN`: [@BotFather](https://t.me/BotFather)
+- `NG_EMAIL` / `NG_PASSWORD`: [NoteGPT.io](https://notegpt.io) (optional)
+- `ALLOWED_CHAT_IDS`: comma-separated Telegram chat IDs (optional, recommended): if set, the bot **only** answers those chats, so nobody else can spend your Gemini/NoteGPT quota. To learn your chat ID, start the bot without it, send it a message and look for `chat_id=` in the log.
 
 All credentials are stored in a local `.env` file with `600` permissions.
 
@@ -60,7 +61,7 @@ uv run python run.py logs
 uv run python run.py stop
 uv run python run.py restart
 
-# Watchdog: auto-restart if the bot crashes (production-ready)
+# Watchdog: auto-restart if the bot crashes
 uv run python run.py forever
 ```
 
@@ -74,43 +75,42 @@ uv run python run.py pipeline "https://youtu.be/VIDEO_ID" -o summary.md
 ### Interactive menu
 
 ```bash
-python run.py
+uv run python run.py
 ```
+
+## App
+
+The same summarization logic also ships as an app (`app/`): one TypeScript core with a Tauri desktop shell, a Capacitor Android shell, and a plain web build.
+
+- Web: [marodriguezd.github.io/youtube-summarizer](https://marodriguezd.github.io/youtube-summarizer/) (credentials stay in the browser session, nothing is stored)
+- Downloads: APKs and desktop packages on [GitHub Releases](https://github.com/marodriguezd/youtube-summarizer/releases) (v0.1.0 is a pre-release)
+- Build and architecture notes: [app/README.md](app/README.md)
+
+In the app, NoteGPT is optional: without credentials it goes straight to the YouTube captions fallback, like the bot does when NoteGPT fails.
 
 ## Languages (i18n)
 
 The language set is **closed**: exactly **es, en, de, fr, it, zh** (simplified Chinese). Two independent preferences:
 
-- `SUMMARY_LANGUAGE` — the language of the summary itself (default `es`). The offered set is this closed set on both the Python side (`LANGUAGE_NAMES` in `src/summarizer.py`) and the TypeScript core.
-- `UI_LANGUAGE` — the language of the bot messages and the setup/CLI chrome (default `es`), resolved by the catalog mechanism in `src/i18n.py` with fallback *language → en → es → key*.
+- `SUMMARY_LANGUAGE`: the language of the summary itself (default `es`). The offered set is this closed set on both the Python side (`LANGUAGE_NAMES` in `src/summarizer.py`) and the TypeScript core.
+- `UI_LANGUAGE`: the language of the bot messages and the setup/CLI chrome (default `es`), resolved by the catalog mechanism in `src/i18n.py` with fallback *language → en → es → key*.
 
-All six catalogs are **complete** — es (source), en, de, fr, it and zh — on both sides (135 keys in `src/i18n.py`, 29 UI keys in `app/ui/i18n.ts`), with parity tests asserting identical keys and placeholders across the six languages; the fallback only acts on missing keys. In the app (`app/`), a single language preference drives both the summary language and the UI language.
+All six catalogs are **complete**: es (source), en, de, fr, it and zh, on both sides (135 keys in `src/i18n.py`, 29 UI keys in `app/ui/i18n.ts`), with parity tests asserting identical keys and placeholders across the six languages; the fallback only acts on missing keys. In the app (`app/`), a single language preference drives both the summary language and the UI language.
 
-## Customization
+## Output format
 
-The system prompt used to summarize videos is defined in `src/summarizer.py` as the `SUMMARIZER_PROMPT` variable.
+The summarization prompt (`SUMMARIZER_PROMPT` in `src/summarizer.py`) is a fixed contract, not a settings knob: it is byte-identical in the Python bot and the TypeScript core, and guardrail tests fail if one side changes without the other. It asks Gemini for a Markdown summary of **1780 to 1980 characters** (89–99% of Discord's 2000-character message limit), with a main-points section, a conclusion, and a link back to the video.
 
-By default, it instructs the AI to:
-- Act as an expert summarizer
-- Write in **Spanish**
-- Use Markdown with specific section headers and emojis
-- Keep results under 1900 characters
-- Output a block ready to copy-paste into Discord
+Every answer is verified against that band and the required sections. If an answer fails, the bot retries with the failure reasons added to the request, up to 10 attempts (`MAX_SUMMARY_ATTEMPTS`). If no attempt passes, it delivers the closest one with a visible warning that the summary is outside the target band, instead of delivering nothing.
 
-You can edit this prompt to:
-- Change the output **language** (e.g., to English, Portuguese, French)
-- Modify the **format** (plain text, JSON, HTML, etc.)
-- Adjust the **tone** (formal, casual, technical)
-- Set a different **character limit**
-- Target a different **platform** (email, Twitter, Notion, etc.)
+To change the output language, set `SUMMARY_LANGUAGE`. Editing the prompt itself is a product change: both implementations must be edited together and the shared conformance fixtures regenerated (`python3 app/tools/gen_fixtures.py`), or the guardrails will (correctly) refuse it.
 
-No code changes are needed — just edit the prompt string and restart the bot.
+## Privacy
 
-### ⚠️ Character limit enforcement
-
-The summarizer (`call_gemini()` in `src/summarizer.py`) enforces a hard limit of **1900 characters** on the final output. If Gemini returns a summary exceeding this limit, the bot automatically re-requests with a stricter instruction, up to 3 attempts. This guarantees the result always fits without truncation.
-
-> If you change the character limit inside `SUMMARIZER_PROMPT`, remember to also update the `MAX_CHARS` constant inside `call_gemini()` to keep them in sync.
+- The video URL goes to NoteGPT.io for the transcript (or to YouTube's caption endpoints when the fallback answers).
+- The transcript text goes to Google's Gemini API to produce the summary.
+- The finished summary goes to Telegram (bot) or stays in the app.
+- Credentials live in the local `.env` (permissions `600`). In the app, the two secrets are stored in the OS keychain (desktop) or the Android Keystore; on the web build they live only in the browser session.
 
 ## Production
 
@@ -144,7 +144,7 @@ uv run python run.py logs
 cat logs/bot.log
 ```
 
-Logs are written to `logs/bot.log`. Setting up logrotate on Linux for automatic rotation is recommended.
+Logs are written to `logs/bot.log`. The daemon rotates it itself at startup once it passes 5 MB, keeping 3 backups; no external logrotate setup is needed.
 
 ## Structure
 
@@ -155,12 +155,14 @@ src/
 ├── summarizer.py    Summarization with Gemini 3.5 Flash-Lite
 ├── pipeline.py      Unified CLI
 ├── config.py        Configuration manager (.env)
+├── i18n.py          Message catalogs (es, en, de, fr, it, zh)
 ├── tui.py           Terminal UI setup wizard
 ├── gui.py           Graphical setup wizard (tkinter)
 └── daemon.py        Background process manager
 run.py               Unified entry point
+app/                 TypeScript core + Tauri/Capacitor shells (see app/README.md)
 ```
 
 ## License
 
-GPL-3.0-only — see [LICENSE](LICENSE).
+GPL-3.0-only: see [LICENSE](LICENSE).
