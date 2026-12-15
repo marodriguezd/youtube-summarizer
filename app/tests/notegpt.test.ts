@@ -131,5 +131,9 @@ describe("extractVideoId (port of transcriber.extract_video_id)", () => {
     expect(extractVideoId("sin enlace")).toBeNull();
     expect(extractVideoId("https://www.youtube.com/watch?v=short")).toBeNull();
     expect(extractVideoId("https://vimeo.com/12345678901")).toBeNull();
+    // Hosts y /live/ en paridad con Python (M-T12).
+    expect(extractVideoId("https://music.youtube.com/watch?v=dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
+    expect(extractVideoId("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
+    expect(extractVideoId("https://www.youtube.com/live/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
   });
 });

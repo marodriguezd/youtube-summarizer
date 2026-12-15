@@ -112,6 +112,18 @@ async function copySummary(): Promise<void> {
   }
 }
 
+function persistSettings(announce = false): void {
+  if (!store) return;
+  // Sin promesas flotantes (M-T4): un fallo al guardar se muestra,
+  // no se pierde como rechazo sin manejar.
+  void store
+    .save(settings)
+    .then(() => {
+      if (announce) setStatus(t("ui.settingsSaved", currentLang()));
+    })
+    .catch(() => setError(t("ui.settingsSaveFailed", currentLang())));
+}
+
 async function init(): Promise<void> {
   store = await createSettingsStore();
   settings = await store.load();
@@ -121,14 +133,14 @@ async function init(): Promise<void> {
   languageSelect.addEventListener("change", () => {
     settings = readSettingsForm();
     applyLanguage();
-    void store?.save(settings);
+    persistSettings();
   });
 
   settingsForm.addEventListener("submit", (event) => {
     event.preventDefault();
     settings = readSettingsForm();
     applyLanguage();
-    void store?.save(settings).then(() => setStatus(t("ui.settingsSaved", currentLang())));
+    persistSettings(true);
   });
 
   summarizeForm.addEventListener("submit", (event) => {
@@ -148,7 +160,7 @@ async function run(): Promise<void> {
   // Settings may have been edited without pressing "Guardar ajustes".
   settings = readSettingsForm();
   applyLanguage();
-  void store?.save(settings);
+  persistSettings();
   const lang = currentLang();
   try {
     const http = await createHttpClient();
@@ -188,4 +200,8 @@ async function run(): Promise<void> {
   }
 }
 
-void init();
+// Si el almacén falla al arrancar, la página lo dice (M-T3): antes
+// moría en silencio, sin listeners ni error visible.
+void init().catch((e: unknown) => {
+  setError(e instanceof Error ? e.message : String(e));
+});

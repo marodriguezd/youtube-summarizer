@@ -16,6 +16,8 @@
 // on their own device, and nothing is sent anywhere except to NoteGPT and
 // Google, exactly like the Python bot's .env model.
 
+import { LANGUAGE_NAMES } from "../core/prompt";
+
 export interface AppSettings {
   ngEmail: string;
   ngPassword: string;
@@ -42,7 +44,7 @@ export interface SettingsStore {
 
 const STORAGE_KEY = "youtube-summarizer.settings";
 
-function parseSettings(raw: string | null | undefined): AppSettings {
+export function parseSettings(raw: string | null | undefined): AppSettings {
   if (!raw) return { ...DEFAULT_SETTINGS };
   try {
     const data = JSON.parse(raw) as Partial<AppSettings>;
@@ -50,8 +52,11 @@ function parseSettings(raw: string | null | undefined): AppSettings {
       ngEmail: typeof data.ngEmail === "string" ? data.ngEmail : "",
       ngPassword: typeof data.ngPassword === "string" ? data.ngPassword : "",
       geminiApiKey: typeof data.geminiApiKey === "string" ? data.geminiApiKey : "",
+      // Validado contra el conjunto cerrado (M-T9, paridad con
+      // Python): un idioma corrupto en el almacén cae al por defecto.
       outputLanguage:
-        typeof data.outputLanguage === "string" && data.outputLanguage
+        typeof data.outputLanguage === "string" &&
+        Object.hasOwn(LANGUAGE_NAMES, data.outputLanguage)
           ? data.outputLanguage
           : DEFAULT_SETTINGS.outputLanguage,
     };
