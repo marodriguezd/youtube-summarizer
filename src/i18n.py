@@ -141,6 +141,8 @@ _ES = {
     # --- daemon.py ---
     "daemon.kill_error": "  Error al detener PID {pid}: {error}",
     "daemon.already_running": "  El bot ya está corriendo (PID {pid})",
+    "daemon.start_locked": "  Otro arranque está en curso; espera a que termine",
+    "daemon.stop_failed": "  ⚠️ No se pudo detener el bot (PID {pid}); sigue vivo",
     "daemon.started": "  ✅ Bot arrancado y operativo (PID {pid})",
     "daemon.log_line": "     Log: {path}",
     "daemon.failed_start": "  ❌ El bot no levantó correctamente en {timeout}s.",
@@ -329,6 +331,8 @@ _EN = {
     # --- daemon.py ---
     "daemon.kill_error": "  Error stopping PID {pid}: {error}",
     "daemon.already_running": "  The bot is already running (PID {pid})",
+    "daemon.start_locked": "  Another start is already in progress; wait for it to finish",
+    "daemon.stop_failed": "  ⚠️ Could not stop the bot (PID {pid}); it is still running",
     "daemon.started": "  ✅ Bot started and operational (PID {pid})",
     "daemon.log_line": "     Log: {path}",
     "daemon.failed_start": "  ❌ The bot did not come up correctly within {timeout}s.",
@@ -517,6 +521,8 @@ _DE = {
     # --- daemon.py ---
     "daemon.kill_error": "  Fehler beim Stoppen von PID {pid}: {error}",
     "daemon.already_running": "  Der Bot läuft bereits (PID {pid})",
+    "daemon.start_locked": "  Ein weiterer Start läuft bereits; warte, bis er abgeschlossen ist",
+    "daemon.stop_failed": "  ⚠️ Der Bot konnte nicht gestoppt werden (PID {pid}); er läuft noch",
     "daemon.started": "  ✅ Bot gestartet und betriebsbereit (PID {pid})",
     "daemon.log_line": "     Log: {path}",
     "daemon.failed_start": "  ❌ Der Bot ist in {timeout}s nicht korrekt gestartet.",
@@ -705,6 +711,8 @@ _FR = {
     # --- daemon.py ---
     "daemon.kill_error": "  Erreur lors de l'arrêt du PID {pid} : {error}",
     "daemon.already_running": "  Le bot est déjà en cours d'exécution (PID {pid})",
+    "daemon.start_locked": "  Un autre démarrage est déjà en cours ; attends qu'il se termine",
+    "daemon.stop_failed": "  ⚠️ Impossible d'arrêter le bot (PID {pid}) ; il est toujours actif",
     "daemon.started": "  ✅ Bot démarré et opérationnel (PID {pid})",
     "daemon.log_line": "     Journal : {path}",
     "daemon.failed_start": "  ❌ Le bot ne s'est pas lancé correctement en {timeout}s.",
@@ -893,6 +901,8 @@ _IT = {
     # --- daemon.py ---
     "daemon.kill_error": "  Errore durante l'arresto del PID {pid}: {error}",
     "daemon.already_running": "  Il bot è già in esecuzione (PID {pid})",
+    "daemon.start_locked": "  Un altro avvio è già in corso; attendi che finisca",
+    "daemon.stop_failed": "  ⚠️ Impossibile arrestare il bot (PID {pid}); è ancora attivo",
     "daemon.started": "  ✅ Bot avviato e operativo (PID {pid})",
     "daemon.log_line": "     Log: {path}",
     "daemon.failed_start": "  ❌ Il bot non si è avviato correttamente entro {timeout}s.",
@@ -1078,6 +1088,8 @@ _ZH = {
     # --- daemon.py ---
     "daemon.kill_error": "  停止 PID {pid} 时出错:{error}",
     "daemon.already_running": "  机器人已在运行(PID {pid})",
+    "daemon.start_locked": "  另一个启动正在进行中；请等待其完成",
+    "daemon.stop_failed": "  ⚠️ 无法停止机器人（PID {pid}）；它仍在运行",
     "daemon.started": "  ✅ 机器人已启动并正常运行(PID {pid})",
     "daemon.log_line": "     日志:{path}",
     "daemon.failed_start": "  ❌ 机器人在 {timeout} 秒内未能正确启动。",
