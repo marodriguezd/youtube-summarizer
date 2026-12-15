@@ -90,16 +90,23 @@ elegida en tiempo de ejecución:
 | Carcasa | Implementación | Dónde vive |
 |---|---|---|
 | Web (GitHub Pages) | `sessionStorage` | **Solo la sesión del navegador**: muere al cerrar la pestaña |
-| Tauri | `@tauri-apps/plugin-store` | `settings.json` en el directorio de config de la app |
-| Capacitor | `@capacitor/preferences` | SharedPreferences de Android |
+| Tauri | Keychain del SO (`keyring`) + `@tauri-apps/plugin-store` | Secretos en el keychain; email e idioma en `settings.json` |
+| Capacitor | Android Keystore (plugin local `Keychain`) + `@capacitor/preferences` | Secretos cifrados con una clave del Keystore; email e idioma en SharedPreferences |
 
-**Ninguna de las tres es almacenamiento cifrado del SO**: son almacenes
-planos, igual que el `.env` del bot es un fichero plano (con permisos
-600). El endurecimiento posterior es mover las credenciales al keychain
-del SO en escritorio y al Android Keystore en móvil vía plugin; la
-interfaz `SettingsStore` ya es el punto de cambio. Las claves son del
-usuario, viven en su dispositivo y solo se envían a NoteGPT y a Google.
-En la web ni siquiera viven en el dispositivo: solo en la sesión.
+**Los dos secretos (contraseña de NoteGPT y clave de Gemini) viven en
+el almacenamiento seguro del SO** en las carcasas nativas: en
+escritorio, el crate `keyring` (Keychain de macOS, Credential Manager
+de Windows, Secret Service en Linux) tras los comandos
+`keychain_get/set/delete` de la carcasa; en Android, un plugin local
+cifra cada valor con AES/GCM bajo una clave del Android Keystore. El
+email y el idioma —que no son secretos— quedan en el almacén plano.
+Si el keychain no está disponible (p. ej. un Linux sin servicio de
+secretos en marcha), los secretos caen al almacén plano con un aviso en
+consola antes que perder los ajustes; un almacén plano heredado con
+secretos se migra al keychain en la primera carga. En la web no hay
+keychain que valga: todo vive solo en la sesión, por diseño. Compilar
+la carcasa de escritorio requiere además `libdbus-1-dev` en Linux (lo
+usa el backend Secret Service de `keyring`).
 
 El HTTP sigue la misma idea (`ui/http.ts`): en las carcasas las
 peticiones salen por HTTP nativo — `tauri-plugin-http` en escritorio
