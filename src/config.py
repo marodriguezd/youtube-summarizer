@@ -65,7 +65,12 @@ def _parse_env_file() -> dict[str, str]:
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
-                v = v.strip().strip("\"'")
+                v = v.strip()
+                # Solo se retira UN par de comillas coincidente (M-P10):
+                # el strip de comillas a secas corrompía secretos que
+                # empiezan o acaban en comilla.
+                if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+                    v = v[1:-1]
                 if v:
                     data[k.strip()] = v
     return data
@@ -87,18 +92,42 @@ def get_creds() -> dict:
     return creds
 
 
+def _write_env_file(data: dict) -> None:
+    """Escribe el .env con permisos 0600 DESDE su creación (M-P10)."""
+    fd = os.open(ENV_PATH, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        for key in FIELDS:
+            if key in data:
+                f.write(f"{key}={data[key]}\n")
+        for key in data:
+            if key not in FIELDS:
+                f.write(f"{key}={data[key]}\n")
+    os.chmod(ENV_PATH, 0o600)
+
+
 def save_creds(creds: dict):
     """Guarda credenciales en .env."""
+    for key, value in creds.items():
+        # Un salto de línea inyectaría claves nuevas en el .env (M-P10).
+        if "\n" in str(value) or "\r" in str(value):
+            raise ValueError(f"Valor con salto de línea no permitido: {key}")
     current = _parse_env_file()
     current.update(creds)
-    with open(ENV_PATH, "w") as f:
-        for key in FIELDS:
-            if key in current:
-                f.write(f"{key}={current[key]}\n")
-        for key in current:
-            if key not in FIELDS:
-                f.write(f"{key}={current[key]}\n")
-    os.chmod(ENV_PATH, 0o600)
+    _write_env_file(current)
+
+
+def delete_cred(key: str) -> bool:
+    """Borra una credencial del .env y del entorno (M-P11).
+
+    Devuelve True si la clave existía en alguno de los dos sitios.
+    """
+    current = _parse_env_file()
+    existed = key in current or bool(os.environ.get(key))
+    current.pop(key, None)
+    os.environ.pop(key, None)
+    if ENV_PATH.exists():
+        _write_env_file(current)
+    return existed
 
 
 def validate_creds(creds: dict | None = None) -> dict:
@@ -110,8 +139,12 @@ def validate_creds(creds: dict | None = None) -> dict:
         val = creds.get(key, "")
         if info["required"]:
             result[key] = bool(val) and len(val) > 5
+        elif not val:
+            result[key] = None
         else:
-            result[key] = bool(val) and len(val) > 2 if val else None
+            # Legible (M-P15): la forma anterior mezclaba `and` y el
+            # condicional con una precedencia tramposa.
+            result[key] = len(val) > 2
     return result
 
 

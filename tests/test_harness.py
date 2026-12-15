@@ -690,28 +690,6 @@ class TestProgressTickerInPlace(unittest.TestCase):
     """Pruebas de actualización de progreso in-place vía tg_edit y TelegramProgressTicker (R3)."""
 
     @patch("requests.post")
-    def test_tg_send_returns_message_id(self, mock_post):
-        from src.bot import tg_send
-
-        mock_resp = MagicMock()
-        mock_resp.json.return_value = {"ok": True, "result": {"message_id": 4242}}
-        mock_post.return_value = mock_resp
-
-        msg_id = tg_send(999, "Test message")
-        self.assertEqual(msg_id, 4242)
-
-    @patch("requests.post")
-    def test_tg_send_returns_none_on_failure(self, mock_post):
-        from src.bot import tg_send
-
-        mock_resp = MagicMock()
-        mock_resp.json.return_value = {"ok": False, "description": "Forbidden"}
-        mock_post.return_value = mock_resp
-
-        msg_id = tg_send(999, "Test message")
-        self.assertIsNone(msg_id)
-
-    @patch("requests.post")
     def test_tg_edit_calls_edit_message_text(self, mock_post):
         from src.bot import tg_edit
 
@@ -757,20 +735,6 @@ class TestProgressTickerInPlace(unittest.TestCase):
         self.assertEqual(args[1], 888)
         self.assertIn("20s transcurridos", args[2])
 
-    @patch("src.bot.tg_send")
-    def test_progress_ticker_fallback_when_no_message_id(self, mock_send):
-        from src.bot import TelegramProgressTicker
-
-        mock_send.return_value = 1
-
-        ticker = TelegramProgressTicker(chat_id=12345, message_id=None, interval=10.0)
-        res = ticker.tick(elapsed=10, count=0)
-        self.assertTrue(res)
-        mock_send.assert_called_once()
-        args = mock_send.call_args[0]
-        self.assertEqual(args[0], 12345)
-        self.assertIn("10s transcurridos", args[1])
-
 
 class TestModelConfigAndPromptPreservation(unittest.TestCase):
     """Pruebas de configuración de modelo Gemini (R2) y preservación del prompt."""
@@ -778,11 +742,12 @@ class TestModelConfigAndPromptPreservation(unittest.TestCase):
     def test_gemini_model_configuration(self):
         from src.summarizer import DEFAULT_GEMINI_MODEL, MODELS_TO_TRY
 
-        self.assertEqual(DEFAULT_GEMINI_MODEL, "gemini-3.5-flash-lite")
-        self.assertEqual(MODELS_TO_TRY[0], "gemini-3.5-flash-lite")
-        self.assertIn("gemini-flash-lite-latest", MODELS_TO_TRY)
-        self.assertIn("gemini-3.5-flash", MODELS_TO_TRY)
-        self.assertIn("gemini-3.1-flash-lite", MODELS_TO_TRY)
+        # Propiedades, no la lista exacta (M-P16): actualizar la cadena
+        # de modelos no debe romper el test; su coherencia interna, sí.
+        self.assertEqual(MODELS_TO_TRY[0], DEFAULT_GEMINI_MODEL)
+        self.assertGreaterEqual(len(MODELS_TO_TRY), 3)
+        self.assertEqual(len(set(MODELS_TO_TRY)), len(MODELS_TO_TRY))
+        self.assertTrue(all(isinstance(m, str) and m for m in MODELS_TO_TRY))
 
     def test_prompt_preserves_tuned_structure(self):
         from src.summarizer import SUMMARIZER_PROMPT

@@ -7,10 +7,10 @@ import sys
 import webbrowser
 
 try:
-    from .config import FIELDS, get_creds, save_creds, validate_creds
+    from .config import FIELDS, delete_cred, get_creds, save_creds, validate_creds
     from .i18n import t
 except ImportError:
-    from src.config import FIELDS, get_creds, save_creds, validate_creds
+    from src.config import FIELDS, delete_cred, get_creds, save_creds, validate_creds
     from src.i18n import t
 
 
@@ -119,8 +119,8 @@ def run_gui_setup():
                 status_labels[key].configure(text="–", foreground="gray")
 
     def save():
-        creds = _collect()
-        results = validate_creds(creds)
+        new_creds = _collect()
+        results = validate_creds(new_creds)
         missing = [k for k, v in results.items() if v is False]
         if missing:
             fields = "\n".join(
@@ -129,7 +129,14 @@ def run_gui_setup():
             msg = t("gui.missing_fields", fields=fields)
             messagebox.showerror(t("gui.dialog.error"), msg)
             return
-        save_creds(creds)
+        # Borrar una credencial (M-P11): un campo que tenía valor
+        # guardado y ahora está vacío se elimina del .env; antes el
+        # merge de save_creds lo resucitaba y no había forma de borrar.
+        # Se hace tras validar: si faltan obligatorias no se toca nada.
+        for key in FIELDS:
+            if creds.get(key) and not new_creds.get(key):
+                delete_cred(key)
+        save_creds(new_creds)
         messagebox.showinfo(t("gui.dialog.saved"), t("gui.saved_msg"))
         root.destroy()
 

@@ -34,12 +34,19 @@ def extract_video_id(text: str) -> str | None:
             vid = parsed.path.lstrip("/").split("?")[0]
             if _VIDEO_ID_RE.match(vid):
                 return vid
-        if parsed.hostname in ("www.youtube.com", "youtube.com", "m.youtube.com"):
+        if parsed.hostname in (
+            "www.youtube.com",
+            "youtube.com",
+            "m.youtube.com",
+            "music.youtube.com",
+            "www.youtube-nocookie.com",
+            "youtube-nocookie.com",
+        ):
             if parsed.path == "/watch":
                 vid = parse_qs(parsed.query).get("v", [None])[0]
                 if vid and _VIDEO_ID_RE.match(vid):
                     return vid
-            for prefix in ("/embed/", "/v/", "/shorts/"):
+            for prefix in ("/embed/", "/v/", "/shorts/", "/live/"):
                 if parsed.path.startswith(prefix):
                     vid = parsed.path[len(prefix) :].split("?")[0]
                     if _VIDEO_ID_RE.match(vid):
@@ -77,8 +84,12 @@ def note_login(force: bool = False) -> bool:
         if data.get("code") == 100000:
             token = data["data"]["access_token"]
             s.headers.update({"Authorization": f"Bearer {token}"})
+            old_session = NOTE_SESSION
             NOTE_SESSION = s
             NOTE_TOKEN_TIME = now
+            # La sesión sustituida se cierra (M-P7): antes quedaba abierta.
+            if old_session is not None and old_session is not s:
+                old_session.close()
             return True
         log.warning(f"NoteGPT login falló: {data.get('message', data)}")
         return False
@@ -108,6 +119,13 @@ def _parse_note_transcript(data: dict) -> str | None:
             result = _extract_from_tracks(transcripts[lang])
             if result:
                 return result
+    # Fuera de la prioridad: se acepta el primer idioma disponible,
+    # pero queda registrado cuál (M-P9; antes era silencioso).
+    first_key = next(iter(transcripts), None)
+    if first_key is not None:
+        log.warning(
+            f"NoteGPT: transcripción en idioma fuera de la prioridad ({first_key})"
+        )
     first_lang = next(iter(transcripts.values()), {})
     return _extract_from_tracks(first_lang)
 

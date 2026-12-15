@@ -96,6 +96,8 @@ _ES = {
     "tui.all_saved": "\n  ✓ Configuración guardada",
     "tui.field.required": " (obligatorio)",
     "tui.field.current": "    Actual: {masked}",
+    "tui.field.delete_hint": "    Escribe «-» para borrar el valor guardado",
+    "tui.field.deleted": "  Valor borrado",
     "tui.field.new_value": "    Nuevo valor (Enter = mantener): ",
     "tui.validate.title": "Validación de configuración",
     "tui.validate.ok": "  ✅ Todas las variables obligatorias están configuradas.\n",
@@ -286,6 +288,8 @@ _EN = {
     "tui.all_saved": "\n  ✓ Configuration saved",
     "tui.field.required": " (required)",
     "tui.field.current": "    Current: {masked}",
+    "tui.field.delete_hint": '    Type "-" to delete the saved value',
+    "tui.field.deleted": "  Value deleted",
     "tui.field.new_value": "    New value (Enter = keep): ",
     "tui.validate.title": "Configuration validation",
     "tui.validate.ok": "  ✅ All required variables are configured.\n",
@@ -476,6 +480,8 @@ _DE = {
     "tui.all_saved": "\n  ✓ Konfiguration gespeichert",
     "tui.field.required": " (erforderlich)",
     "tui.field.current": "    Aktuell: {masked}",
+    "tui.field.delete_hint": "    Gib «-» ein, um den gespeicherten Wert zu löschen",
+    "tui.field.deleted": "  Wert gelöscht",
     "tui.field.new_value": "    Neuer Wert (Enter = behalten): ",
     "tui.validate.title": "Konfigurationsprüfung",
     "tui.validate.ok": "  ✅ Alle erforderlichen Variablen sind konfiguriert.\n",
@@ -666,6 +672,8 @@ _FR = {
     "tui.all_saved": "\n  ✓ Configuration enregistrée",
     "tui.field.required": " (obligatoire)",
     "tui.field.current": "    Actuel : {masked}",
+    "tui.field.delete_hint": "    Tape « - » pour supprimer la valeur enregistrée",
+    "tui.field.deleted": "  Valeur supprimée",
     "tui.field.new_value": "    Nouvelle valeur (Entrée = conserver) : ",
     "tui.validate.title": "Validation de la configuration",
     "tui.validate.ok": "  ✅ Toutes les variables obligatoires sont configurées.\n",
@@ -856,6 +864,8 @@ _IT = {
     "tui.all_saved": "\n  ✓ Configurazione salvata",
     "tui.field.required": " (obbligatorio)",
     "tui.field.current": "    Attuale: {masked}",
+    "tui.field.delete_hint": "    Digita «-» per eliminare il valore salvato",
+    "tui.field.deleted": "  Valore eliminato",
     "tui.field.new_value": "    Nuovo valore (Invio = mantieni): ",
     "tui.validate.title": "Convalida della configurazione",
     "tui.validate.ok": "  ✅ Tutte le variabili obbligatorie sono configurate.\n",
@@ -1043,6 +1053,8 @@ _ZH = {
     "tui.all_saved": "\n  ✓ 配置已保存",
     "tui.field.required": " (必填)",
     "tui.field.current": "    当前值:{masked}",
+    "tui.field.delete_hint": "    输入 «-» 删除已保存的值",
+    "tui.field.deleted": "  值已删除",
     "tui.field.new_value": "    新值(回车 = 保持不变): ",
     "tui.validate.title": "配置验证",
     "tui.validate.ok": "  ✅ 所有必填变量均已配置。\n",
@@ -1174,22 +1186,32 @@ def normalize_language(code: str | None) -> str:
     return base if base in SUPPORTED_LANGUAGES else DEFAULT_LANGUAGE
 
 
+_file_language: str | None = None
+_file_language_read = False
+
+
 def current_language() -> str:
     """Idioma de interfaz vigente según la preferencia UI_LANGUAGE.
 
     Se lee de la variable de entorno UI_LANGUAGE o, si no está, del .env
-    vía config.get_creds() (que fusiona ambos).
+    vía config.get_creds() (que fusiona ambos). El valor de fichero se
+    lee UNA vez por proceso (M-P14): antes cada t() sin UI_LANGUAGE en
+    el entorno re-parseaba el .env entero.
     """
+    global _file_language, _file_language_read
     code = os.environ.get("UI_LANGUAGE")
     if not code:
-        try:
+        if not _file_language_read:
+            _file_language_read = True
             try:
-                from .config import get_creds
-            except ImportError:
-                from src.config import get_creds
-            code = get_creds().get("UI_LANGUAGE")
-        except Exception:
-            code = None
+                try:
+                    from .config import get_creds
+                except ImportError:
+                    from src.config import get_creds
+                _file_language = get_creds().get("UI_LANGUAGE")
+            except Exception:
+                _file_language = None
+        code = _file_language
     return normalize_language(code)
 
 
