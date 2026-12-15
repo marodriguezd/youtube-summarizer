@@ -7,10 +7,24 @@ import os
 import sys
 
 try:
-    from .config import FIELDS, get_creds, has_minimum, save_creds, validate_creds
+    from .config import (
+        FIELDS,
+        delete_cred,
+        get_creds,
+        has_minimum,
+        save_creds,
+        validate_creds,
+    )
     from .i18n import t
 except ImportError:
-    from src.config import FIELDS, get_creds, has_minimum, save_creds, validate_creds
+    from src.config import (
+        FIELDS,
+        delete_cred,
+        get_creds,
+        has_minimum,
+        save_creds,
+        validate_creds,
+    )
     from src.i18n import t
 
 
@@ -28,27 +42,34 @@ def _c():
     return os.getenv("TERM") is not None or os.getenv("ANSICON") is not None
 
 
-USE_COLOR = _c()
+_USE_COLOR: bool | None = None
+
+
+def _use_color() -> bool:
+    global _USE_COLOR
+    if _USE_COLOR is None:
+        _USE_COLOR = _c()
+    return _USE_COLOR
 
 
 def _green(s):
-    return f"\033[92m{s}\033[0m" if USE_COLOR else s
+    return f"\033[92m{s}\033[0m" if _use_color() else s
 
 
 def _red(s):
-    return f"\033[91m{s}\033[0m" if USE_COLOR else s
+    return f"\033[91m{s}\033[0m" if _use_color() else s
 
 
 def _yellow(s):
-    return f"\033[93m{s}\033[0m" if USE_COLOR else s
+    return f"\033[93m{s}\033[0m" if _use_color() else s
 
 
 def _cyan(s):
-    return f"\033[96m{s}\033[0m" if USE_COLOR else s
+    return f"\033[96m{s}\033[0m" if _use_color() else s
 
 
 def _bold(s):
-    return f"\033[1m{s}\033[0m" if USE_COLOR else s
+    return f"\033[1m{s}\033[0m" if _use_color() else s
 
 
 def _input(prompt):
@@ -88,9 +109,9 @@ def _show_status():
         val = creds.get(key, "")
         status = validation.get(key)
         icon = _status_icon(status, info["required"])
-        masked = (
-            val[:8] + "*" * min(len(val) - 8, 12) if val and info["secret"] else val
-        )
+        # Máscara constante (M-P12): antes se mostraban 8 caracteres
+        # del secreto, y el prefijo de un token de Telegram lo identifica.
+        masked = "••••••••" if val and info["secret"] else val
         label = f"{key:25s}"
         print(f"    {label} {icon}  {masked if val else _red(t('tui.status.empty'))}")
     print()
@@ -183,10 +204,16 @@ def _prompt_field(key, creds):
     print(f"\n  {label}")
     print(f"    {_cyan(t(f'config.help.{key}'))}")
     if current:
-        masked = current[:4] + "*" * min(len(current) - 4, 10)
-        print(t("tui.field.current", masked=masked))
+        print(t("tui.field.current", masked="••••••••"))
+        print(t("tui.field.delete_hint"))
     val = _input(t("tui.field.new_value"))
-    if val:
+    if val == "-" and current:
+        # Borrar la credencial guardada (M-P11): del dict en curso y
+        # del .env al momento; el guardado posterior no la resucita.
+        creds.pop(key, None)
+        delete_cred(key)
+        print(_green(t("tui.field.deleted")))
+    elif val:
         creds[key] = val
 
 
