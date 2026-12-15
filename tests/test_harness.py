@@ -672,11 +672,11 @@ class TestMessageChunkingAndDiscordFormatting(unittest.TestCase):
         for c in chunks:
             self.assertLessEqual(len(c), 1900)
 
-    @patch("src.bot.tg_send")
+    @patch("src.bot._tg_post_send")
     def test_tg_send_long_all_messages_under_1980(self, mock_send):
         from src.bot import tg_send_long
 
-        mock_send.return_value = 100
+        mock_send.return_value = (True, 100)
         long_text = "### Sección\n\n" + ("Información importante. " * 120)
         ok = tg_send_long(12345, long_text)
         self.assertTrue(ok)

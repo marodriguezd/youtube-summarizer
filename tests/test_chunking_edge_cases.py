@@ -436,10 +436,10 @@ class ChunkingFuzzTesting(unittest.TestCase):
 class ChunkingTgSendLongTest(unittest.TestCase):
     """Test tg_send_long behavior under edge-case conditions."""
 
-    @patch("src.bot.tg_send")
+    @patch("src.bot._tg_post_send")
     @patch("src.bot.time.sleep")
     def test_tg_send_long_boundary_dispatch(self, mock_sleep, mock_tg_send):
-        mock_tg_send.return_value = 101
+        mock_tg_send.return_value = (True, 101)
 
         # Test boundary cases through tg_send_long
         for test_len in [0, 1, 1899, 1900, 1901, 5000, 25000]:
@@ -458,13 +458,13 @@ class ChunkingTgSendLongTest(unittest.TestCase):
                     f"tg_send_long sent text > 1980 chars on call {call_idx} (len={len(text_arg)})",
                 )
 
-    @patch("src.bot.tg_send")
+    @patch("src.bot._tg_post_send")
     @patch("src.bot.time.sleep")
     def test_tg_send_long_reports_failure_if_any_chunk_fails(
         self, mock_sleep, mock_tg_send
     ):
         # 1st chunk succeeds, 2nd fails
-        mock_tg_send.side_effect = [101, None]
+        mock_tg_send.side_effect = [(True, 101), (False, None)]
         long_text = "A" * 1500 + "\n\n" + "B" * 1500
         ok = tg_send_long(9999, long_text)
         self.assertFalse(

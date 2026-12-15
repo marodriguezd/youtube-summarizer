@@ -284,24 +284,24 @@ class TestTickerFallbackBehavior(unittest.TestCase):
 
     @patch("src.bot.tg_send")
     @patch("src.bot.tg_edit")
-    def test_fallback_to_tg_send_when_message_id_none(self, mock_edit, mock_send):
-        """When message_id is None, ticker must fallback to tg_send."""
+    def test_fallback_first_send_adopts_id_then_edits(self, mock_edit, mock_send):
+        """Sin message_id: el primer tick envía y ADOPTA el id; los siguientes editan (M-P1)."""
         mock_send.return_value = 5555
+        mock_edit.return_value = True
         ticker = TelegramProgressTicker(
             chat_id=999, message_id=None, interval=0.02, max_ticks=2
         )
         ticker.start()
         self.assertTrue(
-            _wait_until(lambda: mock_send.call_count >= 2),
-            f"Expected at least 2 fallback sends, got {mock_send.call_count}",
+            _wait_until(lambda: mock_edit.call_count >= 1),
+            f"Expected the adopted id to be edited, sends={mock_send.call_count} edits={mock_edit.call_count}",
         )
         ticker.stop()
 
-        mock_edit.assert_not_called()
-        self.assertGreaterEqual(mock_send.call_count, 2)
-        args = mock_send.call_args_list[0][0]
-        self.assertEqual(args[0], 999)
-        self.assertIn("transcurridos", args[1])
+        self.assertEqual(mock_send.call_count, 1)
+        edit_args = mock_edit.call_args_list[0][0]
+        self.assertEqual(edit_args[0], 999)
+        self.assertEqual(edit_args[1], 5555)
 
     @patch("src.bot.tg_send")
     @patch("src.bot.tg_edit")
@@ -362,13 +362,13 @@ class TestTgSendRobustness(unittest.TestCase):
         self.assertIsNone(res)
 
     @patch("requests.post")
-    def test_tg_send_ok_with_missing_message_id_defaults_to_1(self, mock_post):
-        """If Telegram API returns ok:True but message_id is missing/non-int, tg_send returns 1."""
+    def test_tg_send_ok_with_missing_message_id_returns_none(self, mock_post):
+        """Si Telegram devuelve ok sin message_id, tg_send devuelve None (M-P2: fuera el centinela 1)."""
         mock_resp = MagicMock()
         mock_resp.json.return_value = {"ok": True, "result": {}}
         mock_post.return_value = mock_resp
         res = tg_send(chat_id=123, text="Hello")
-        self.assertEqual(res, 1)
+        self.assertIsNone(res)
 
     @patch("requests.post")
     def test_tg_send_telegram_api_error_returns_none(self, mock_post):
