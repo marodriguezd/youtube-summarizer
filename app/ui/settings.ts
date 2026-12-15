@@ -86,8 +86,9 @@ async function createTauriSettingsStore(): Promise<SettingsStore> {
       return parseSettings(await store.get<string>(STORAGE_KEY));
     },
     async save(settings: AppSettings): Promise<void> {
+      // Sin save() explícito (S-3): el store se cargó con
+      // autoSave: true, que ya persiste cada set.
       await store.set(STORAGE_KEY, JSON.stringify(settings));
-      await store.save();
     },
   };
 }
