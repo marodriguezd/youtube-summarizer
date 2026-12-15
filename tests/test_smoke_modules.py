@@ -159,6 +159,7 @@ class TestDaemonSmoke(unittest.TestCase):
         root = Path(self._tmp.name)
         for name, value in (
             ("PID_FILE", root / ".bot.pid"),
+            ("LOCK_FILE", root / ".bot-start.lock"),
             ("BOT_LOG", root / "logs" / "bot.log"),
             ("LOG_DIR", root / "logs"),
         ):

@@ -19,6 +19,7 @@ except ImportError:
     from src.i18n import t
 
 PID_FILE = get_env_path().parent / ".bot.pid"
+LOCK_FILE = get_env_path().parent / ".bot-start.lock"
 LOG_DIR = get_env_path().parent / "logs"
 BOT_LOG = LOG_DIR / "bot.log"
 
@@ -65,13 +66,24 @@ def _is_running(pid: int) -> bool:
     if sys.platform.startswith("linux"):
         try:
             with open(f"/proc/{pid}/cmdline", "rb") as f:
-                cmdline = f.read().split(b"\x00")
-                if not any(b"python" in arg or b"src.bot" in arg for arg in cmdline):
-                    return False
+                args = [
+                    a.decode("utf-8", "replace") for a in f.read().split(b"\x00") if a
+                ]
+            # PID reutilizado (M-P5): solo es EL bot si su cmdline es
+            # «python -m src.bot»; antes bastaba cualquier proceso python.
+            if not _cmdline_is_bot(args):
+                return False
         except Exception:
             pass
 
     return True
+
+
+def _cmdline_is_bot(args: list[str]) -> bool:
+    """True si la línea de comandos es la del bot: «… -m src.bot …»."""
+    return any(
+        args[i] == "-m" and args[i + 1] == "src.bot" for i in range(len(args) - 1)
+    )
 
 
 def _launch_bot(log_file) -> subprocess.Popen:
@@ -92,7 +104,7 @@ def _launch_bot(log_file) -> subprocess.Popen:
     )
 
 
-def _wait_for_healthy(pid: int) -> bool:
+def _wait_for_healthy(pid: int, min_offset: int = 0) -> bool:
     """
     Espera hasta que el bot haya escrito 'Bot iniciado' al log Y su proceso siga vivo.
     Devuelve True SOLO si ambas condiciones se cumplen dentro de HEALTH_CHECK_TIMEOUT.
@@ -103,16 +115,14 @@ def _wait_for_healthy(pid: int) -> bool:
         if not _is_running(pid):
             return False
         try:
-            # Seek al final del log (no cargar entero en RAM — puede ser grande).
-            tail_size = 4096  # 4 KB bastan para encontrar "Bot iniciado"
+            # Solo lo escrito por ESTA ejecución (M-P4): leer desde el
+            # offset previo al lanzamiento; el «Bot iniciado» de la
+            # ejecución anterior daba falsos sanos. Lectura acotada.
             with open(BOT_LOG, "rb") as f:
-                f.seek(0, os.SEEK_END)
-                size = f.tell()
-                # Leer desde el inicio si el log tiene menos de 4KB para evitar leer EOF
-                f.seek(max(0, size - tail_size))
-                tail = f.read().decode("utf-8", errors="replace")
+                f.seek(min_offset)
+                fresh = f.read(262144).decode("utf-8", errors="replace")
             # El re-check de _is_running cubre la race condition tras la señal.
-            if "Bot iniciado" in tail and _is_running(pid):
+            if "Bot iniciado" in fresh and _is_running(pid):
                 return True
         except FileNotFoundError:
             pass
@@ -135,9 +145,40 @@ def _kill_process(pid: int):
         print(t("daemon.kill_error", pid=pid, error=e))
 
 
+def _acquire_start_lock() -> int | None:
+    """Crea el lock de arranque (O_EXCL) y devuelve su fd, o None si
+    otro arranque sigue en curso. Un lock cuyo dueño murió se roba."""
+    for _attempt in range(2):
+        try:
+            fd = os.open(LOCK_FILE, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, str(os.getpid()).encode())
+            return fd
+        except FileExistsError:
+            try:
+                owner = int(LOCK_FILE.read_text(encoding="utf-8").strip())
+                os.kill(owner, 0)
+                return None  # el dueño vive: arranque en curso de verdad
+            except ValueError, ProcessLookupError, OSError:
+                LOCK_FILE.unlink(missing_ok=True)  # lock huérfano: robarlo
+    return None
+
+
 def start():
     """Arranca el bot en segundo plano."""
     load_env()
+    # Lock de arranque (M-P5): dos start() simultáneos lanzaban dos bots.
+    lock_fd = _acquire_start_lock()
+    if lock_fd is None:
+        print(t("daemon.start_locked"))
+        return
+    try:
+        _start_inner()
+    finally:
+        os.close(lock_fd)
+        LOCK_FILE.unlink(missing_ok=True)
+
+
+def _start_inner():
     if PID_FILE.exists():
         with open(PID_FILE) as f:
             pid = f.read().strip()
@@ -147,6 +188,8 @@ def start():
 
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     _rotate_log()
+    # Offset previo al lanzamiento para el health-check (M-P4).
+    pre_offset = BOT_LOG.stat().st_size if BOT_LOG.exists() else 0
 
     with open(BOT_LOG, "a") as log:
         log.write(f"\n--- Inicio {time.ctime()} ---\n")
@@ -155,7 +198,7 @@ def start():
     with open(PID_FILE, "w") as f:
         f.write(str(proc.pid))
 
-    if _wait_for_healthy(proc.pid):
+    if _wait_for_healthy(proc.pid, pre_offset):
         print(t("daemon.started", pid=proc.pid))
         print(t("daemon.log_line", path=BOT_LOG))
     else:
@@ -219,6 +262,15 @@ def stop():
     if _is_running(pid):
         with suppress(Exception):
             os.kill(pid, signal.SIGKILL if os.name != "nt" else signal.SIGTERM)
+
+    # Verificar la muerte antes de darlo por detenido (M-P5): antes se
+    # borraba el PID y se anunciaba la parada sin comprobarla.
+    deadline = time.time() + 3
+    while _is_running(pid) and time.time() < deadline:
+        time.sleep(0.2)
+    if _is_running(pid):
+        print(t("daemon.stop_failed", pid=pid))
+        return
 
     PID_FILE.unlink(missing_ok=True)
     print(t("daemon.stopped", pid=pid))
