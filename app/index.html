@@ -17,47 +17,78 @@
       <p class="hint" id="app-hint"></p>
     </header>
     <main>
-      <form id="summarize-form">
-        <label for="url" id="url-label"></label>
-        <div class="row">
-          <input
-            id="url"
-            type="text"
-            inputmode="url"
-            placeholder="https://www.youtube.com/watch?v=…"
-            required
-          />
-          <button id="summarize" class="primary" type="submit"></button>
-        </div>
-      </form>
+      <!-- Vista Resumir (D3): campo de URL y resultado, como siempre. -->
+      <section class="view" id="view-summarize">
+        <form id="summarize-form">
+          <label for="url" id="url-label"></label>
+          <div class="row">
+            <input
+              id="url"
+              type="text"
+              inputmode="url"
+              placeholder="https://www.youtube.com/watch?v=…"
+              required
+            />
+            <button id="summarize" class="primary" type="submit"></button>
+          </div>
+        </form>
 
-      <div class="status-row">
-        <svg
-          id="loader"
-          class="loader"
-          viewBox="0 0 40 40"
-          width="22"
-          height="22"
-          hidden
-          aria-hidden="true"
-        >
-          <rect x="6" y="6" width="28" height="28" rx="14" />
-        </svg>
-        <p id="status" role="status" aria-live="polite"></p>
-      </div>
-      <p id="error" role="alert"></p>
-
-      <section id="result-section" hidden>
-        <div class="row result-head">
-          <h2 id="result-title"></h2>
-          <span id="char-count"></span>
-          <button id="copy" class="tonal" type="button"></button>
+        <div class="status-row">
+          <svg
+            id="loader"
+            class="loader"
+            viewBox="0 0 40 40"
+            width="22"
+            height="22"
+            hidden
+            aria-hidden="true"
+          >
+            <rect x="6" y="6" width="28" height="28" rx="14" />
+          </svg>
+          <p id="status" role="status" aria-live="polite"></p>
         </div>
-        <pre id="result"></pre>
+        <p id="error" role="alert"></p>
+
+        <section id="result-section" hidden>
+          <div class="row result-head">
+            <h2 id="result-title"></h2>
+            <span id="char-count"></span>
+          </div>
+          <div class="row copy-row">
+            <button id="copy" class="tonal" type="button"></button>
+            <button id="copy-whatsapp" class="tonal" type="button"></button>
+          </div>
+          <pre id="result"></pre>
+        </section>
       </section>
 
-      <details id="settings-section">
-        <summary id="settings-summary"></summary>
+      <!-- Vista Historial (D2): resúmenes guardados en local. La lista
+           y el detalle los pinta ui/main.ts. -->
+      <section class="view" id="view-history" hidden>
+        <div id="history-list-wrap">
+          <p id="history-empty" class="hint"></p>
+          <ul id="history-list"></ul>
+          <button id="history-clear" class="tonal" type="button"></button>
+        </div>
+        <div id="history-detail" hidden>
+          <div class="row copy-row">
+            <button id="history-back" class="tonal" type="button"></button>
+            <button id="history-copy" class="tonal" type="button"></button>
+            <button
+              id="history-copy-whatsapp"
+              class="tonal"
+              type="button"
+            ></button>
+            <button id="history-delete" class="tonal" type="button"></button>
+          </div>
+          <p id="history-detail-meta" class="hint"></p>
+          <pre id="history-detail-text"></pre>
+        </div>
+      </section>
+
+      <!-- Vista Ajustes (D4): sustituye al <details> de la pasada
+           anterior; mismos grupos y campos. -->
+      <section class="view" id="view-settings" hidden>
         <form id="settings-form">
           <fieldset class="group">
             <legend id="group-credentials-label"></legend>
@@ -101,8 +132,22 @@
           <button id="save-settings" class="primary" type="submit"></button>
           <p class="hint" id="settings-hint"></p>
         </form>
-      </details>
+      </section>
     </main>
+
+    <!-- Barra flotante (D1): cristal esmerilado como la de Project
+         Mountain, tres destinos e indicador viajero con muelle. -->
+    <nav id="tabbar" aria-label="main">
+      <span id="tab-indicator" aria-hidden="true"></span>
+      <button
+        class="tab"
+        type="button"
+        data-view="summarize"
+        aria-current="page"
+      ></button>
+      <button class="tab" type="button" data-view="history"></button>
+      <button class="tab" type="button" data-view="settings"></button>
+    </nav>
     <script type="module" src="/ui/main.ts"></script>
   </body>
 </html>

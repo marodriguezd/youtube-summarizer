@@ -1,29 +1,32 @@
-/* Design tokens and styles for the single-page UI.
-   Mountain UI/UX pass (16 Dec 2026, decisions D1-D9): a light design
-   system of our own over native HTML — M3-style tonal palettes from a
-   brand seed, shape/spacing/motion tokens, spring motion (ui/spring.ts),
-   frosted glass on the sticky header only, no component framework.
-   Every color below is a token; components never hardcode a hex. */
+/* Design tokens and styles for the UI.
+   Pasada visual (16 Dec 2026, D1-D9) + interfaz v2 (misma noche,
+   D1-D6 de la segunda ronda): sistema ligero propio sobre HTML
+   nativo — paletas tonales M3, tokens de forma/espaciado/movimiento,
+   muelles (ui/spring.ts) y cristal esmerilado SOLO en la barra
+   flotante inferior, como la de Project Mountain.
+   Paleta (D6): la Forest de Project Mountain — semilla verde
+   #2D5016, secundaria #87A878 — en oscuro y su par en claro.
+   Ningún componente escribe un hex: todo sale de tokens. */
 
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
 
-  /* Color — light scheme, from the brand seed (deep YouTube red). */
-  --primary: #a62b25;
+  /* Color — light scheme, Mountain Forest seeds. */
+  --primary: #3c6a1d;
   --on-primary: #ffffff;
-  --primary-container: #ffdad4;
-  --on-primary-container: #5f1410;
-  --surface: #fff8f6;
+  --primary-container: #c6f19e;
+  --on-primary-container: #102400;
+  --surface: #f8faef;
   --surface-card: #ffffff;
-  --on-surface: #201a19;
-  --on-surface-variant: #534341;
-  --outline: #857371;
+  --on-surface: #1b1e12;
+  --on-surface-variant: #44493a;
+  --outline: #757a68;
   --outline-soft: color-mix(in srgb, currentColor 14%, transparent);
   --error: #ba1a1a;
   --in-band: #1b6b3a;
   --out-of-band: #8a6d00;
-  --header-glass: color-mix(in srgb, var(--surface) 78%, transparent);
+  --bar-glass: color-mix(in srgb, var(--surface) 76%, transparent);
   --focus-ring: var(--primary);
 
   /* Shape, spacing, motion. */
@@ -34,22 +37,22 @@
   --space-2: 0.75rem;
   --space-3: 1rem;
   --space-4: 1.5rem;
-  --blur-header: 16px;
+  --blur-bar: 16px;
   --ease-spring: cubic-bezier(0.2, 0.9, 0.25, 1.08);
   --dur-fast: 140ms;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --primary: #ffb4a8;
-    --on-primary: #5f1410;
-    --primary-container: #7e2a24;
-    --on-primary-container: #ffdad4;
-    --surface: #1a1110;
-    --surface-card: #261d1b;
-    --on-surface: #f1dedc;
-    --on-surface-variant: #d8c2be;
-    --outline: #a08c89;
+    --primary: #a9d68f;
+    --on-primary: #1e3a05;
+    --primary-container: #2d5016;
+    --on-primary-container: #c6f19e;
+    --surface: #111409;
+    --surface-card: #1d2113;
+    --on-surface: #e4e9d5;
+    --on-surface-variant: #c3cbb0;
+    --outline: #8d947e;
     --error: #ffb4ab;
     --in-band: #7ed491;
     --out-of-band: #e3c04d;
@@ -66,21 +69,9 @@ body {
   color: var(--on-surface);
 }
 
-/* Frosted glass header (D4): one surface only, blur tokenized, and an
-   opaque fallback where backdrop-filter is unavailable (WebKitGTK). */
 .app-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
   padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-3)
     var(--space-2);
-  background: var(--surface);
-}
-@supports (backdrop-filter: blur(1px)) {
-  .app-header {
-    background: var(--header-glass);
-    backdrop-filter: blur(var(--blur-header)) saturate(1.4);
-  }
 }
 .app-header h1 {
   max-width: 44rem;
@@ -95,13 +86,20 @@ body {
 main {
   max-width: 44rem;
   margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
   padding: var(--space-3);
   padding-left: calc(var(--space-3) + env(safe-area-inset-left));
   padding-right: calc(var(--space-3) + env(safe-area-inset-right));
-  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+  /* Hueco para la barra flotante: que nunca tape el contenido. */
+  padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+}
+
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.view[hidden] {
+  display: none;
 }
 
 h2 {
@@ -132,8 +130,7 @@ input {
   font: inherit;
 }
 input:focus-visible,
-button:focus-visible,
-summary:focus-visible {
+button:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
@@ -186,7 +183,7 @@ button:disabled {
   margin: 0;
 }
 
-/* Expressive loading indicator (D7): a rounded square that morphs and
+/* Expressive loading indicator: a rounded square that morphs and
    turns while a summary runs; the stage text next to it says which
    phase. Geometry animation (rx) degrades to rotation where the
    WebView does not animate SVG geometry properties. */
@@ -222,6 +219,10 @@ button:disabled {
 .result-head {
   justify-content: space-between;
 }
+.copy-row {
+  flex-wrap: wrap;
+  margin-top: var(--space-1);
+}
 #char-count {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
@@ -232,7 +233,8 @@ button:disabled {
 #char-count.out-of-band {
   color: var(--out-of-band);
 }
-#result {
+#result,
+#history-detail-text {
   white-space: pre-wrap;
   word-break: break-word;
   background: var(--surface-card);
@@ -243,19 +245,43 @@ button:disabled {
   overflow: auto;
 }
 
-details {
-  border-top: 1px solid var(--outline-soft);
-  padding-top: var(--space-1);
+/* Historial (D2): tarjetas tocables con título y fecha. */
+#history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
-summary {
-  cursor: pointer;
-  font-weight: 600;
-  border-radius: var(--radius-control);
-  padding: 0.25rem 0.5rem;
-  margin-left: -0.5rem;
+.history-item {
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  white-space: normal;
+  background: var(--surface-card);
+  border: 1px solid var(--outline-soft);
+  border-radius: var(--radius-card);
+  padding: var(--space-2) var(--space-3);
+}
+.history-item .h-title {
+  font-weight: 700;
+}
+.history-item .h-meta {
+  color: var(--on-surface-variant);
+  font-size: 0.85rem;
+}
+#history-clear {
+  margin-top: var(--space-2);
+}
+#history-detail .copy-row {
+  margin-top: 0;
 }
 
-/* Settings groups (D8): rounded cards with dividers between fields. */
+/* Settings groups: rounded cards with dividers between fields. */
 .group {
   border: 1px solid var(--outline-soft);
   border-radius: var(--radius-card);
@@ -280,7 +306,7 @@ summary {
   margin-top: var(--space-1);
 }
 
-/* Language menu (D5): floating panel with a spring; the selection
+/* Language menu: floating panel with a spring; the selection
    indicator is a pill that travels between options (ui/spring.ts
    drives its transform from main.ts). */
 .menu-wrap {
@@ -343,6 +369,54 @@ summary {
 .menu .option[aria-selected="true"] {
   color: var(--on-primary-container);
   font-weight: 600;
+}
+
+/* Barra flotante (D1): cristal esmerilado como la de Project
+   Mountain — la única superficie de cristal de la app — con el
+   indicador que rellena la celda del destino activo y viaja con el
+   muelle de ui/spring.ts. Fallback opaco sin backdrop-filter. */
+#tabbar {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+  width: min(44rem, calc(100% - 1.5rem));
+  box-sizing: border-box;
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.35rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--outline-soft);
+  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.25);
+  background: var(--surface);
+  z-index: 30;
+}
+@supports (backdrop-filter: blur(1px)) {
+  #tabbar {
+    background: var(--bar-glass);
+    backdrop-filter: blur(var(--blur-bar)) saturate(1.4);
+  }
+}
+#tab-indicator {
+  position: absolute;
+  top: 0.35rem;
+  bottom: 0.35rem;
+  left: 0;
+  border-radius: var(--radius-pill);
+  background: var(--primary-container);
+  will-change: transform, width;
+}
+.tab {
+  flex: 1;
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  color: var(--on-surface-variant);
+  font-weight: 600;
+  padding: 0.7rem 0.25rem;
+}
+.tab[aria-current="page"] {
+  color: var(--on-primary-container);
 }
 
 @media (prefers-reduced-motion: reduce) {
