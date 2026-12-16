@@ -1,72 +1,224 @@
+/* Design tokens and styles for the single-page UI.
+   Mountain UI/UX pass (16 Dec 2026, decisions D1-D9): a light design
+   system of our own over native HTML — M3-style tonal palettes from a
+   brand seed, shape/spacing/motion tokens, spring motion (ui/spring.ts),
+   frosted glass on the sticky header only, no component framework.
+   Every color below is a token; components never hardcode a hex. */
+
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
+
+  /* Color — light scheme, from the brand seed (deep YouTube red). */
+  --primary: #a62b25;
+  --on-primary: #ffffff;
+  --primary-container: #ffdad4;
+  --on-primary-container: #5f1410;
+  --surface: #fff8f6;
+  --surface-card: #ffffff;
+  --on-surface: #201a19;
+  --on-surface-variant: #534341;
+  --outline: #857371;
+  --outline-soft: color-mix(in srgb, currentColor 14%, transparent);
+  --error: #ba1a1a;
+  --in-band: #1b6b3a;
+  --out-of-band: #8a6d00;
+  --header-glass: color-mix(in srgb, var(--surface) 78%, transparent);
+  --focus-ring: var(--primary);
+
+  /* Shape, spacing, motion. */
+  --radius-card: 1rem;
+  --radius-control: 0.75rem;
+  --radius-pill: 999px;
+  --space-1: 0.5rem;
+  --space-2: 0.75rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --blur-header: 16px;
+  --ease-spring: cubic-bezier(0.2, 0.9, 0.25, 1.08);
+  --dur-fast: 140ms;
 }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --primary: #ffb4a8;
+    --on-primary: #5f1410;
+    --primary-container: #7e2a24;
+    --on-primary-container: #ffdad4;
+    --surface: #1a1110;
+    --surface-card: #261d1b;
+    --on-surface: #f1dedc;
+    --on-surface-variant: #d8c2be;
+    --outline: #a08c89;
+    --error: #ffb4ab;
+    --in-band: #7ed491;
+    --out-of-band: #e3c04d;
+  }
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   margin: 0;
-  padding: 1rem;
+  background: var(--surface);
+  color: var(--on-surface);
 }
+
+/* Frosted glass header (D4): one surface only, blur tokenized, and an
+   opaque fallback where backdrop-filter is unavailable (WebKitGTK). */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-3)
+    var(--space-2);
+  background: var(--surface);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .app-header {
+    background: var(--header-glass);
+    backdrop-filter: blur(var(--blur-header)) saturate(1.4);
+  }
+}
+.app-header h1 {
+  max-width: 44rem;
+  margin: 0 auto;
+  font-size: 1.4rem;
+}
+.app-header .hint {
+  max-width: 44rem;
+  margin: 0.25rem auto 0;
+}
+
 main {
   max-width: 44rem;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  padding-left: calc(var(--space-3) + env(safe-area-inset-left));
+  padding-right: calc(var(--space-3) + env(safe-area-inset-right));
+  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
 }
-h1 {
-  font-size: 1.4rem;
-  margin: 0.5rem 0 0;
-}
+
 h2 {
   font-size: 1.1rem;
   margin: 0;
 }
 .hint {
-  opacity: 0.75;
+  color: var(--on-surface-variant);
   font-size: 0.9rem;
   margin: 0;
 }
-label {
+label,
+.field-label {
   display: block;
   font-weight: 600;
-  margin-top: 0.6rem;
+  margin-top: var(--space-1);
 }
-input,
-select {
+
+input {
   width: 100%;
   box-sizing: border-box;
-  padding: 0.5rem;
+  padding: 0.6rem 0.75rem;
   margin-top: 0.25rem;
+  background: var(--surface-card);
+  color: var(--on-surface);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-control);
+  font: inherit;
 }
+input:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .row {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-1);
   align-items: center;
 }
 .row input {
   flex: 1;
+  margin-top: 0;
 }
+
 button {
-  padding: 0.5rem 1rem;
+  padding: 0.6rem 1.1rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--surface-card);
+  color: var(--on-surface);
+  font: inherit;
   cursor: pointer;
   white-space: nowrap;
+  transition: transform var(--dur-fast) var(--ease-spring);
+}
+button:active {
+  transform: scale(0.97);
+}
+button.primary {
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+}
+button.tonal {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
 }
 button:disabled {
   opacity: 0.6;
   cursor: wait;
 }
-#status {
+
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   min-height: 1.2em;
+}
+#status {
   margin: 0;
 }
+
+/* Expressive loading indicator (D7): a rounded square that morphs and
+   turns while a summary runs; the stage text next to it says which
+   phase. Geometry animation (rx) degrades to rotation where the
+   WebView does not animate SVG geometry properties. */
+.loader rect {
+  fill: var(--primary);
+  transform-origin: center;
+  animation: loader-morph 1.6s var(--ease-spring) infinite;
+}
+@keyframes loader-morph {
+  0% {
+    rx: 14;
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    rx: 5;
+    transform: rotate(180deg) scale(0.82);
+  }
+  100% {
+    rx: 14;
+    transform: rotate(360deg) scale(1);
+  }
+}
+
 #error {
-  color: #c0392b;
+  color: var(--error);
   margin: 0;
   white-space: pre-wrap;
 }
 #error:empty {
   display: none;
 }
+
 .result-head {
   justify-content: space-between;
 }
@@ -75,25 +227,130 @@ button:disabled {
   font-weight: 600;
 }
 #char-count.in-band {
-  color: #1e8449;
+  color: var(--in-band);
 }
 #char-count.out-of-band {
-  color: #b7950b;
+  color: var(--out-of-band);
 }
 #result {
   white-space: pre-wrap;
   word-break: break-word;
-  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
-  border-radius: 0.5rem;
-  padding: 0.75rem;
+  background: var(--surface-card);
+  border: 1px solid var(--outline-soft);
+  border-radius: var(--radius-card);
+  padding: var(--space-2);
   max-height: 50vh;
   overflow: auto;
 }
+
 details {
-  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-  padding-top: 0.5rem;
+  border-top: 1px solid var(--outline-soft);
+  padding-top: var(--space-1);
 }
 summary {
   cursor: pointer;
   font-weight: 600;
+  border-radius: var(--radius-control);
+  padding: 0.25rem 0.5rem;
+  margin-left: -0.5rem;
+}
+
+/* Settings groups (D8): rounded cards with dividers between fields. */
+.group {
+  border: 1px solid var(--outline-soft);
+  border-radius: var(--radius-card);
+  background: var(--surface-card);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+.group legend {
+  font-weight: 700;
+  padding: 0 0.25rem;
+  color: var(--on-surface-variant);
+}
+.group .field + .field {
+  border-top: 1px solid var(--outline-soft);
+  margin-top: var(--space-2);
+  padding-top: var(--space-1);
+}
+#settings-form > button {
+  margin-top: var(--space-3);
+}
+#settings-form .hint {
+  margin-top: var(--space-1);
+}
+
+/* Language menu (D5): floating panel with a spring; the selection
+   indicator is a pill that travels between options (ui/spring.ts
+   drives its transform from main.ts). */
+.menu-wrap {
+  position: relative;
+  margin-top: 0.25rem;
+}
+#language-button {
+  width: 100%;
+  text-align: left;
+  border-color: var(--outline);
+  border-radius: var(--radius-control);
+  padding: 0.6rem 0.75rem;
+}
+.menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 20;
+  background: var(--surface-card);
+  border: 1px solid var(--outline-soft);
+  border-radius: var(--radius-card);
+  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.22);
+  padding: 0.25rem;
+  transform-origin: top center;
+}
+.menu.opening {
+  animation: menu-in var(--dur-fast) var(--ease-spring);
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(-0.25rem);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+#language-indicator {
+  position: absolute;
+  left: 0.25rem;
+  right: 0.25rem;
+  top: 0;
+  height: 2.5rem;
+  border-radius: var(--radius-control);
+  background: var(--primary-container);
+  will-change: transform;
+}
+.menu .option {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 2.5rem;
+  text-align: left;
+  background: transparent;
+  border-radius: var(--radius-control);
+  padding: 0.5rem 0.75rem;
+}
+.menu .option[aria-selected="true"] {
+  color: var(--on-primary-container);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader rect,
+  .menu.opening {
+    animation: none;
+  }
+  button {
+    transition: none;
+  }
 }
