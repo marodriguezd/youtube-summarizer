@@ -5,47 +5,47 @@
    muelles (ui/spring.ts) y cristal esmerilado SOLO en la barra
    flotante inferior, como la de Project Mountain.
    Tema único: la Verdigrís de Project Mountain — la seña de
-   identidad de la casa (decisión de Miguel, 16 Dec 2026) — con
-   los valores escogidos de la propia Mountain, no una derivación
-   tonal de la semilla: superficies pizarra neutras y el acento
-   verde azulado en su rol secundario, como en Mountain (oscuro:
-   superficie #111827, tarjeta #171C21, texto #F9FAFB, primario
-   pizarra #D1D5DB, secundario #5EEAD4 con contenedor #115E59
-   para los indicadores; claro: primario #374151, secundario
-   #0D9488), según el sistema y sin selector de tema: la app se
-   queda simple.
+   identidad de la casa (decisión de Miguel, 16 Dec 2026). Los
+   valores oscuros están MUESTREADOS con color-picker sobre la
+   interfaz real renderizada de Mountain (método de Miguel: el
+   fichero de paleta no coincide con lo que la librería pinta —
+   familia verde sobre casi-negro, no pizarra/teal de fichero).
+   El esquema claro NO viene de captura (Mountain se usa en
+   oscuro): está generado de la misma familia muestreada.
+   Sin selector de tema: la app se queda simple.
    Ningún componente escribe un hex: todo sale de tokens. */
 
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
 
-  /* Color — light scheme: Mountain's Verdigrís file, role for role
-     (lib/core/theme/palettes/obsidian_palette.dart). */
-  --primary: #374151;
+  /* Color — light scheme, generated from the sampled family
+     (no Mountain light capture exists). */
+  --primary: #3b6328;
   --on-primary: #ffffff;
-  --primary-container: #e5e7eb;
-  --on-primary-container: #1f2937;
-  --secondary: #0d9488;
+  --primary-container: #d3edc2;
+  --on-primary-container: #1e3315;
+  --secondary: #537c3e;
   --on-secondary: #ffffff;
-  --secondary-container: #ccfbf1;
-  --on-secondary-container: #134e4a;
-  --tertiary: #6366f1;
+  --secondary-container: #dcebd2;
+  --on-secondary-container: #243d16;
+  --tertiary: #6b7f5e;
   --on-tertiary: #ffffff;
-  --tertiary-container: #e0e7ff;
-  --on-tertiary-container: #312e81;
-  --surface: #f2f4f7;
+  --tertiary-container: #e3eadb;
+  --on-tertiary-container: #2a331f;
+  --surface: #f4f6f0;
   --surface-card: #ffffff;
-  --on-surface: #111827;
-  --on-surface-variant: #6b7280;
-  --outline: #9ca3af;
-  --indicator: #ccfbf1;
-  --on-indicator: #134e4a;
+  --on-surface: #161a13;
+  --on-surface-variant: #55604c;
+  --outline: #b9c2b0;
+  --indicator: #537c3e;
+  --on-indicator: #f2f9ec;
+  --bar-bg: #e7ebe0;
   --outline-soft: color-mix(in srgb, currentColor 14%, transparent);
-  --error: #dc2626;
-  --in-band: #0d9488;
+  --error: #ba1a1a;
+  --in-band: #3b6328;
   --out-of-band: #8a6d00;
-  --bar-glass: color-mix(in srgb, var(--surface) 76%, transparent);
+  --bar-glass: color-mix(in srgb, var(--bar-bg) 82%, transparent);
   --focus-ring: var(--primary);
 
   /* Shape, spacing, motion. */
@@ -63,27 +63,28 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --primary: #d1d5db;
-    --on-primary: #1f2937;
-    --primary-container: #4b5563;
-    --on-primary-container: #e5e7eb;
-    --secondary: #5eead4;
-    --on-secondary: #134e4a;
-    --secondary-container: #115e59;
-    --on-secondary-container: #ccfbf1;
-    --tertiary: #a5b4fc;
-    --on-tertiary: #312e81;
-    --tertiary-container: #3730a3;
-    --on-tertiary-container: #e0e7ff;
-    --surface: #111827;
-    --surface-card: #171c21;
+    --primary: #92d59f;
+    --on-primary: #1c2e12;
+    --primary-container: #537c3e;
+    --on-primary-container: #eaf7e0;
+    --secondary: #92d59f;
+    --on-secondary: #1c2e12;
+    --secondary-container: #3b6328;
+    --on-secondary-container: #e4f6da;
+    --tertiary: #a7c4a0;
+    --on-tertiary: #1e2a18;
+    --tertiary-container: #33402c;
+    --on-tertiary-container: #dcebd4;
+    --surface: #11131a;
+    --surface-card: #1a1b23;
     --on-surface: #f9fafb;
-    --on-surface-variant: #9ca3af;
-    --outline: #6b7280;
-    --indicator: #115e59;
-    --on-indicator: #ccfbf1;
+    --on-surface-variant: #a6abb5;
+    --outline: #3f404c;
+    --indicator: #3b6328;
+    --on-indicator: #92d59f;
+    --bar-bg: #222528;
     --error: #fca5a5;
-    --in-band: #5eead4;
+    --in-band: #92d59f;
     --out-of-band: #e3c04d;
   }
 }
@@ -417,7 +418,7 @@ button:disabled {
   border-radius: var(--radius-pill);
   border: 1px solid var(--outline-soft);
   box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.25);
-  background: var(--surface);
+  background: var(--bar-bg);
   z-index: 30;
 }
 @supports (backdrop-filter: blur(1px)) {
