@@ -5,10 +5,12 @@
    muelles (ui/spring.ts) y cristal esmerilado SOLO en la barra
    flotante inferior, como la de Project Mountain.
    Tema único: la Verdigrís de Project Mountain — la seña de
-   identidad de la casa (decisión de Miguel, 16 Dec 2026) —
-   derivada por tonos M3 de sus semillas reales (primaria pizarra
-   #374151, secundaria verde azulado #0D9488, terciaria índigo
-   #6366F1), en oscuro y su par en claro según el sistema, sin
+   identidad de la casa (decisión de Miguel, 16 Dec 2026) — con
+   los valores escogidos de la propia Mountain, no una derivación
+   tonal de la semilla: superficies pizarra neutras y el acento
+   verde azulado donde Mountain lo pone (oscuro: fondo #0D1117,
+   tarjeta #171C21, texto #F9FAFB, contorno #374151, acento
+   #5EEAD4; claro: acento #0D9488), según el sistema y sin
    selector de tema: la app se queda simple.
    Ningún componente escribe un hex: todo sale de tokens. */
 
@@ -16,27 +18,27 @@
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
 
-  /* Color — light scheme, Mountain Verdigrís seeds. */
-  --primary: #475569;
+  /* Color — light scheme, Mountain Verdigrís real values. */
+  --primary: #0d9488;
   --on-primary: #ffffff;
-  --primary-container: #d9e1ec;
-  --on-primary-container: #2c3846;
+  --primary-container: #99f6e4;
+  --on-primary-container: #07332c;
   --secondary: #0f766e;
   --on-secondary: #ffffff;
-  --secondary-container: #b2ede3;
+  --secondary-container: #ccfbf1;
   --on-secondary-container: #053f38;
-  --tertiary: #4f46e5;
+  --tertiary: #6366f1;
   --on-tertiary: #ffffff;
-  --tertiary-container: #dfe0ff;
-  --on-tertiary-container: #282a78;
-  --surface: #f7f9fc;
+  --tertiary-container: #e0e7ff;
+  --on-tertiary-container: #312e81;
+  --surface: #f7f8f9;
   --surface-card: #ffffff;
-  --on-surface: #171c23;
-  --on-surface-variant: #424a55;
-  --outline: #727a86;
+  --on-surface: #10151b;
+  --on-surface-variant: #5b6572;
+  --outline: #c3cad2;
   --outline-soft: color-mix(in srgb, currentColor 14%, transparent);
   --error: #ba1a1a;
-  --in-band: #0b6e63;
+  --in-band: #0d9488;
   --out-of-band: #8a6d00;
   --bar-glass: color-mix(in srgb, var(--surface) 76%, transparent);
   --focus-ring: var(--primary);
@@ -56,25 +58,25 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --primary: #bcc7d6;
-    --on-primary: #27313d;
-    --primary-container: #374151;
-    --on-primary-container: #d9e1ec;
-    --secondary: #4fd8c6;
-    --on-secondary: #00382f;
-    --secondary-container: #005047;
-    --on-secondary-container: #6ff5e1;
-    --tertiary: #c0c1ff;
-    --on-tertiary: #2b2b8c;
-    --tertiary-container: #4345b8;
-    --on-tertiary-container: #e0e0ff;
-    --surface: #0e1218;
-    --surface-card: #1a212b;
-    --on-surface: #dfe5ee;
-    --on-surface-variant: #bfc7d2;
-    --outline: #89929e;
+    --primary: #5eead4;
+    --on-primary: #07332c;
+    --primary-container: #0c3b34;
+    --on-primary-container: #5eead4;
+    --secondary: #5eead4;
+    --on-secondary: #07332c;
+    --secondary-container: #0c3b34;
+    --on-secondary-container: #99f6e4;
+    --tertiary: #a5b4fc;
+    --on-tertiary: #1e1b4b;
+    --tertiary-container: #312e81;
+    --on-tertiary-container: #e0e7ff;
+    --surface: #0d1117;
+    --surface-card: #171c21;
+    --on-surface: #f9fafb;
+    --on-surface-variant: #98a2ae;
+    --outline: #374151;
     --error: #ffb4ab;
-    --in-band: #4fd8c6;
+    --in-band: #5eead4;
     --out-of-band: #e3c04d;
   }
 }
