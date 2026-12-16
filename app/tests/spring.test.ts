@@ -8,9 +8,11 @@ function run(
   steps: number,
   options?: Parameters<typeof stepSpring>[3],
 ): SpringState[] {
-  const states: SpringState[] = [{ value: from, velocity: 0 }];
+  let state: SpringState = { value: from, velocity: 0 };
+  const states: SpringState[] = [state];
   for (let i = 0; i < steps; i++) {
-    states.push(stepSpring(states[i], target, 1 / 120, options));
+    state = stepSpring(state, target, 1 / 120, options);
+    states.push(state);
   }
   return states;
 }
@@ -18,7 +20,7 @@ function run(
 describe("stepSpring", () => {
   it("converges to the target and settles", () => {
     const states = run(0, 100, 600);
-    const last = states[states.length - 1];
+    const last = states[states.length - 1] as SpringState;
     expect(last.value).toBeCloseTo(100, 0);
     expect(springSettled(last, 100)).toBe(true);
   });
@@ -36,8 +38,7 @@ describe("stepSpring", () => {
   });
 
   it("moves toward the target from the first step", () => {
-    const [first] = run(0, 100, 1);
-    const next = stepSpring(first, 100, 1 / 120);
+    const next = stepSpring({ value: 0, velocity: 0 }, 100, 1 / 120);
     expect(next.value).toBeGreaterThan(0);
   });
 });

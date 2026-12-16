@@ -27,10 +27,10 @@ function currentLang(): string {
   return normalizeUiLanguage(settings.outputLanguage);
 }
 
-function el<T extends HTMLElement>(id: string): T {
+function el<T extends Element>(id: string): T {
   const node = document.getElementById(id);
   if (!node) throw new Error(t("ui.missingElement", currentLang(), { id }));
-  return node as T;
+  return node as unknown as T;
 }
 
 const urlInput = el<HTMLInputElement>("url");
@@ -137,7 +137,9 @@ function onMenuKeyDown(event: KeyboardEvent): void {
   const codes = [...optionButtons.keys()];
   const current = codes.indexOf(languageChoice);
   const delta = event.key === "ArrowDown" ? 1 : -1;
-  const next = codes[(current + delta + codes.length) % codes.length];
+  const next = codes[
+    (current + delta + codes.length) % codes.length
+  ] as string;
   event.preventDefault();
   selectLanguage(next, false);
 }
