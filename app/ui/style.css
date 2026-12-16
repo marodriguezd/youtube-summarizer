@@ -4,7 +4,7 @@
    nativo — paletas tonales M3, tokens de forma/espaciado/movimiento,
    muelles (ui/spring.ts) y cristal esmerilado SOLO en la barra
    flotante inferior, como la de Project Mountain.
-   Paleta por defecto: la Obsidiana de Project Mountain — la seña
+   Paleta por defecto: la Verdigrís de Project Mountain — la seña
    de identidad de la casa (decisión de Miguel, 16 Dec 2026) —
    derivada por tonos M3 de sus semillas reales (primaria pizarra
    #374151, secundaria verde azulado #0D9488, terciaria índigo
@@ -17,7 +17,7 @@
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
 
-  /* Color — light scheme, Mountain Obsidian seeds. */
+  /* Color — light scheme, Mountain Verdigrís seeds. */
   --primary: #475569;
   --on-primary: #ffffff;
   --primary-container: #d9e1ec;
