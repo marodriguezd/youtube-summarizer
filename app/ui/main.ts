@@ -7,6 +7,7 @@
 import { LANGUAGE_NAMES } from "../core/prompt";
 import { SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS } from "../core/verify";
 import { SummarizeError, summarizeVideo } from "./controller";
+import { tapHaptic } from "./haptics";
 import { createHttpClient } from "./http";
 import { normalizeUiLanguage, t } from "./i18n";
 import {
@@ -15,9 +16,12 @@ import {
   type AppSettings,
   type SettingsStore,
 } from "./settings";
+import { springTo, type SpringHandle } from "./spring";
 
 let store: SettingsStore | null = null;
 let settings: AppSettings = { ...DEFAULT_SETTINGS };
+/** Language chosen in the menu; readSettingsForm() folds it into settings. */
+let languageChoice: string = DEFAULT_SETTINGS.outputLanguage;
 
 function currentLang(): string {
   return normalizeUiLanguage(settings.outputLanguage);
@@ -34,6 +38,7 @@ const summarizeForm = el<HTMLFormElement>("summarize-form");
 const summarizeButton = el<HTMLButtonElement>("summarize");
 const statusEl = el<HTMLParagraphElement>("status");
 const errorEl = el<HTMLParagraphElement>("error");
+const loaderEl = el<SVGElement>("loader");
 const resultSection = el<HTMLElement>("result-section");
 const resultEl = el<HTMLPreElement>("result");
 const charCountEl = el<HTMLSpanElement>("char-count");
@@ -42,14 +47,114 @@ const settingsForm = el<HTMLFormElement>("settings-form");
 const ngEmailInput = el<HTMLInputElement>("ng-email");
 const ngPasswordInput = el<HTMLInputElement>("ng-password");
 const geminiKeyInput = el<HTMLInputElement>("gemini-key");
-const languageSelect = el<HTMLSelectElement>("language");
+const languageButton = el<HTMLButtonElement>("language-button");
+const languageMenu = el<HTMLDivElement>("language-menu");
+const languageIndicator = el<HTMLSpanElement>("language-indicator");
 
+// --- Language menu (D5): floating panel, spring, travelling indicator. ---
+
+const optionButtons = new Map<string, HTMLButtonElement>();
 for (const [code, name] of Object.entries(LANGUAGE_NAMES)) {
-  const option = document.createElement("option");
-  option.value = code;
+  const option = document.createElement("button");
+  option.type = "button";
+  option.className = "option";
+  option.dataset.code = code;
+  option.setAttribute("role", "option");
   option.textContent = name;
-  languageSelect.append(option);
+  option.addEventListener("click", () => selectLanguage(code, true));
+  languageMenu.append(option);
+  optionButtons.set(code, option);
 }
+
+let menuOpen = false;
+let indicatorSpring: SpringHandle | null = null;
+let indicatorY = 0;
+
+function placeIndicator(code: string, animate: boolean): void {
+  const option = optionButtons.get(code);
+  if (!option) return;
+  const target = option.offsetTop;
+  indicatorSpring?.cancel();
+  if (!animate) {
+    indicatorY = target;
+    languageIndicator.style.transform = `translateY(${target}px)`;
+    return;
+  }
+  indicatorSpring = springTo(indicatorY, target, (value) => {
+    indicatorY = value;
+    languageIndicator.style.transform = `translateY(${value}px)`;
+  });
+}
+
+function refreshLanguageMenu(): void {
+  languageButton.textContent =
+    LANGUAGE_NAMES[languageChoice as keyof typeof LANGUAGE_NAMES] ??
+    languageChoice;
+  for (const [code, option] of optionButtons) {
+    option.setAttribute(
+      "aria-selected",
+      code === languageChoice ? "true" : "false",
+    );
+  }
+  if (menuOpen) placeIndicator(languageChoice, false);
+}
+
+function openMenu(): void {
+  menuOpen = true;
+  languageMenu.hidden = false;
+  languageMenu.classList.remove("opening");
+  // Restart the opening animation on every open.
+  void languageMenu.offsetWidth;
+  languageMenu.classList.add("opening");
+  languageButton.setAttribute("aria-expanded", "true");
+  placeIndicator(languageChoice, false);
+  document.addEventListener("pointerdown", onOutsidePointerDown);
+  document.addEventListener("keydown", onMenuKeyDown);
+}
+
+function closeMenu(): void {
+  menuOpen = false;
+  languageMenu.hidden = true;
+  languageButton.setAttribute("aria-expanded", "false");
+  document.removeEventListener("pointerdown", onOutsidePointerDown);
+  document.removeEventListener("keydown", onMenuKeyDown);
+}
+
+function onOutsidePointerDown(event: PointerEvent): void {
+  if (!languageMenu.contains(event.target as Node) &&
+      event.target !== languageButton) {
+    closeMenu();
+  }
+}
+
+function onMenuKeyDown(event: KeyboardEvent): void {
+  if (event.key === "Escape") {
+    closeMenu();
+    languageButton.focus();
+    return;
+  }
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  const codes = [...optionButtons.keys()];
+  const current = codes.indexOf(languageChoice);
+  const delta = event.key === "ArrowDown" ? 1 : -1;
+  const next = codes[(current + delta + codes.length) % codes.length];
+  event.preventDefault();
+  selectLanguage(next, false);
+}
+
+function selectLanguage(code: string, closeAfter: boolean): void {
+  languageChoice = code;
+  refreshLanguageMenu();
+  placeIndicator(code, true);
+  settings = readSettingsForm();
+  applyLanguage();
+  persistSettings();
+  if (closeAfter) {
+    window.setTimeout(closeMenu, 160);
+  }
+}
+
+// --- Rest of the page wiring. ---
 
 /** Re-renders every static string of the page in the current language. */
 function applyLanguage(): void {
@@ -63,19 +168,32 @@ function applyLanguage(): void {
   charCountEl.title = t("ui.charCountTitle", lang);
   copyButton.textContent = t("ui.copy", lang);
   el("settings-summary").textContent = t("ui.settings", lang);
+  el("group-credentials-label").textContent = t(
+    "ui.settingsGroupCredentials",
+    lang,
+  );
+  el("group-preferences-label").textContent = t(
+    "ui.settingsGroupPreferences",
+    lang,
+  );
   el("ng-email-label").textContent = t("ui.ngEmail", lang);
   el("ng-password-label").textContent = t("ui.ngPassword", lang);
   el("gemini-key-label").textContent = t("ui.geminiKey", lang);
   el("language-label").textContent = t("ui.language", lang);
-  el<HTMLButtonElement>("save-settings").textContent = t("ui.saveSettings", lang);
+  el<HTMLButtonElement>("save-settings").textContent = t(
+    "ui.saveSettings",
+    lang,
+  );
   el("settings-hint").textContent = t("ui.settingsHint", lang);
+  refreshLanguageMenu();
 }
 
 function fillSettingsForm(): void {
   ngEmailInput.value = settings.ngEmail;
   ngPasswordInput.value = settings.ngPassword;
   geminiKeyInput.value = settings.geminiApiKey;
-  languageSelect.value = settings.outputLanguage;
+  languageChoice = settings.outputLanguage;
+  refreshLanguageMenu();
 }
 
 function readSettingsForm(): AppSettings {
@@ -83,7 +201,7 @@ function readSettingsForm(): AppSettings {
     ngEmail: ngEmailInput.value.trim(),
     ngPassword: ngPasswordInput.value,
     geminiApiKey: geminiKeyInput.value.trim(),
-    outputLanguage: languageSelect.value || DEFAULT_SETTINGS.outputLanguage,
+    outputLanguage: languageChoice || DEFAULT_SETTINGS.outputLanguage,
   };
 }
 
@@ -130,14 +248,15 @@ async function init(): Promise<void> {
   fillSettingsForm();
   applyLanguage();
 
-  languageSelect.addEventListener("change", () => {
-    settings = readSettingsForm();
-    applyLanguage();
-    persistSettings();
+  languageButton.addEventListener("click", () => {
+    void tapHaptic();
+    if (menuOpen) closeMenu();
+    else openMenu();
   });
 
   settingsForm.addEventListener("submit", (event) => {
     event.preventDefault();
+    void tapHaptic();
     settings = readSettingsForm();
     applyLanguage();
     persistSettings(true);
@@ -145,10 +264,12 @@ async function init(): Promise<void> {
 
   summarizeForm.addEventListener("submit", (event) => {
     event.preventDefault();
+    void tapHaptic();
     void run();
   });
 
   copyButton.addEventListener("click", () => {
+    void tapHaptic();
     void copySummary();
   });
 }
@@ -157,6 +278,7 @@ async function run(): Promise<void> {
   setError("");
   resultSection.hidden = true;
   summarizeButton.disabled = true;
+  loaderEl.toggleAttribute("hidden", false);
   // Settings may have been edited without pressing "Guardar ajustes".
   settings = readSettingsForm();
   applyLanguage();
@@ -197,6 +319,7 @@ async function run(): Promise<void> {
     );
   } finally {
     summarizeButton.disabled = false;
+    loaderEl.toggleAttribute("hidden", true);
   }
 }
 
