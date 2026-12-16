@@ -4,27 +4,40 @@
    nativo — paletas tonales M3, tokens de forma/espaciado/movimiento,
    muelles (ui/spring.ts) y cristal esmerilado SOLO en la barra
    flotante inferior, como la de Project Mountain.
-   Paleta (D6): la Forest de Project Mountain — semilla verde
-   #2D5016, secundaria #87A878 — en oscuro y su par en claro.
+   Paleta por defecto: la Obsidiana de Project Mountain — la seña
+   de identidad de la casa (decisión de Miguel, 16 Dec 2026) —
+   derivada por tonos M3 de sus semillas reales (primaria pizarra
+   #374151, secundaria verde azulado #0D9488, terciaria índigo
+   #6366F1), en oscuro y su par en claro. La Forest anterior
+   (semilla #2D5016) queda como paleta alternativa, activable con
+   data-palette="forest" en <html>.
    Ningún componente escribe un hex: todo sale de tokens. */
 
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
 
-  /* Color — light scheme, Mountain Forest seeds. */
-  --primary: #3c6a1d;
+  /* Color — light scheme, Mountain Obsidian seeds. */
+  --primary: #475569;
   --on-primary: #ffffff;
-  --primary-container: #c6f19e;
-  --on-primary-container: #102400;
-  --surface: #f8faef;
+  --primary-container: #d9e1ec;
+  --on-primary-container: #2c3846;
+  --secondary: #0f766e;
+  --on-secondary: #ffffff;
+  --secondary-container: #b2ede3;
+  --on-secondary-container: #053f38;
+  --tertiary: #4f46e5;
+  --on-tertiary: #ffffff;
+  --tertiary-container: #dfe0ff;
+  --on-tertiary-container: #282a78;
+  --surface: #f7f9fc;
   --surface-card: #ffffff;
-  --on-surface: #1b1e12;
-  --on-surface-variant: #44493a;
-  --outline: #757a68;
+  --on-surface: #171c23;
+  --on-surface-variant: #424a55;
+  --outline: #727a86;
   --outline-soft: color-mix(in srgb, currentColor 14%, transparent);
   --error: #ba1a1a;
-  --in-band: #1b6b3a;
+  --in-band: #0b6e63;
   --out-of-band: #8a6d00;
   --bar-glass: color-mix(in srgb, var(--surface) 76%, transparent);
   --focus-ring: var(--primary);
@@ -44,10 +57,68 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
+    --primary: #bcc7d6;
+    --on-primary: #27313d;
+    --primary-container: #374151;
+    --on-primary-container: #d9e1ec;
+    --secondary: #4fd8c6;
+    --on-secondary: #00382f;
+    --secondary-container: #005047;
+    --on-secondary-container: #6ff5e1;
+    --tertiary: #c0c1ff;
+    --on-tertiary: #2b2b8c;
+    --tertiary-container: #4345b8;
+    --on-tertiary-container: #e0e0ff;
+    --surface: #0e1218;
+    --surface-card: #1a212b;
+    --on-surface: #dfe5ee;
+    --on-surface-variant: #bfc7d2;
+    --outline: #89929e;
+    --error: #ffb4ab;
+    --in-band: #4fd8c6;
+    --out-of-band: #e3c04d;
+  }
+}
+
+/* Alternative palette: Mountain Forest (the previous default),
+   kept available at no cost — set data-palette="forest" on <html>. */
+:root[data-palette="forest"] {
+  --primary: #3c6a1d;
+  --on-primary: #ffffff;
+  --primary-container: #c6f19e;
+  --on-primary-container: #102400;
+  --secondary: #4e5d43;
+  --on-secondary: #ffffff;
+  --secondary-container: #d8e8c8;
+  --on-secondary-container: #1a2410;
+  --tertiary: #8a5a2b;
+  --on-tertiary: #ffffff;
+  --tertiary-container: #f3ddba;
+  --on-tertiary-container: #3a2405;
+  --surface: #f8faef;
+  --surface-card: #ffffff;
+  --on-surface: #1b1e12;
+  --on-surface-variant: #44493a;
+  --outline: #757a68;
+  --error: #ba1a1a;
+  --in-band: #1b6b3a;
+  --out-of-band: #8a6d00;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="forest"] {
     --primary: #a9d68f;
     --on-primary: #1e3a05;
     --primary-container: #2d5016;
     --on-primary-container: #c6f19e;
+    --secondary: #b7cca4;
+    --on-secondary: #25331a;
+    --secondary-container: #39492c;
+    --on-secondary-container: #d8e8c8;
+    --tertiary: #e9b77e;
+    --on-tertiary: #472a05;
+    --tertiary-container: #633d12;
+    --on-tertiary-container: #f3ddba;
     --surface: #111409;
     --surface-card: #1d2113;
     --on-surface: #e4e9d5;
