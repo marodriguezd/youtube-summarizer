@@ -88,6 +88,20 @@ La même logique de résumé existe aussi sous forme d'app (`app/`) : un noyau T
 
 Dans l'app, NoteGPT est optionnel : sans identifiants, elle passe directement au fallback des sous-titres YouTube, comme le bot quand NoteGPT échoue.
 
+### Captures d'écran
+
+**Bureau et web**
+
+![Vue Résumer](docs/screenshots/desktop-summarize.png)
+
+![Vue Historique](docs/screenshots/desktop-history.png)
+
+![Vue Réglages](docs/screenshots/desktop-settings.png)
+
+**Android**
+
+![Vue Résumer sur Android](docs/screenshots/mobile-summarize.png)
+
 ## Langues (i18n)
 
 L'ensemble des langues est **fermé** : exactement **es, en, de, fr, it, zh** (chinois simplifié). Deux préférences indépendantes :

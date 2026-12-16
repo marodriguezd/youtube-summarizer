@@ -88,6 +88,20 @@ La misma lógica de resumen también se distribuye como app (`app/`): un núcleo
 
 En la app, NoteGPT es opcional: sin credenciales va directa al fallback de subtítulos de YouTube, igual que el bot cuando NoteGPT falla.
 
+### Capturas de pantalla
+
+**Escritorio y web**
+
+![Vista Resumir](docs/screenshots/desktop-summarize.png)
+
+![Vista Historial](docs/screenshots/desktop-history.png)
+
+![Vista Ajustes](docs/screenshots/desktop-settings.png)
+
+**Android**
+
+![Vista Resumir en Android](docs/screenshots/mobile-summarize.png)
+
 ## Idiomas (i18n)
 
 El conjunto de idiomas es **cerrado**: exactamente **es, en, de, fr, it, zh** (chino simplificado). Dos preferencias independientes:

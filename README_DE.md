@@ -88,6 +88,20 @@ Dieselbe Zusammenfassungslogik gibt es auch als App (`app/`): ein TypeScript-Ker
 
 In der App ist NoteGPT optional: ohne Zugangsdaten geht sie direkt zum YouTube-Untertitel-Fallback, so wie der Bot, wenn NoteGPT ausfällt.
 
+### Screenshots
+
+**Desktop und Web**
+
+![Ansicht Zusammenfassen](docs/screenshots/desktop-summarize.png)
+
+![Ansicht Verlauf](docs/screenshots/desktop-history.png)
+
+![Ansicht Einstellungen](docs/screenshots/desktop-settings.png)
+
+**Android**
+
+![Ansicht Zusammenfassen auf Android](docs/screenshots/mobile-summarize.png)
+
 ## Sprachen (i18n)
 
 Der Sprachsatz ist **geschlossen**: genau **es, en, de, fr, it, zh** (vereinfachtes Chinesisch). Zwei unabhängige Einstellungen:

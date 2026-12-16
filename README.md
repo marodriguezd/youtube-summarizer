@@ -88,6 +88,20 @@ The same summarization logic also ships as an app (`app/`): one TypeScript core 
 
 In the app, NoteGPT is optional: without credentials it goes straight to the YouTube captions fallback, like the bot does when NoteGPT fails.
 
+### Screenshots
+
+**Desktop and web**
+
+![Summarize view](docs/screenshots/desktop-summarize.png)
+
+![History view](docs/screenshots/desktop-history.png)
+
+![Settings view](docs/screenshots/desktop-settings.png)
+
+**Android**
+
+![Summarize view on Android](docs/screenshots/mobile-summarize.png)
+
 ## Languages (i18n)
 
 The language set is **closed**: exactly **es, en, de, fr, it, zh** (simplified Chinese). Two independent preferences:
