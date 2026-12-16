@@ -8,36 +8,41 @@
    identidad de la casa (decisión de Miguel, 16 Dec 2026) — con
    los valores escogidos de la propia Mountain, no una derivación
    tonal de la semilla: superficies pizarra neutras y el acento
-   verde azulado donde Mountain lo pone (oscuro: fondo #0D1117,
-   tarjeta #171C21, texto #F9FAFB, contorno #374151, acento
-   #5EEAD4; claro: acento #0D9488), según el sistema y sin
-   selector de tema: la app se queda simple.
+   verde azulado en su rol secundario, como en Mountain (oscuro:
+   superficie #111827, tarjeta #171C21, texto #F9FAFB, primario
+   pizarra #D1D5DB, secundario #5EEAD4 con contenedor #115E59
+   para los indicadores; claro: primario #374151, secundario
+   #0D9488), según el sistema y sin selector de tema: la app se
+   queda simple.
    Ningún componente escribe un hex: todo sale de tokens. */
 
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
 
-  /* Color — light scheme, Mountain Verdigrís real values. */
-  --primary: #0d9488;
+  /* Color — light scheme: Mountain's Verdigrís file, role for role
+     (lib/core/theme/palettes/obsidian_palette.dart). */
+  --primary: #374151;
   --on-primary: #ffffff;
-  --primary-container: #99f6e4;
-  --on-primary-container: #07332c;
-  --secondary: #0f766e;
+  --primary-container: #e5e7eb;
+  --on-primary-container: #1f2937;
+  --secondary: #0d9488;
   --on-secondary: #ffffff;
   --secondary-container: #ccfbf1;
-  --on-secondary-container: #053f38;
+  --on-secondary-container: #134e4a;
   --tertiary: #6366f1;
   --on-tertiary: #ffffff;
   --tertiary-container: #e0e7ff;
   --on-tertiary-container: #312e81;
-  --surface: #f7f8f9;
+  --surface: #f2f4f7;
   --surface-card: #ffffff;
-  --on-surface: #10151b;
-  --on-surface-variant: #5b6572;
-  --outline: #c3cad2;
+  --on-surface: #111827;
+  --on-surface-variant: #6b7280;
+  --outline: #9ca3af;
+  --indicator: #ccfbf1;
+  --on-indicator: #134e4a;
   --outline-soft: color-mix(in srgb, currentColor 14%, transparent);
-  --error: #ba1a1a;
+  --error: #dc2626;
   --in-band: #0d9488;
   --out-of-band: #8a6d00;
   --bar-glass: color-mix(in srgb, var(--surface) 76%, transparent);
@@ -58,24 +63,26 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --primary: #5eead4;
-    --on-primary: #07332c;
-    --primary-container: #0c3b34;
-    --on-primary-container: #5eead4;
+    --primary: #d1d5db;
+    --on-primary: #1f2937;
+    --primary-container: #4b5563;
+    --on-primary-container: #e5e7eb;
     --secondary: #5eead4;
-    --on-secondary: #07332c;
-    --secondary-container: #0c3b34;
-    --on-secondary-container: #99f6e4;
+    --on-secondary: #134e4a;
+    --secondary-container: #115e59;
+    --on-secondary-container: #ccfbf1;
     --tertiary: #a5b4fc;
-    --on-tertiary: #1e1b4b;
-    --tertiary-container: #312e81;
+    --on-tertiary: #312e81;
+    --tertiary-container: #3730a3;
     --on-tertiary-container: #e0e7ff;
-    --surface: #0d1117;
+    --surface: #111827;
     --surface-card: #171c21;
     --on-surface: #f9fafb;
-    --on-surface-variant: #98a2ae;
-    --outline: #374151;
-    --error: #ffb4ab;
+    --on-surface-variant: #9ca3af;
+    --outline: #6b7280;
+    --indicator: #115e59;
+    --on-indicator: #ccfbf1;
+    --error: #fca5a5;
     --in-band: #5eead4;
     --out-of-band: #e3c04d;
   }
@@ -375,7 +382,7 @@ button:disabled {
   top: 0;
   height: 2.5rem;
   border-radius: var(--radius-control);
-  background: var(--primary-container);
+  background: var(--indicator);
   will-change: transform;
 }
 .menu .option {
@@ -389,7 +396,7 @@ button:disabled {
   padding: 0.5rem 0.75rem;
 }
 .menu .option[aria-selected="true"] {
-  color: var(--on-primary-container);
+  color: var(--on-indicator);
   font-weight: 600;
 }
 
@@ -425,7 +432,7 @@ button:disabled {
   bottom: 0.35rem;
   left: 0;
   border-radius: var(--radius-pill);
-  background: var(--primary-container);
+  background: var(--indicator);
   will-change: transform, width;
 }
 .tab {
@@ -438,7 +445,7 @@ button:disabled {
   padding: 0.7rem 0.25rem;
 }
 .tab[aria-current="page"] {
-  color: var(--on-primary-container);
+  color: var(--on-indicator);
 }
 
 @media (prefers-reduced-motion: reduce) {
