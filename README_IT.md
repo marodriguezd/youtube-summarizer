@@ -88,6 +88,20 @@ La stessa logica di riassunto è distribuita anche come app (`app/`): un nucleo 
 
 Nell'app, NoteGPT è opzionale: senza credenziali va dritta al fallback dei sottotitoli di YouTube, come il bot quando NoteGPT fallisce.
 
+### Schermate
+
+**Desktop e web**
+
+![Vista Riassumi](docs/screenshots/desktop-summarize.png)
+
+![Vista Cronologia](docs/screenshots/desktop-history.png)
+
+![Vista Impostazioni](docs/screenshots/desktop-settings.png)
+
+**Android**
+
+![Vista Riassumi su Android](docs/screenshots/mobile-summarize.png)
+
 ## Lingue (i18n)
 
 L'insieme delle lingue è **chiuso**: esattamente **es, en, de, fr, it, zh** (cinese semplificato). Due preferenze indipendenti:

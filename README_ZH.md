@@ -88,6 +88,20 @@ uv run python run.py
 
 在应用中，NoteGPT 是可选的：没有凭据时会直接走 YouTube 字幕回退，就像机器人在 NoteGPT 失败时那样。
 
+### 截图
+
+**桌面与网页**
+
+![摘要视图](docs/screenshots/desktop-summarize.png)
+
+![历史视图](docs/screenshots/desktop-history.png)
+
+![设置视图](docs/screenshots/desktop-settings.png)
+
+**Android**
+
+![Android 上的摘要视图](docs/screenshots/mobile-summarize.png)
+
 ## 语言（i18n）
 
 语言集合是**封闭的**：恰好为 **es、en、de、fr、it、zh**（简体中文）。两个相互独立的偏好：
