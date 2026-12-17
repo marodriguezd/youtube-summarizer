@@ -1,3 +1,6 @@
+import { fileURLToPath } from "node:url";
+
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
@@ -8,7 +11,12 @@ import { defineConfig } from "vite";
 // build sets VITE_BASE=/youtube-summarizer/; the shells keep the default
 // "/" (their webviews serve the app from the root).
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: {
+      "@": fileURLToPath(new URL(".", import.meta.url)),
+    },
+  },
   base: process.env.VITE_BASE ?? "/",
   clearScreen: false,
   server: {

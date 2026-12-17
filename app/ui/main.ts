@@ -10,6 +10,8 @@
 // historial local de resúmenes; copia en formato WhatsApp además de
 // la de Discord; paleta verde Mountain en ui/style.css.
 
+import "./tailwind.css";
+
 import { LANGUAGE_NAMES } from "../core/prompt";
 import { SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS } from "../core/verify";
 import { toWhatsAppFormat } from "../core/whatsapp";
