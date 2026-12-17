@@ -32,7 +32,9 @@ def _run_with_verdict(is_valid: bool) -> tuple[str, str]:
         mock.patch.object(
             pipeline, "fetch_transcript", lambda _vid: "Transcripción..."
         ),
-        mock.patch.object(pipeline, "call_gemini", lambda *_a: "Resumen de prueba."),
+        mock.patch.object(
+            pipeline, "summarize_transcript", lambda *_a, **_k: "Resumen de prueba."
+        ),
         mock.patch.object(pipeline, "verify_summary", lambda _s: (is_valid, [])),
         mock.patch.dict("os.environ", {"GOOGLE_API_KEY": "test_key"}),
         redirect_stdout(out),

@@ -466,12 +466,12 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
     @patch("src.bot.tg_send")
     @patch("src.bot.tg_send_long")
     @patch("src.bot.fetch_transcript")
-    @patch("src.bot.call_gemini")
+    @patch("src.bot.summarize_transcript")
     @patch("requests.get")
     def test_only_valid_summaries_are_sent(
         self,
         mock_get,
-        mock_call_gemini,
+        mock_summarize,
         mock_fetch,
         mock_tg_send_long,
         mock_tg_send,
@@ -500,7 +500,7 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
 
         mock_fetch.return_value = "Transcripción de prueba..."
         valid_summary = _create_valid_summary()
-        mock_call_gemini.return_value = valid_summary
+        mock_summarize.return_value = valid_summary
 
         mock_get.side_effect = [
             resp_mock,
@@ -520,12 +520,12 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
     @patch("src.bot.tg_send")
     @patch("src.bot.tg_send_long")
     @patch("src.bot.fetch_transcript")
-    @patch("src.bot.call_gemini")
+    @patch("src.bot.summarize_transcript")
     @patch("requests.get")
     def test_invalid_summary_delivered_with_out_of_band_warning(
         self,
         mock_get,
-        mock_call_gemini,
+        mock_summarize,
         mock_fetch,
         mock_tg_send_long,
         mock_tg_send,
@@ -554,7 +554,7 @@ class TestTelegramBotDispatchIntegration(unittest.TestCase):
 
         mock_fetch.return_value = "Transcripción..."
         invalid_summary = "📊 **Título**\n\n### 🚨 Punto\n- Incompleto"
-        mock_call_gemini.return_value = invalid_summary
+        mock_summarize.return_value = invalid_summary
 
         mock_get.side_effect = [
             resp_mock,

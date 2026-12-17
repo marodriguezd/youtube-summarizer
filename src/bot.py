@@ -21,12 +21,24 @@ logging.basicConfig(
 log = logging.getLogger("bot")
 
 try:
+    from .decisions import compose_judge
     from .i18n import t
-    from .summarizer import call_gemini, clean_result, redact_secrets, verify_summary
+    from .summarizer import (
+        clean_result,
+        redact_secrets,
+        summarize_transcript,
+        verify_summary,
+    )
     from .transcriber import extract_video_id, fetch_transcript, note_login
 except ImportError:
+    from src.decisions import compose_judge
     from src.i18n import t
-    from src.summarizer import call_gemini, clean_result, redact_secrets, verify_summary
+    from src.summarizer import (
+        clean_result,
+        redact_secrets,
+        summarize_transcript,
+        verify_summary,
+    )
     from src.transcriber import extract_video_id, fetch_transcript, note_login
 
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
@@ -494,11 +506,12 @@ def main():
 
                     video_url = f"https://youtu.be/{video_id}"
                     try:
-                        summary = call_gemini(
+                        summary = summarize_transcript(
                             transcript,
                             video_url,
                             GOOGLE_API_KEY,
                             os.environ.get("SUMMARY_LANGUAGE", "es"),
+                            judge=compose_judge(GOOGLE_API_KEY),
                         )
                     except RuntimeError as e:
                         log.error(f"Gemini error: {redact_secrets(str(e))}")

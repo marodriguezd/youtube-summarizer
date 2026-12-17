@@ -8,13 +8,15 @@ import sys
 
 try:
     from .config import load_env
+    from .decisions import compose_judge
     from .i18n import t
-    from .summarizer import call_gemini, redact_secrets, verify_summary
+    from .summarizer import redact_secrets, summarize_transcript, verify_summary
     from .transcriber import extract_video_id, fetch_transcript, note_login
 except ImportError:
     from src.config import load_env
+    from src.decisions import compose_judge
     from src.i18n import t
-    from src.summarizer import call_gemini, redact_secrets, verify_summary
+    from src.summarizer import redact_secrets, summarize_transcript, verify_summary
     from src.transcriber import extract_video_id, fetch_transcript, note_login
 
 
@@ -43,8 +45,12 @@ def run_pipeline(url: str, output: str | None = None):
     print(t("pipeline.summarizing"), file=sys.stderr)
 
     try:
-        summary = call_gemini(
-            transcript, url, api_key, os.environ.get("SUMMARY_LANGUAGE", "es")
+        summary = summarize_transcript(
+            transcript,
+            url,
+            api_key,
+            os.environ.get("SUMMARY_LANGUAGE", "es"),
+            judge=compose_judge(api_key),
         )
     except RuntimeError as e:
         print(t("pipeline.error", error=redact_secrets(str(e))), file=sys.stderr)
