@@ -17,50 +17,11 @@
       <div id="pilot-header" class="contents"></div>
     </header>
     <main>
-      <!-- Vista Resumir (D3): campo de URL y resultado, como siempre. -->
+      <!-- Vista Resumir: la renderiza React entera
+           (components/summarize-view.tsx) y la gobierna ui/main.ts
+           vía ui/pilot.tsx (mountSummarize). -->
       <section class="view" id="view-summarize">
-        <form id="summarize-form">
-          <label for="url" id="url-label"></label>
-          <div class="row">
-            <input
-              id="url"
-              type="text"
-              inputmode="url"
-              placeholder="https://www.youtube.com/watch?v=…"
-              required
-            />
-            <!-- El botón primario lo renderiza React (ui/pilot.tsx). -->
-            <span id="pilot-summarize" class="contents"></span>
-          </div>
-        </form>
-
-        <div class="status-row">
-          <svg
-            id="loader"
-            class="loader"
-            viewBox="0 0 40 40"
-            width="22"
-            height="22"
-            hidden
-            aria-hidden="true"
-          >
-            <rect x="6" y="6" width="28" height="28" rx="14" />
-          </svg>
-          <p id="status" role="status" aria-live="polite"></p>
-        </div>
-        <p id="error" role="alert"></p>
-
-        <section id="result-section" hidden>
-          <div class="row result-head">
-            <h2 id="result-title"></h2>
-            <span id="char-count"></span>
-          </div>
-          <div class="row copy-row">
-            <button id="copy" class="tonal" type="button"></button>
-            <button id="copy-whatsapp" class="tonal" type="button"></button>
-          </div>
-          <pre id="result"></pre>
-        </section>
+        <div id="pilot-summarize-view" class="contents"></div>
       </section>
 
       <!-- Vista Historial (D2): resúmenes guardados en local. La lista

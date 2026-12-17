@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DECISIONS_URL } from "../core/decisions";
 import type { HttpClient, HttpResponse } from "../core/http";
 import {
   SummarizeError,
@@ -44,11 +45,24 @@ function jsonResponse(data: unknown, status = 200): HttpResponse {
   return { status, json: async () => data };
 }
 
+/** Veredicto aprobado del juez Decisions (fidelidad y cobertura altas). */
+function decisionsApproved(): HttpResponse {
+  return jsonResponse({
+    answers: {
+      faithfulness: { type: "noul", noul: 0.95 },
+      coverage: { type: "score", score: 3 },
+    },
+  });
+}
+
 function fakeHttp(opts: { transcriptCode?: number } = {}): HttpClient {
   return {
     async postJson(url) {
       if (url === LOGIN_URL) {
         return jsonResponse({ code: 100000, data: { access_token: "token" } });
+      }
+      if (url === DECISIONS_URL) {
+        return decisionsApproved();
       }
       if (url.startsWith("https://generativelanguage.googleapis.com/")) {
         return jsonResponse({
@@ -86,9 +100,20 @@ const FULL_SETTINGS: AppSettings = {
 describe("summarizeVideo", () => {
   it("flujo feliz: URL -> transcripción -> resumen en banda", async () => {
     const stages: SummarizeStage[] = [];
+    let judgments = 0;
+    const base = fakeHttp();
+    const counting: HttpClient = {
+      async postJson(url, body, headers, timeoutMs) {
+        if (url === DECISIONS_URL) judgments++;
+        return base.postJson(url, body, headers, timeoutMs);
+      },
+      async getJson(url, params, headers, timeoutMs) {
+        return base.getJson(url, params, headers, timeoutMs);
+      },
+    };
     const result = await summarizeVideo(
       {
-        http: fakeHttp(),
+        http: counting,
         settings: FULL_SETTINGS,
         onStage: (s) => stages.push(s),
       },
@@ -100,6 +125,9 @@ describe("summarizeVideo", () => {
     expect(result.inBand).toBe(true);
     expect(result.charCount).toBeGreaterThanOrEqual(1780);
     expect(result.charCount).toBeLessThanOrEqual(1980);
+    // La doble vía juzga la salida una vez (vía corta: solo el juez
+    // de salida; el de bloque no aplica sin bloques).
+    expect(judgments).toBe(1);
   });
 
   it("reutiliza la sesión de NoteGPT entre resúmenes (un login para dos vídeos)", async () => {
@@ -140,6 +168,9 @@ describe("summarizeVideo", () => {
     // YouTube (innertube); NoteGPT ya no es obligatorio en la app.
     const http: HttpClient = {
       async postJson(url) {
+        if (url === DECISIONS_URL) {
+          return decisionsApproved();
+        }
         if (url.startsWith("https://www.youtube.com/youtubei/v1/player")) {
           return jsonResponse({
             playabilityStatus: { status: "OK" },

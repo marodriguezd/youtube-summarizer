@@ -205,67 +205,10 @@ button:disabled {
   cursor: wait;
 }
 
-.status-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: 1.2em;
-}
-#status {
-  margin: 0;
-}
-
-/* Expressive loading indicator: a rounded square that morphs and
-   turns while a summary runs; the stage text next to it says which
-   phase. Geometry animation (rx) degrades to rotation where the
-   WebView does not animate SVG geometry properties. */
-.loader rect {
-  fill: var(--primary);
-  transform-origin: center;
-  animation: loader-morph 1.6s var(--ease-spring) infinite;
-}
-@keyframes loader-morph {
-  0% {
-    rx: 14;
-    transform: rotate(0deg) scale(1);
-  }
-  50% {
-    rx: 5;
-    transform: rotate(180deg) scale(0.82);
-  }
-  100% {
-    rx: 14;
-    transform: rotate(360deg) scale(1);
-  }
-}
-
-#error {
-  color: var(--error);
-  margin: 0;
-  white-space: pre-wrap;
-}
-#error:empty {
-  display: none;
-}
-
-.result-head {
-  justify-content: space-between;
-}
 .copy-row {
   flex-wrap: wrap;
   margin-top: var(--space-1);
 }
-#char-count {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-#char-count.in-band {
-  color: var(--in-band);
-}
-#char-count.out-of-band {
-  color: var(--out-of-band);
-}
-#result,
 #history-detail-text {
   white-space: pre-wrap;
   word-break: break-word;
@@ -339,9 +282,6 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loader rect {
-    animation: none;
-  }
   button {
     transition: none;
   }

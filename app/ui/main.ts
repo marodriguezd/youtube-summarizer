@@ -12,13 +12,10 @@
 
 import "./tailwind.css";
 
-import { SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS } from "../core/verify";
 import { toWhatsAppFormat } from "../core/whatsapp";
-import { SummarizeError, summarizeVideo } from "./controller";
 import { tapHaptic } from "./haptics";
 import {
   createHistoryStore,
-  newHistoryId,
   type HistoryEntry,
   type HistoryStore,
 } from "./history";
@@ -27,8 +24,10 @@ import { normalizeUiLanguage, t } from "./i18n";
 import {
   mountLanguageMenu,
   mountPilot,
+  mountSummarize,
   type LanguageMenuHandle,
   type PilotHandle,
+  type SummarizeHandle,
 } from "./pilot";
 import {
   DEFAULT_SETTINGS,
@@ -57,13 +56,10 @@ function el<T extends Element>(id: string): T {
   return node as unknown as T;
 }
 
-const urlInput = el<HTMLInputElement>("url");
-const summarizeForm = el<HTMLFormElement>("summarize-form");
-// Piloto 0.4.0 (P0.3): la cabecera y el botón primario viven en React;
-// main.ts los gobierna por esta API (textos i18n y estado disabled).
+// La cabecera y la barra viven en React (ui/pilot.tsx); main.ts las
+// gobierna por esta API (textos i18n y navegación).
 const pilot: PilotHandle = mountPilot(
   el<HTMLElement>("pilot-header"),
-  el<HTMLElement>("pilot-summarize"),
   el<HTMLElement>("pilot-nav"),
   (view) => {
     void tapHaptic();
@@ -80,14 +76,29 @@ const languageMenu: LanguageMenuHandle = mountLanguageMenu(
     void tapHaptic();
   },
 );
-const statusEl = el<HTMLParagraphElement>("status");
-const errorEl = el<HTMLParagraphElement>("error");
-const loaderEl = el<SVGElement>("loader");
-const resultSection = el<HTMLElement>("result-section");
-const resultEl = el<HTMLPreElement>("result");
-const charCountEl = el<HTMLSpanElement>("char-count");
-const copyButton = el<HTMLButtonElement>("copy");
-const copyWhatsAppButton = el<HTMLButtonElement>("copy-whatsapp");
+// La vista Resumir entera vive en React
+// (components/summarize-view.tsx); main.ts le pasa los ajustes
+// vivos, el transporte HTTP y el guardado en el historial, y le
+// empuja su idioma y su último resumen.
+const summarize: SummarizeHandle = mountSummarize(
+  el<HTMLElement>("pilot-summarize-view"),
+  {
+    getSettings: () => settings,
+    createHttp: createHttpClient,
+    onBeforeRun: () => {
+      // Los ajustes pueden haberse editado sin «Guardar ajustes»:
+      // se pliegan, se re-renderiza la interfaz y se persisten,
+      // como hacía el run() vanilla.
+      settings = readSettingsForm();
+      applyLanguage();
+      persistSettings();
+    },
+    onSaved: (entry) => saveToHistory(entry),
+    onHaptic: () => {
+      void tapHaptic();
+    },
+  },
+);
 const settingsForm = el<HTMLFormElement>("settings-form");
 const ngEmailInput = el<HTMLInputElement>("ng-email");
 const ngPasswordInput = el<HTMLInputElement>("ng-password");
@@ -143,12 +154,7 @@ function applyLanguage(): void {
   const plainText = (key: string): string =>
     t(key, lang).replace(/^[^\p{L}]+/u, "");
   pilot.setHeader(plainText("ui.appTitle"), t("ui.hint", lang));
-  el("url-label").textContent = t("ui.urlLabel", lang);
-  pilot.setSummarizeLabel(t("ui.summarize", lang));
-  el("result-title").textContent = t("ui.resultTitle", lang);
-  charCountEl.title = t("ui.charCountTitle", lang);
-  copyButton.textContent = t("ui.copy", lang);
-  copyWhatsAppButton.textContent = t("ui.copyWhatsApp", lang);
+  summarize.setLanguage(lang);
   pilot.setNavLabels({
     summarize: plainText("ui.navSummarize"),
     history: plainText("ui.navHistory"),
@@ -204,12 +210,16 @@ function readSettingsForm(): AppSettings {
   };
 }
 
+// La línea de estado vive dentro de la vista Resumir (React): el
+// feedback de copiado del historial y los errores de guardado o de
+// arranque se le empujan por el handle, como antes se escribían en
+// su #status/#error.
 function setStatus(text: string): void {
-  statusEl.textContent = text;
+  summarize.setStatusMessage(text);
 }
 
 function setError(text: string): void {
-  errorEl.textContent = text;
+  summarize.setStatusMessage(text);
 }
 
 async function copyText(text: string, statusKey: string): Promise<void> {
@@ -220,7 +230,7 @@ async function copyText(text: string, statusKey: string): Promise<void> {
   } catch {
     // WebViews without clipboard permission: fall back to manual selection.
     const range = document.createRange();
-    range.selectNodeContents(resultEl);
+    range.selectNodeContents(historyDetailText);
     const selection = window.getSelection();
     selection?.removeAllRanges();
     selection?.addRange(range);
@@ -262,6 +272,23 @@ function renderHistory(): void {
   if (openHistoryId && !historyEntries.some((e) => e.id === openHistoryId)) {
     closeHistoryDetail();
   }
+  // La tarjeta «último resumen» de la vista Resumir se alimenta de
+  // la entrada más reciente, si la hay.
+  summarize.setLatest(historyEntries[0] ?? null);
+}
+
+/** Guardado de un resumen recién generado (lo invoca la vista). */
+function saveToHistory(entry: HistoryEntry): void {
+  if (!historyStore) return;
+  // Si el guardado falla, el resumen ya está en pantalla; queda el
+  // aviso en consola, no un error al usuario.
+  historyStore
+    .add(entry)
+    .then(async () => {
+      if (historyStore) historyEntries = await historyStore.load();
+      renderHistory();
+    })
+    .catch((e: unknown) => console.warn("historial no guardado:", e));
 }
 
 function openHistoryDetail(id: string): void {
@@ -315,25 +342,6 @@ async function init(): Promise<void> {
     persistSettings(true);
   });
 
-  summarizeForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    void tapHaptic();
-    void run();
-  });
-
-  copyButton.addEventListener("click", () => {
-    void tapHaptic();
-    void copyText(resultEl.textContent ?? "", "ui.copied");
-  });
-
-  copyWhatsAppButton.addEventListener("click", () => {
-    void tapHaptic();
-    void copyText(
-      toWhatsAppFormat(resultEl.textContent ?? ""),
-      "ui.copiedWhatsApp",
-    );
-  });
-
   historyClearButton.addEventListener("click", () => {
     void tapHaptic();
     if (!historyStore) return;
@@ -377,73 +385,6 @@ async function init(): Promise<void> {
       renderHistory();
     });
   });
-}
-
-async function run(): Promise<void> {
-  setError("");
-  resultSection.hidden = true;
-  pilot.setSummarizeDisabled(true);
-  loaderEl.toggleAttribute("hidden", false);
-  // Settings may have been edited without pressing "Guardar ajustes".
-  settings = readSettingsForm();
-  applyLanguage();
-  persistSettings();
-  const lang = currentLang();
-  try {
-    const http = await createHttpClient();
-    const result = await summarizeVideo(
-      {
-        http,
-        settings,
-        onStage: (stage) =>
-          setStatus(
-            stage === "transcript"
-              ? t("ui.stageTranscript", lang)
-              : t("ui.stageSummary", lang),
-          ),
-      },
-      urlInput.value,
-    );
-    resultEl.textContent = result.summary;
-    charCountEl.textContent = t("ui.charCount", lang, {
-      count: result.charCount,
-      min: SUMMARY_MIN_CHARS,
-      max: SUMMARY_MAX_CHARS,
-    });
-    charCountEl.className = result.inBand ? "in-band" : "out-of-band";
-    resultSection.hidden = false;
-    setStatus(t(result.inBand ? "ui.readyInBand" : "ui.readyOutBand", lang));
-    // Al historial (D2): si el guardado falla, el resumen ya está en
-    // pantalla; queda el aviso en consola, no un error al usuario.
-    if (historyStore) {
-      const entry: HistoryEntry = {
-        id: newHistoryId(result.videoId),
-        url: `https://www.youtube.com/watch?v=${result.videoId}`,
-        videoId: result.videoId,
-        createdAt: new Date().toISOString(),
-        summary: result.summary,
-      };
-      historyStore
-        .add(entry)
-        .then(async () => {
-          if (historyStore) historyEntries = await historyStore.load();
-          renderHistory();
-        })
-        .catch((e: unknown) => console.warn("historial no guardado:", e));
-    }
-  } catch (e) {
-    setStatus("");
-    setError(
-      e instanceof SummarizeError
-        ? e.message
-        : t("ui.unexpectedError", lang, {
-            message: e instanceof Error ? e.message : String(e),
-          }),
-    );
-  } finally {
-    pilot.setSummarizeDisabled(false);
-    loaderEl.toggleAttribute("hidden", true);
-  }
 }
 
 // Si el almacén falla al arrancar, la página lo dice (M-T3): antes
