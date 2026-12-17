@@ -1,21 +1,30 @@
 import { createRoot } from "react-dom/client";
 
+import { TabBar, type TabView } from "@/components/tab-bar";
 import { Button } from "@/components/ui/button";
 
 export interface PilotHandle {
   setHeader(title: string, hint: string): void;
   setSummarizeLabel(label: string): void;
   setSummarizeDisabled(disabled: boolean): void;
+  setNavLabels(labels: Record<TabView, string>): void;
 }
 
 export function mountPilot(
   headerRoot: HTMLElement,
   summarizeRoot: HTMLElement,
+  navRoot: HTMLElement,
+  onNavigate: (view: TabView) => void,
 ): PilotHandle {
   let header = { title: "", hint: "" };
   let button = { label: "", disabled: false };
+  let nav: { view: TabView; labels: Record<TabView, string> } = {
+    view: "summarize",
+    labels: { summarize: "", history: "", settings: "" },
+  };
   const headerReact = createRoot(headerRoot);
   const summarizeReact = createRoot(summarizeRoot);
+  const navReact = createRoot(navRoot);
 
   const renderHeader = (): void => {
     headerReact.render(
@@ -39,9 +48,23 @@ export function mountPilot(
       </Button>,
     );
   };
+  const renderNav = (): void => {
+    navReact.render(
+      <TabBar
+        value={nav.view}
+        labels={nav.labels}
+        onValueChange={(view) => {
+          nav = { ...nav, view };
+          renderNav();
+          onNavigate(view);
+        }}
+      />,
+    );
+  };
 
   renderHeader();
   renderButton();
+  renderNav();
   return {
     setHeader(title: string, hint: string): void {
       header = { title, hint };
@@ -54,6 +77,10 @@ export function mountPilot(
     setSummarizeDisabled(disabled: boolean): void {
       button = { ...button, disabled };
       renderButton();
+    },
+    setNavLabels(labels: Record<TabView, string>): void {
+      nav = { ...nav, labels };
+      renderNav();
     },
   };
 }

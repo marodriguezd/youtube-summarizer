@@ -33,6 +33,7 @@ import {
   type SettingsStore,
 } from "./settings";
 import { springTo, type SpringHandle } from "./spring";
+import type { TabView } from "../components/tab-bar";
 
 let store: SettingsStore | null = null;
 let settings: AppSettings = { ...DEFAULT_SETTINGS };
@@ -60,6 +61,11 @@ const summarizeForm = el<HTMLFormElement>("summarize-form");
 const pilot: PilotHandle = mountPilot(
   el<HTMLElement>("pilot-header"),
   el<HTMLElement>("pilot-summarize"),
+  el<HTMLElement>("pilot-nav"),
+  (view) => {
+    void tapHaptic();
+    showView(view);
+  },
 );
 const statusEl = el<HTMLParagraphElement>("status");
 const errorEl = el<HTMLParagraphElement>("error");
@@ -84,58 +90,18 @@ const historyDetailEl = el<HTMLElement>("history-detail");
 const historyDetailMeta = el<HTMLParagraphElement>("history-detail-meta");
 const historyDetailText = el<HTMLPreElement>("history-detail-text");
 
-// --- Barra flotante (D1): tres destinos, indicador viajero con muelle. ---
+// --- Barra flotante: el componente React (components/tab-bar.tsx)
+// gobierna los destinos; aquí solo se conmutan las vistas. ---
 
-type ViewName = "summarize" | "history" | "settings";
+type ViewName = TabView;
 const VIEW_NAMES: ViewName[] = ["summarize", "history", "settings"];
-const tabButtons = new Map<ViewName, HTMLButtonElement>();
-for (const button of document.querySelectorAll<HTMLButtonElement>(".tab")) {
-  const name = button.dataset.view as ViewName;
-  if (VIEW_NAMES.includes(name)) tabButtons.set(name, button);
-}
-const tabIndicator = el<HTMLSpanElement>("tab-indicator");
 let currentView: ViewName = "summarize";
-let tabSpring: SpringHandle | null = null;
-let tabX = 0;
-let tabW = 0;
 
-function applyTabIndicator(): void {
-  tabIndicator.style.transform = `translateX(${tabX}px)`;
-  tabIndicator.style.width = `${tabW}px`;
-}
-
-function placeTabIndicator(name: ViewName, animate: boolean): void {
-  const button = tabButtons.get(name);
-  if (!button) return;
-  const targetX = button.offsetLeft;
-  const targetW = button.offsetWidth;
-  tabSpring?.cancel();
-  if (!animate) {
-    tabX = targetX;
-    tabW = targetW;
-    applyTabIndicator();
-    return;
-  }
-  const fromX = tabX;
-  const fromW = tabW;
-  tabSpring = springTo(0, 1, (p) => {
-    tabX = fromX + (targetX - fromX) * p;
-    tabW = fromW + (targetW - fromW) * p;
-    applyTabIndicator();
-  });
-}
-
-function showView(name: ViewName, animate = true): void {
+function showView(name: ViewName): void {
   currentView = name;
   for (const view of VIEW_NAMES) {
     el<HTMLElement>(`view-${view}`).hidden = view !== name;
-    const button = tabButtons.get(view);
-    if (button) {
-      if (view === name) button.setAttribute("aria-current", "page");
-      else button.removeAttribute("aria-current");
-    }
   }
-  placeTabIndicator(name, animate);
 }
 
 // --- Language menu (D5 de la pasada anterior): panel flotante con
@@ -257,15 +223,15 @@ function applyLanguage(): void {
   charCountEl.title = t("ui.charCountTitle", lang);
   copyButton.textContent = t("ui.copy", lang);
   copyWhatsAppButton.textContent = t("ui.copyWhatsApp", lang);
-  const navKeys: Record<ViewName, string> = {
-    summarize: "ui.navSummarize",
-    history: "ui.navHistory",
-    settings: "ui.navSettings",
-  };
-  for (const [view, key] of Object.entries(navKeys)) {
-    const button = tabButtons.get(view as ViewName);
-    if (button) button.textContent = t(key, lang);
-  }
+  // Las claves de navegación traen el emoji heredado al principio;
+  // la barra nueva pone el icono lucide y solo recibe el texto.
+  const navText = (key: string): string =>
+    t(key, lang).replace(/^[^\p{L}]+/u, "");
+  pilot.setNavLabels({
+    summarize: navText("ui.navSummarize"),
+    history: navText("ui.navHistory"),
+    settings: navText("ui.navSettings"),
+  });
   historyEmptyEl.textContent = t("ui.historyEmpty", lang);
   historyClearButton.textContent = t("ui.historyClear", lang);
   el<HTMLButtonElement>("history-back").textContent = t("ui.back", lang);
@@ -417,18 +383,7 @@ async function init(): Promise<void> {
   historyEntries = await historyStore.load();
   fillSettingsForm();
   applyLanguage();
-  showView("summarize", false);
-  requestAnimationFrame(() => placeTabIndicator(currentView, false));
-  window.addEventListener("resize", () =>
-    placeTabIndicator(currentView, false),
-  );
-
-  for (const [name, button] of tabButtons) {
-    button.addEventListener("click", () => {
-      void tapHaptic();
-      showView(name);
-    });
-  }
+  showView("summarize");
 
   languageButton.addEventListener("click", () => {
     void tapHaptic();

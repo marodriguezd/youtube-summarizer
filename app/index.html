@@ -136,19 +136,9 @@
       </section>
     </main>
 
-    <!-- Barra flotante (D1): cristal esmerilado como la de Project
-         Mountain, tres destinos e indicador viajero con muelle. -->
-    <nav id="tabbar" aria-label="main">
-      <span id="tab-indicator" aria-hidden="true"></span>
-      <button
-        class="tab"
-        type="button"
-        data-view="summarize"
-        aria-current="page"
-      ></button>
-      <button class="tab" type="button" data-view="history"></button>
-      <button class="tab" type="button" data-view="settings"></button>
-    </nav>
+    <!-- La barra flotante la renderiza React (components/tab-bar.tsx)
+         y la gobierna ui/main.ts vía ui/pilot.tsx. -->
+    <div id="pilot-nav" class="contents"></div>
     <script type="module" src="/ui/main.ts"></script>
   </body>
 </html>
