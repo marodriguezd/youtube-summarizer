@@ -2,7 +2,15 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { HttpClient, HttpResponse } from "../core/http";
 import { BLOCK_PROMPT, buildBlockPrompt } from "../core/prompt";
-import { Pacer, summarizeTranscript, type BlockJudge } from "../core/summarize";
+import { DECISIONS_URL, createOutputJudge } from "../core/decisions";
+import {
+  Pacer,
+  summarizeTranscript,
+  verdictBeats,
+  type BlockJudge,
+  type OutputJudge,
+  type OutputVerdict,
+} from "../core/summarize";
 import { cleanResult } from "../core/verify";
 
 interface VerifyCase {
@@ -15,6 +23,8 @@ const verifyDoc = JSON.parse(
   readFileSync(new URL("../core/fixtures/verify_fixtures.json", import.meta.url), "utf-8"),
 ) as { cases: VerifyCase[] };
 const validSummary = (verifyDoc.cases.find((c) => c.name === "valid_in_band") as VerifyCase).input;
+const validSummaryB = (verifyDoc.cases.find((c) => c.name === "raw_url_ending_padded") as VerifyCase)
+  .input;
 
 const VIDEO_URL = "https://youtu.be/test";
 const noSleep = async (): Promise<void> => undefined;
@@ -185,6 +195,228 @@ describe("summarizeTranscript: vía jerárquica sobre el umbral", () => {
     expect(result).toBe(cleanResult(validSummary));
     expect(http.calls.filter(isBlockCall).length).toBe(6);
     expect(http.calls.length).toBe(7);
+  });
+});
+
+const verdict = (approved: boolean, faithfulness: number, coverage: number): OutputVerdict => ({
+  approved,
+  faithfulness,
+  coverage,
+});
+
+interface JudgedPair {
+  source: string;
+  summary: string;
+}
+
+/** Juez de salida guionizado: devuelve los veredictos en orden y graba lo juzgado. */
+function queueJudge(results: Array<OutputVerdict | null>, seen?: JudgedPair[]): OutputJudge {
+  let i = 0;
+  return async (source, summary) => {
+    seen?.push({ source, summary });
+    return results[i++] ?? null;
+  };
+}
+
+/** Generación que alterna: primer resumen válido A, siguientes B. */
+function alternatingHandler(): (call: RecordedCall) => HttpResponse {
+  let n = 0;
+  return () => geminiResponse(n++ === 0 ? validSummary : validSummaryB);
+}
+
+/** Como contentHandler, pero la síntesis alterna A (primera) y B (regeneración). */
+function hierarchicalAltHandler(): (call: RecordedCall) => HttpResponse {
+  let synth = 0;
+  return (call) => {
+    const prompt = promptOf(call);
+    if (prompt.includes("expert_key_point_extractor")) {
+      const n = /fragment (\d+) of \d+/.exec(prompt)?.[1] ?? "?";
+      return geminiResponse(`- Punto clave del fragmento ${n}: dato concreto verificado.`);
+    }
+    return geminiResponse(synth++ === 0 ? validSummary : validSummaryB);
+  };
+}
+
+const SHORT_TRANSCRIPT = "Transcripción corta de prueba con pocas palabras.";
+
+describe("summarizeTranscript: juez de salida en la vía corta", () => {
+  it("aprueba: se entrega el resumen sin regenerar y el juicio es contra la transcripción completa", async () => {
+    const http = new FakeHttp(alternatingHandler());
+    const logs: string[] = [];
+    const seen: JudgedPair[] = [];
+    const result = await summarizeTranscript(http, SHORT_TRANSCRIPT, VIDEO_URL, "fake_key", {
+      sleep: noSleep,
+      log: (m) => logs.push(m),
+      judgeOutput: queueJudge([verdict(true, 0.95, 2.8)], seen),
+    });
+    expect(result).toBe(cleanResult(validSummary));
+    expect(http.calls.length).toBe(1);
+    expect(seen.length).toBe(1);
+    expect(seen[0]?.source).toBe(SHORT_TRANSCRIPT);
+    expect(seen[0]?.summary).toBe(cleanResult(validSummary));
+    expect(logs).toContain(
+      "single_summary output_judgments=1 output_judge_retries=0 " +
+        "output_judge_errors=0 total_generation_calls=1",
+    );
+  });
+
+  it("suspende y el reintento aprobado gana aunque tenga menos fidelidad (aprobado > suspenso)", async () => {
+    const http = new FakeHttp(alternatingHandler());
+    const logs: string[] = [];
+    const result = await summarizeTranscript(http, SHORT_TRANSCRIPT, VIDEO_URL, "fake_key", {
+      sleep: noSleep,
+      log: (m) => logs.push(m),
+      judgeOutput: queueJudge([verdict(false, 0.95, 1.0), verdict(true, 0.8, 2.0)]),
+    });
+    expect(result).toBe(cleanResult(validSummaryB));
+    expect(http.calls.length).toBe(2);
+    expect(logs).toContain(
+      "single_summary output_judgments=2 output_judge_retries=1 " +
+        "output_judge_errors=0 total_generation_calls=2",
+    );
+  });
+
+  it("ambos suspenden y gana el reintento por fidelidad", async () => {
+    const http = new FakeHttp(alternatingHandler());
+    const result = await summarizeTranscript(http, SHORT_TRANSCRIPT, VIDEO_URL, "fake_key", {
+      sleep: noSleep,
+      judgeOutput: queueJudge([verdict(false, 0.5, 1.0), verdict(false, 0.6, 0.5)]),
+    });
+    expect(result).toBe(cleanResult(validSummaryB));
+    expect(http.calls.length).toBe(2);
+  });
+
+  it("ambos suspenden y gana el original (el reintento solo mejora en cobertura)", async () => {
+    const http = new FakeHttp(alternatingHandler());
+    const result = await summarizeTranscript(http, SHORT_TRANSCRIPT, VIDEO_URL, "fake_key", {
+      sleep: noSleep,
+      judgeOutput: queueJudge([verdict(false, 0.9, 1.0), verdict(false, 0.8, 2.9)]),
+    });
+    expect(result).toBe(cleanResult(validSummary));
+    expect(http.calls.length).toBe(2);
+  });
+
+  it("error de API al juzgar: el resumen procede sin regenerar y el error se cuenta", async () => {
+    const http = new FakeHttp(alternatingHandler());
+    const logs: string[] = [];
+    const result = await summarizeTranscript(http, SHORT_TRANSCRIPT, VIDEO_URL, "fake_key", {
+      sleep: noSleep,
+      log: (m) => logs.push(m),
+      judgeOutput: queueJudge([null]),
+    });
+    expect(result).toBe(cleanResult(validSummary));
+    expect(http.calls.length).toBe(1);
+    expect(logs).toContain(
+      "single_summary output_judgments=1 output_judge_retries=0 " +
+        "output_judge_errors=1 total_generation_calls=1",
+    );
+  });
+
+  it("suspenso y el reintento no puede juzgarse (429 persistente): se entrega el original juzgado y se anota", async () => {
+    const http = new FakeHttp(alternatingHandler());
+    const logs: string[] = [];
+    const result = await summarizeTranscript(http, SHORT_TRANSCRIPT, VIDEO_URL, "fake_key", {
+      sleep: noSleep,
+      log: (m) => logs.push(m),
+      judgeOutput: queueJudge([verdict(false, 0.5, 1.0), null]),
+    });
+    expect(result).toBe(cleanResult(validSummary));
+    expect(http.calls.length).toBe(2);
+    expect(logs.some((l) => l.includes("el reintento no pudo juzgarse"))).toBe(true);
+    expect(logs).toContain(
+      "single_summary output_judgments=2 output_judge_retries=1 " +
+        "output_judge_errors=1 total_generation_calls=2",
+    );
+  });
+});
+
+describe("summarizeTranscript: juez de salida en la vía jerárquica", () => {
+  it("la síntesis se juzga contra los resúmenes de bloque, no contra la transcripción", async () => {
+    const http = new FakeHttp(hierarchicalAltHandler());
+    const logs: string[] = [];
+    const seen: JudgedPair[] = [];
+    const result = await summarizeTranscript(http, longTranscript, VIDEO_URL, "fake_key", {
+      sleep: noSleep,
+      log: (m) => logs.push(m),
+      judgeOutput: queueJudge([verdict(true, 0.95, 2.8)], seen),
+    });
+    expect(result).toBe(cleanResult(validSummary));
+    expect(seen.length).toBe(1);
+    expect(seen[0]?.source).toContain("- Punto clave del fragmento 1: dato concreto verificado.");
+    expect(seen[0]?.source).toContain("- Punto clave del fragmento 3: dato concreto verificado.");
+    expect(seen[0]?.source).not.toContain("Uno dos tres cuatro");
+    expect(http.calls.length).toBe(4);
+    expect(logs).toContain(
+      "hierarchical_summary blocks=3 block_generations=3 judge_retries=0 " +
+        "synthesis_calls=1 output_judgments=1 output_judge_retries=0 output_judge_errors=0 " +
+        "total_generation_calls=4",
+    );
+  });
+
+  it("suspenso: la síntesis se regenera una vez y gana el reintento aprobado", async () => {
+    const http = new FakeHttp(hierarchicalAltHandler());
+    const logs: string[] = [];
+    const result = await summarizeTranscript(http, longTranscript, VIDEO_URL, "fake_key", {
+      sleep: noSleep,
+      log: (m) => logs.push(m),
+      judgeOutput: queueJudge([verdict(false, 0.4, 1.0), verdict(true, 0.9, 2.5)]),
+    });
+    expect(result).toBe(cleanResult(validSummaryB));
+    expect(http.calls.length).toBe(5);
+    expect(logs).toContain(
+      "hierarchical_summary blocks=3 block_generations=3 judge_retries=0 " +
+        "synthesis_calls=2 output_judgments=2 output_judge_retries=1 output_judge_errors=0 " +
+        "total_generation_calls=5",
+    );
+  });
+});
+
+describe("verdictBeats", () => {
+  it("un aprobado gana a un suspenso aunque tenga menos fidelidad", () => {
+    expect(verdictBeats(verdict(true, 0.8, 2.0), verdict(false, 0.95, 1.0))).toBe(true);
+    expect(verdictBeats(verdict(false, 0.95, 1.0), verdict(true, 0.8, 2.0))).toBe(false);
+  });
+
+  it("a igual aprobación manda la fidelidad y desempata la cobertura; el empate total no gana", () => {
+    expect(verdictBeats(verdict(false, 0.6, 0.5), verdict(false, 0.5, 1.0))).toBe(true);
+    expect(verdictBeats(verdict(false, 0.5, 2.0), verdict(false, 0.5, 1.0))).toBe(true);
+    expect(verdictBeats(verdict(false, 0.5, 1.0), verdict(false, 0.5, 2.0))).toBe(false);
+    expect(verdictBeats(verdict(true, 0.9, 2.0), verdict(true, 0.9, 2.0))).toBe(false);
+  });
+});
+
+describe("integración: juez de salida real (createOutputJudge) sobre HTTP mockeado", () => {
+  it("suspenso real → regeneración → el reintento aprobado se entrega", async () => {
+    let generation = 0;
+    let judgments = 0;
+    const http = new FakeHttp((call) => {
+      if (call.url === DECISIONS_URL) {
+        judgments++;
+        const [faithfulness, coverage] = judgments === 1 ? [0.4, 1.0] : [0.95, 2.8];
+        return {
+          status: 200,
+          json: async () => ({
+            answers: {
+              faithfulness: { type: "noul", noul: faithfulness, confidence: 0.9 },
+              coverage: { type: "score", score: coverage, confidence: 0.9 },
+            },
+          }),
+        };
+      }
+      return geminiResponse(generation++ === 0 ? validSummary : validSummaryB);
+    });
+    const judge = createOutputJudge(http, "fake_key", {
+      sleepMs: noSleep,
+      now: () => 0,
+    });
+    const result = await summarizeTranscript(http, SHORT_TRANSCRIPT, VIDEO_URL, "fake_key", {
+      sleep: noSleep,
+      judgeOutput: judge,
+    });
+    expect(result).toBe(cleanResult(validSummaryB));
+    expect(judgments).toBe(2);
+    expect(http.calls.filter((c) => c.url === DECISIONS_URL).length).toBe(2);
+    expect(http.calls.filter((c) => c.url !== DECISIONS_URL).length).toBe(2);
   });
 });
 

@@ -6,7 +6,10 @@
 // divisor determinista de blocks.ts, resume cada bloque en paralelo
 // con el prompt de bloque y alimenta la síntesis final con los
 // puntos concatenados a través de callGemini: el prompt v3 resume
-// los resúmenes, con su verificador y su banda sin tocar.
+// los resúmenes, con su verificador y su banda sin tocar. Con juez
+// de salida (opcional), el resumen final de ambas vías se contrasta
+// contra su fuente y un suspenso lo regenera una sola vez,
+// entregando el mejor de los dos.
 //
 // Vive aquí y no en gemini.ts porque la vía única queda así intacta
 // por construcción (paridad de la P2) y la jerárquica es una
@@ -46,8 +49,29 @@ export type BlockJudge = (
   blockIndex: number,
 ) => Promise<boolean>;
 
+/**
+ * Juez de salida (2B.3, jerarquía completa del juez): contrasta el
+ * resumen final contra su fuente — la transcripción completa en la
+ * vía corta, los resúmenes de bloque concatenados en la jerárquica —
+ * y devuelve el veredicto con las dos puntuaciones, o null si la
+ * API falló (error ≠ suspenso: el resumen procede sin juzgar y el
+ * error se cuenta). Un suspenso regenera el resumen una sola vez y
+ * se entrega el mejor de los dos según verdictBeats.
+ */
+export interface OutputVerdict {
+  approved: boolean;
+  faithfulness: number;
+  coverage: number;
+}
+
+export type OutputJudge = (
+  source: string,
+  summary: string,
+) => Promise<OutputVerdict | null>;
+
 export interface SummarizeOptions extends GeminiOptions {
   judgeBlock?: BlockJudge;
+  judgeOutput?: OutputJudge;
   /** Espaciado mínimo entre arranques de generación (ms). */
   minIntervalMs?: number;
   /** Hilos de bloque simultáneos. */
@@ -93,6 +117,80 @@ function countingClient(http: HttpClient, counter: { calls: number }): HttpClien
 
 const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
+/**
+ * Orden total determinista entre dos veredictos juzgados: un
+ * aprobado siempre gana a un suspenso; a igualdad de aprobación,
+ * manda la fidelidad y desempata la cobertura. El empate total no
+ * gana: se queda el primer resumen generado.
+ */
+export function verdictBeats(candidate: OutputVerdict, current: OutputVerdict): boolean {
+  if (candidate.approved !== current.approved) return candidate.approved;
+  if (candidate.faithfulness !== current.faithfulness) {
+    return candidate.faithfulness > current.faithfulness;
+  }
+  return candidate.coverage > current.coverage;
+}
+
+interface OutputJudgeStats {
+  judgments: number;
+  retries: number;
+  errors: number;
+}
+
+/**
+ * Aplica el juez de salida a un resumen ya en banda: aprobado, se
+ * entrega; sin juicio (error de API), se entrega igualmente y se
+ * cuenta; suspenso, se regenera una sola vez por el mismo camino
+ * verificado (callGemini) y se entrega el mejor de los dos — si el
+ * reintento no puede juzgarse, el mejor disponible es el original
+ * juzgado y se anota.
+ */
+async function judgeFinalSummary(
+  judge: OutputJudge,
+  source: string,
+  summary: string,
+  regenerate: () => Promise<string>,
+  log: (message: string) => void,
+  stats: OutputJudgeStats,
+): Promise<string> {
+  stats.judgments++;
+  const first = await judge(source, summary);
+  if (first === null) {
+    stats.errors++;
+    log("Juez de salida: sin juicio (error de API); se entrega el resumen sin juzgar");
+    return summary;
+  }
+  if (first.approved) return summary;
+  log(
+    `Juez de salida: resumen suspenso (fidelidad ${first.faithfulness}, ` +
+      `cobertura ${first.coverage}); se regenera (único reintento)`,
+  );
+  stats.retries++;
+  const regenerated = await regenerate();
+  stats.judgments++;
+  const second = await judge(source, regenerated);
+  if (second === null) {
+    stats.errors++;
+    log(
+      "Juez de salida: el reintento no pudo juzgarse (error de API); " +
+        "se entrega el original, el mejor juzgado disponible",
+    );
+    return summary;
+  }
+  if (verdictBeats(second, first)) {
+    log(
+      `Juez de salida: se entrega el reintento ` +
+        `(fidelidad ${second.faithfulness}, cobertura ${second.coverage})`,
+    );
+    return regenerated;
+  }
+  log(
+    `Juez de salida: se entrega el original ` +
+      `(fidelidad ${first.faithfulness}, cobertura ${first.coverage})`,
+  );
+  return summary;
+}
+
 export async function summarizeTranscript(
   http: HttpClient,
   transcript: string,
@@ -101,9 +199,35 @@ export async function summarizeTranscript(
   options: SummarizeOptions = {},
 ): Promise<string> {
   if (countWords(transcript) < HIERARCHICAL_MIN_WORDS) {
-    return callGemini(http, transcript, videoUrl, apiKey, options);
+    if (options.judgeOutput === undefined) {
+      return callGemini(http, transcript, videoUrl, apiKey, options);
+    }
+    return summarizeSingle(http, transcript, videoUrl, apiKey, options);
   }
   return summarizeHierarchical(http, transcript, videoUrl, apiKey, options);
+}
+
+async function summarizeSingle(
+  http: HttpClient,
+  transcript: string,
+  videoUrl: string,
+  apiKey: string,
+  options: SummarizeOptions,
+): Promise<string> {
+  const log = options.log ?? (() => undefined);
+  const judge = options.judgeOutput as OutputJudge;
+  const counter = { calls: 0 };
+  const counted = countingClient(http, counter);
+  const stats: OutputJudgeStats = { judgments: 0, retries: 0, errors: 0 };
+  const generate = (): Promise<string> =>
+    callGemini(counted, transcript, videoUrl, apiKey, options);
+  const result = await generate();
+  const judged = await judgeFinalSummary(judge, transcript, result, generate, log, stats);
+  log(
+    `single_summary output_judgments=${stats.judgments} output_judge_retries=${stats.retries} ` +
+      `output_judge_errors=${stats.errors} total_generation_calls=${counter.calls}`,
+  );
+  return judged;
 }
 
 async function summarizeHierarchical(
@@ -193,12 +317,28 @@ async function summarizeHierarchical(
   );
   await Promise.all(lanes);
 
+  const joinedSummaries = summaries.join("\n\n");
   const callsBeforeSynthesis = counter.calls;
-  const result = await callGemini(counted, summaries.join("\n\n"), videoUrl, apiKey, options);
+  let result = await callGemini(counted, joinedSummaries, videoUrl, apiKey, options);
+  let outputLog = "";
+  if (options.judgeOutput !== undefined) {
+    const stats: OutputJudgeStats = { judgments: 0, retries: 0, errors: 0 };
+    result = await judgeFinalSummary(
+      options.judgeOutput,
+      joinedSummaries,
+      result,
+      () => callGemini(counted, joinedSummaries, videoUrl, apiKey, options),
+      log,
+      stats,
+    );
+    outputLog =
+      ` output_judgments=${stats.judgments} output_judge_retries=${stats.retries}` +
+      ` output_judge_errors=${stats.errors}`;
+  }
   log(
     `hierarchical_summary blocks=${blocks.length} block_generations=${blockGenerations} ` +
-      `judge_retries=${judgeRetries} synthesis_calls=${counter.calls - callsBeforeSynthesis} ` +
-      `total_generation_calls=${counter.calls}`,
+      `judge_retries=${judgeRetries} synthesis_calls=${counter.calls - callsBeforeSynthesis}` +
+      `${outputLog} total_generation_calls=${counter.calls}`,
   );
   return result;
 }
