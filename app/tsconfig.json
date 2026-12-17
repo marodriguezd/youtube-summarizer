@@ -10,6 +10,12 @@
     ],
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": [
+        "./*"
+      ]
+    },
     "noEmit": true,
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
@@ -23,7 +29,12 @@
   "include": [
     "core/**/*.ts",
     "ui/**/*.ts",
+    "ui/**/*.tsx",
+    "components/**/*.ts",
+    "components/**/*.tsx",
+    "lib/**/*.ts",
     "tests/**/*.ts",
-    "vite.config.ts"
+    "vite.config.ts",
+    "vite-env.d.ts"
   ]
 }
