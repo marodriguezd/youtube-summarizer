@@ -1,5 +1,5 @@
-// Unit tests for the NoteGPT client port and extractVideoId, with a fake
-// HttpClient (no network), mirroring src/transcriber.py's behavior.
+// Tests del cliente NoteGPT (y de extractVideoId, que vive en el
+// mismo fichero) con un HttpClient falso: sin red.
 
 import { describe, expect, it } from "vitest";
 import type { HttpClient, HttpResponse } from "../core/http";
@@ -11,31 +11,34 @@ function jsonResponse(data: unknown): HttpResponse {
 }
 
 class FakeHttp implements HttpClient {
-  posts: Array<{ url: string; body: unknown; headers: Record<string, string> | undefined; timeoutMs: number | undefined }> = [];
-  gets: Array<{
+  readonly posts: Array<{
+    url: string;
+    body: unknown;
+    headers: Record<string, string> | undefined;
+    timeoutMs: number | undefined;
+  }> = [];
+  readonly gets: Array<{
     url: string;
     params: Record<string, string>;
     headers: Record<string, string> | undefined;
     timeoutMs: number | undefined;
   }> = [];
-  private postQueue: HttpResponse[];
-  private getQueue: HttpResponse[];
+  private readonly postQueue: HttpResponse[];
+  private readonly getQueue: HttpResponse[];
+
   constructor(posts: HttpResponse[], gets: HttpResponse[]) {
     this.postQueue = [...posts];
     this.getQueue = [...gets];
   }
+
   async postJson(url: string, body: unknown, headers?: Record<string, string>, timeoutMs?: number): Promise<HttpResponse> {
     this.posts.push({ url, body, headers, timeoutMs });
     const next = this.postQueue.shift();
     if (!next) throw new Error("FakeHttp: no more queued POST responses");
     return next;
   }
-  async getJson(
-    url: string,
-    params: Record<string, string>,
-    headers?: Record<string, string>,
-    timeoutMs?: number,
-  ): Promise<HttpResponse> {
+
+  async getJson(url: string, params: Record<string, string>, headers?: Record<string, string>, timeoutMs?: number): Promise<HttpResponse> {
     this.gets.push({ url, params, headers, timeoutMs });
     const next = this.getQueue.shift();
     if (!next) throw new Error("FakeHttp: no more queued GET responses");
@@ -69,8 +72,6 @@ describe("NoteGptClient", () => {
     expect(http.gets[0]?.params).toEqual({ platform: "youtube", video_id: "dQw4w9WgXcQ" });
     expect(http.gets[0]?.headers?.Authorization).toBe("Bearer tok123");
     expect(http.gets[0]?.headers?.Origin).toBe("https://notegpt.io");
-    // Timeouts equivalentes a los del bot Python: login 15 s,
-    // transcripción 30 s (I-T1).
     expect(http.posts[0]?.timeoutMs).toBe(15_000);
     expect(http.gets[0]?.timeoutMs).toBe(30_000);
   });
