@@ -1,0 +1,55 @@
+// Catalog theming invariants (P3.2): the shadcn components speak the
+// house language — Verdigrís tokens and solid surfaces, with no
+// factory-gray washes left (translucent input fills, foreground
+// rings, scheme-specific dark: overrides from the template).
+
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { buttonVariants } from "../components/ui/button";
+
+const uiSource = (name: string): string =>
+  readFileSync(
+    new URL(`../components/ui/${name}.tsx`, import.meta.url),
+    "utf-8",
+  );
+
+describe("ui catalog — house theming", () => {
+  it("button variants resolve on house tokens", () => {
+    expect(buttonVariants({ variant: "default" })).toContain("bg-primary");
+    expect(buttonVariants({ variant: "default" })).toContain(
+      "text-primary-foreground",
+    );
+    expect(buttonVariants({ variant: "outline" })).toContain("bg-card");
+    expect(buttonVariants({ variant: "secondary" })).toContain("bg-secondary");
+    expect(buttonVariants({ variant: "destructive" })).toContain(
+      "text-destructive",
+    );
+    expect(buttonVariants({ variant: "ghost" })).toContain("bg-transparent");
+    expect(buttonVariants({ variant: "link" })).toContain("bg-transparent");
+    expect(buttonVariants()).toContain("focus-visible:ring-ring/50");
+  });
+
+  it("no factory washes survive in any catalog component", () => {
+    for (const name of [
+      "button",
+      "input",
+      "label",
+      "card",
+      "separator",
+      "dropdown-menu",
+    ]) {
+      const src = uiSource(name);
+      expect(src, name).not.toContain("ring-foreground");
+      expect(src, name).not.toContain("bg-input/");
+      expect(src, name).not.toContain("dark:bg-");
+      expect(src, name).not.toContain("dark:hover:bg-");
+    }
+  });
+
+  it("input rests on the card surface; the dropdown wears the bar's glass", () => {
+    expect(uiSource("input")).toContain("bg-card");
+    const menu = uiSource("dropdown-menu");
+    expect(menu).toContain("border-border");
+    expect(menu).toContain("backdrop-blur-[16px]");
+  });
+});
