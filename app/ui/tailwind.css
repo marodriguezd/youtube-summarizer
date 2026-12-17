@@ -31,6 +31,7 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
+    --color-bar: var(--bar);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -62,6 +63,7 @@
     --border: #b9c2b0;
     --input: #b9c2b0;
     --ring: #43691c;
+    --bar: #e7ebe0;
     --radius: 0.75rem;
 }
 
@@ -88,6 +90,7 @@
         --border: color-mix(in srgb, #545560 50%, transparent);
         --input: #33343c;
         --ring: #a5d48b;
+        --bar: #24282b;
     }
 }
 

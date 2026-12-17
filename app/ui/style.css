@@ -403,54 +403,6 @@ button:disabled {
   font-weight: 600;
 }
 
-/* Barra flotante (D1): cristal esmerilado como la de Project
-   Mountain — la única superficie de cristal de la app — con el
-   indicador que rellena la celda del destino activo y viaja con el
-   muelle de ui/spring.ts. Fallback opaco sin backdrop-filter. */
-#tabbar {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
-  width: min(44rem, calc(100% - 1.5rem));
-  box-sizing: border-box;
-  display: flex;
-  gap: 0.25rem;
-  padding: 0.35rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--outline-soft);
-  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.25);
-  background: var(--bar-bg);
-  z-index: 30;
-}
-@supports (backdrop-filter: blur(1px)) {
-  #tabbar {
-    background: var(--bar-glass);
-    backdrop-filter: blur(var(--blur-bar)) saturate(1.4);
-  }
-}
-#tab-indicator {
-  position: absolute;
-  top: 0.35rem;
-  bottom: 0.35rem;
-  left: 0;
-  border-radius: var(--radius-pill);
-  background: var(--indicator);
-  will-change: transform, width;
-}
-.tab {
-  flex: 1;
-  position: relative;
-  z-index: 1;
-  background: transparent;
-  color: var(--on-surface-variant);
-  font-weight: 600;
-  padding: 0.7rem 0.25rem;
-}
-.tab[aria-current="page"] {
-  color: var(--on-indicator);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .loader rect,
   .menu.opening {
