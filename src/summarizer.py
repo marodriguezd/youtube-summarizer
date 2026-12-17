@@ -7,10 +7,19 @@ No requiere google-generativeai (evita dependencia de cryptography).
 import logging
 import os
 import re
+import threading
 import time
 import unicodedata
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from typing import NamedTuple
 
 import requests
+
+try:
+    from .blocks import HIERARCHICAL_MIN_WORDS, count_words, split_into_blocks
+except ImportError:
+    from src.blocks import HIERARCHICAL_MIN_WORDS, count_words, split_into_blocks
 
 log = logging.getLogger("summarizer")
 
@@ -350,16 +359,165 @@ VIDEO TRANSCRIPT:
 
 VIDEO_URL: {video_url}"""
 
+# Prompt de bloque de la vía jerárquica (plan 0.4.0 §7): lo recibe
+# cada hilo de bloque con su fragmento de ~2.000 palabras y produce
+# los puntos clave acotados de ese fragmento; el resumen final lo
+# produce SUMMARIZER_PROMPT (v3) alimentado con esos puntos. Los
+# puntos se escriben en el idioma del fragmento: el idioma de salida
+# lo fija el prompt de salida sobre la síntesis. Su identidad byte a
+# byte con el core TS la fija la clave «block» de
+# fixtures/prompt_fixture.json (suite de conformidad).
+
+BLOCK_PROMPT = """Act as expert_key_point_extractor, specialized in mining one fragment of a video transcript for the key points that a later synthesis will turn into a summary.
+
+Goal
+
+Extract from this fragment alone the facts, arguments, data and conclusions that matter, so that nothing important in the fragment is lost downstream.
+
+Process
+
+1. Read the whole fragment before writing anything.
+2. Keep hard data exactly as stated: figures, percentages, dates, proper names, versions and numbered steps.
+3. Drop sponsorships, advertising, channel self-promotion, greetings, goodbyes, filler and repeated examples.
+4. Attribute opinions and judgments to whoever states them ("according to the author..."), never present them as facts.
+5. Do not invent information, and do not use knowledge from outside the fragment.
+
+Format
+
+- Output only a Markdown bullet list, one key point per line, each line starting with "- ".
+- At most 12 key points.
+- Each key point is a single line of at most 240 characters: dense, concrete and self-contained.
+- Write the key points in the same language as the fragment.
+- No title, no introduction, no closing line: only the bullet list.
+
+This is fragment {block_index} of {block_count} of the transcript. Extract only from this fragment; other fragments are handled separately.
+
+TRANSCRIPT FRAGMENT:
+{block}"""
+
+_BLOCK_PLACEHOLDER_RE = re.compile(r"\{(block|block_index|block_count)\}")
+
+
+def build_block_prompt(block: str, block_index: int, block_count: int) -> str:
+    """
+    Rellena la plantilla de bloque con el fragmento y su posición.
+    Sustitución en una sola pasada, como el buildPrompt del core TS:
+    los placeholders dentro de los valores sustituidos NO se reexpanden.
+    """
+    values = {
+        "block": block,
+        "block_index": str(block_index),
+        "block_count": str(block_count),
+    }
+    return _BLOCK_PLACEHOLDER_RE.sub(lambda m: values[m.group(1)], BLOCK_PROMPT)
+
+
+# Juez de bloque de la vía jerárquica: contrasta el resumen de un
+# bloque contra su fuente y devuelve si lo aprueba. La implementación
+# sobre la Decisions API vive en src/decisions.py (create_block_judge).
+BlockJudge = Callable[[str, str, int], bool]
+
+
+class JudgeVerdict(NamedTuple):
+    """
+    Veredicto detallado de un juez: aprobación y las dos puntuaciones
+    (None si el juez no pudo puntuar, p. ej. por un error de la API,
+    que nunca suspende). Lo usa la jerarquía completa del juez
+    (decisión de Miguel, 17 dic): el resumen de la vía corta y la
+    síntesis final también se juzgan, con una regeneración como
+    máximo, y se entrega el candidato de mejor puntuación.
+    """
+
+    approved: bool
+    faithfulness: float | None
+    coverage: float | None
+
+
+# Juez detallado: (fuente, candidato, índice) -> JudgeVerdict.
+DetailedJudge = Callable[[str, str, int], JudgeVerdict]
+
+# Tope de salida de cada resumen de bloque: puntos clave acotados.
+BLOCK_MAX_OUTPUT_TOKENS = 1024
+
+_GENERATION_RPM = 15
+_DEFAULT_MIN_INTERVAL_SECONDS = 60.0 / _GENERATION_RPM
+_DEFAULT_CONCURRENCY = 3
+
+
+def _budget_error() -> RuntimeError:
+    return RuntimeError(
+        f"Tiempo máximo por vídeo agotado ({SUMMARY_TIME_BUDGET_SECONDS} s) "
+        "sin obtener un resumen entregable."
+    )
+
+
+class Pacer:
+    """
+    Espacia los arranques de generación al ritmo dado: cada wait()
+    reserva el siguiente hueco y duerme hasta él si aún no llegó.
+    Reloj y sueño inyectables para fijarlo con tests. La reserva es
+    atómica (varios hilos de bloque lo comparten); el sueño va fuera
+    del cerrojo y, si hay deadline, nunca lo cruza.
+    """
+
+    def __init__(
+        self,
+        min_interval_seconds: float,
+        sleep: Callable[[float], None] = time.sleep,
+        now: Callable[[], float] = time.monotonic,
+    ):
+        self._min_interval = min_interval_seconds
+        self._sleep = sleep
+        self._now = now
+        self._next_start = 0.0
+        self._lock = threading.Lock()
+
+    def wait(self, deadline: float | None = None) -> None:
+        with self._lock:
+            t = self._now()
+            start = max(t, self._next_start)
+            self._next_start = start + self._min_interval
+            delay = start - t
+        if deadline is not None:
+            remaining = deadline - self._now()
+            if remaining <= 0:
+                raise _budget_error()
+            delay = min(delay, remaining)
+        if delay > 0:
+            self._sleep(delay)
+
+
+class _CallCounter:
+    """Contador de llamadas HTTP de generación, seguro entre hilos."""
+
+    def __init__(self):
+        self.calls = 0
+        self._lock = threading.Lock()
+
+    def add(self) -> None:
+        with self._lock:
+            self.calls += 1
+
 
 def call_gemini(
-    transcript: str, video_url: str, api_key: str, output_language: str = "es"
+    transcript: str,
+    video_url: str,
+    api_key: str,
+    output_language: str = "es",
+    *,
+    deadline: float | None = None,
+    counter: _CallCounter | None = None,
 ) -> str:
     """Prueba MODELS_TO_TRY secuencialmente hasta que uno funcione.
 
     Todo el proceso comparte el presupuesto global
     SUMMARY_TIME_BUDGET_SECONDS: ningún vídeo tarda más que eso.
+    `deadline` (time.monotonic) permite a la vía jerárquica imponer
+    su propio presupuesto compartido en vez de abrir uno nuevo;
+    `counter`, contar las llamadas HTTP de generación que hace.
     """
-    deadline = time.monotonic() + SUMMARY_TIME_BUDGET_SECONDS
+    if deadline is None:
+        deadline = time.monotonic() + SUMMARY_TIME_BUDGET_SECONDS
     last_err: Exception | None = None
     expired = False
     for model in MODELS_TO_TRY:
@@ -374,6 +532,7 @@ def call_gemini(
                 api_key,
                 output_language,
                 deadline=deadline,
+                counter=counter,
             )
         except Exception as e:
             log.warning(
@@ -381,10 +540,7 @@ def call_gemini(
             )
             last_err = e
     if expired:
-        raise RuntimeError(
-            f"Tiempo máximo por vídeo agotado ({SUMMARY_TIME_BUDGET_SECONDS} s) "
-            "sin obtener un resumen entregable."
-        )
+        raise _budget_error()
     raise RuntimeError(
         f"Todos los modelos Gemini fallaron. Probados: {MODELS_TO_TRY}. Último error: {redact_secrets(str(last_err))}"
     )
@@ -397,6 +553,7 @@ def _call_gemini_single_model(
     api_key: str,
     output_language: str = "es",
     deadline: float | None = None,
+    counter: _CallCounter | None = None,
 ) -> str:
     """Llama a Gemini con UN modelo, preservando la lógica interna de length/http retries.
 
@@ -452,6 +609,8 @@ def _call_gemini_single_model(
             if deadline is not None:
                 timeout = min(45, max(1.0, deadline - time.monotonic()))
             try:
+                if counter is not None:
+                    counter.add()
                 resp = requests.post(
                     url,
                     json=payload,
@@ -560,3 +719,288 @@ def _call_gemini_single_model(
     raise VerificationFailedError(
         "Gemini falló tras todos los intentos con este modelo"
     )
+
+
+def generate_text(
+    model: str,
+    prompt_text: str,
+    api_key: str,
+    max_output_tokens: int = 2048,
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    deadline: float | None = None,
+    counter: _CallCounter | None = None,
+) -> str:
+    """
+    Una generación con un prompt ya construido contra un modelo, con
+    los reintentos HTTP de la casa y sin bucle de verificación. La
+    usa la vía jerárquica para los resúmenes de bloque; el resumen
+    final sigue pasando por call_gemini y su verificador. `deadline`
+    acota esperas y timeouts al presupuesto global del vídeo.
+    """
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    payload = {
+        "contents": [{"parts": [{"text": prompt_text}]}],
+        "generationConfig": {"temperature": 0.2, "maxOutputTokens": max_output_tokens},
+    }
+
+    def _sleep_capped(seconds: float) -> None:
+        if deadline is not None:
+            seconds = min(seconds, max(0.0, deadline - time.monotonic()))
+        if seconds > 0:
+            sleep(seconds)
+
+    for http_attempt in range(1, 4):
+        if deadline is not None and time.monotonic() >= deadline:
+            raise _budget_error()
+        timeout = 45
+        if deadline is not None:
+            timeout = min(45, max(1.0, deadline - time.monotonic()))
+        try:
+            if counter is not None:
+                counter.add()
+            resp = requests.post(
+                url,
+                json=payload,
+                timeout=timeout,
+                headers={"x-goog-api-key": api_key},
+            )
+            if resp.status_code == 404:
+                raise GeminiModelUnavailable(model)
+            resp.raise_for_status()
+            data = resp.json()
+            candidates = data.get("candidates", [])
+            if not candidates:
+                if http_attempt < 3:
+                    log.warning(
+                        f"Gemini sin candidatos (intento {http_attempt}/3), reintentando..."
+                    )
+                    _sleep_capped(3)
+                    continue
+                raise RuntimeError("Gemini respuesta sin candidatos")
+            parts = candidates[0].get("content", {}).get("parts", [])
+            result = parts[0].get("text", "") if parts else ""
+            return result.replace("link_placeholder", "")
+        except GeminiModelUnavailable:
+            raise
+        except requests.exceptions.HTTPError as e:
+            code = e.response.status_code
+            if code == 404:
+                raise GeminiModelUnavailable(model) from e
+            if code in (429, 500, 502, 503, 504) and http_attempt < 3:
+                wait = 10 * (2 ** (http_attempt - 1))
+                log.warning(
+                    f"Gemini HTTP {code} (intento {http_attempt}/3), reintento en {wait}s"
+                )
+                _sleep_capped(wait)
+                continue
+            raise RuntimeError(
+                f"Gemini HTTP {code}: {redact_secrets(str(e))[:200]}"
+            ) from e
+        except Exception as e:
+            if http_attempt < 3:
+                wait = 10 * (2 ** (http_attempt - 1))
+                log.warning(
+                    f"Gemini error (intento {http_attempt}/3), reintento en {wait}s: {redact_secrets(str(e))[:100]}"
+                )
+                _sleep_capped(wait)
+                continue
+            raise RuntimeError(redact_secrets(str(e))) from e
+    raise RuntimeError("Gemini no devolvió respuesta válida tras reintentos HTTP")
+
+
+def _verdict_key(verdict: JudgeVerdict) -> tuple[bool, float, float]:
+    return (
+        verdict.approved,
+        verdict.coverage if verdict.coverage is not None else -1.0,
+        verdict.faithfulness if verdict.faithfulness is not None else -1.0,
+    )
+
+
+def _judge_with_retry(
+    judge: DetailedJudge,
+    source: str,
+    candidate: str,
+    index: int,
+    regenerate: Callable[[], str],
+    subject: str,
+) -> str:
+    """
+    Jerarquía completa del juez (decisión de Miguel, 17 dic): juzga
+    el candidato contra su fuente; si suspende, lo regenera una sola
+    vez y se entrega el de mejor puntuación de los dos. El juez
+    asesora, nunca bloquea: un veredicto de error llega como aprobado
+    sin puntuaciones y no provoca regeneración.
+    """
+    verdict = judge(source, candidate, index)
+    if verdict.approved:
+        return candidate
+    log.warning(f"Juez: {subject} suspenso, se regenera (único reintento)")
+    regenerated = regenerate()
+    if _verdict_key(judge(source, regenerated, index)) > _verdict_key(verdict):
+        return regenerated
+    log.warning(f"Juez: {subject} suspenso de nuevo; se entrega el de mejor puntuación")
+    return candidate
+
+
+def summarize_transcript(
+    transcript: str,
+    video_url: str,
+    api_key: str,
+    output_language: str = "es",
+    *,
+    judge: DetailedJudge | None = None,
+    min_interval_seconds: float = _DEFAULT_MIN_INTERVAL_SECONDS,
+    concurrency: int = _DEFAULT_CONCURRENCY,
+    sleep: Callable[[float], None] = time.sleep,
+) -> str:
+    """
+    Punto de entrada del resumen (espejo de summarizeTranscript del
+    core TS). Por debajo de HIERARCHICAL_MIN_WORDS palabras delega
+    intacto en call_gemini (la vía única de siempre); por encima
+    trocea la transcripción con el divisor determinista de blocks.py,
+    resume cada bloque en paralelo con el prompt de bloque y alimenta
+    la síntesis final con los puntos concatenados a través de
+    call_gemini: el prompt v3 resume los resúmenes, con su
+    verificador y su banda sin tocar.
+
+    Con juez (jerarquía completa): los bloques se juzgan contra su
+    fuente (suspenso → una regeneración, como en el core TS), el
+    resumen de la vía corta se juzga contra la transcripción completa
+    y la síntesis final contra los resúmenes de bloque, estos dos con
+    una regeneración como máximo y entrega del de mejor puntuación.
+    Todo el proceso comparte el presupuesto global por vídeo.
+    """
+    if count_words(transcript) < HIERARCHICAL_MIN_WORDS:
+        if judge is None:
+            return call_gemini(transcript, video_url, api_key, output_language)
+        deadline = time.monotonic() + SUMMARY_TIME_BUDGET_SECONDS
+
+        def regenerate_short() -> str:
+            return call_gemini(
+                transcript, video_url, api_key, output_language, deadline=deadline
+            )
+
+        summary = regenerate_short()
+        return _judge_with_retry(
+            judge, transcript, summary, 0, regenerate_short, "resumen"
+        )
+    return _summarize_hierarchical(
+        transcript,
+        video_url,
+        api_key,
+        output_language,
+        judge=judge,
+        min_interval_seconds=min_interval_seconds,
+        concurrency=concurrency,
+        sleep=sleep,
+    )
+
+
+def _summarize_hierarchical(
+    transcript: str,
+    video_url: str,
+    api_key: str,
+    output_language: str,
+    *,
+    judge: DetailedJudge | None,
+    min_interval_seconds: float,
+    concurrency: int,
+    sleep: Callable[[float], None],
+) -> str:
+    deadline = time.monotonic() + SUMMARY_TIME_BUDGET_SECONDS
+    blocks = split_into_blocks(transcript)
+    models = MODELS_TO_TRY
+    if not models:
+        raise RuntimeError("Sin modelos Gemini configurados")
+    counter = _CallCounter()
+    pacer = Pacer(min_interval_seconds, sleep=sleep)
+    counts = {"block_generations": 0, "judge_retries": 0}
+    counts_lock = threading.Lock()
+
+    def generate_block(block_index: int) -> str:
+        pacer.wait(deadline)
+        with counts_lock:
+            counts["block_generations"] += 1
+        prompt_text = build_block_prompt(
+            blocks[block_index], block_index + 1, len(blocks)
+        )
+        last_err: Exception | None = None
+        for model in models:
+            try:
+                raw = generate_text(
+                    model,
+                    prompt_text,
+                    api_key,
+                    BLOCK_MAX_OUTPUT_TOKENS,
+                    sleep=sleep,
+                    deadline=deadline,
+                    counter=counter,
+                )
+                return clean_result(raw)
+            except GeminiModelUnavailable:
+                log.warning(
+                    f"Modelo {model} no disponible para el bloque {block_index + 1}, probando siguiente"
+                )
+                last_err = GeminiModelUnavailable(model)
+            except Exception as e:
+                log.warning(
+                    f"Bloque {block_index + 1} falló con {model} ({redact_secrets(str(e))}), probando siguiente modelo"
+                )
+                last_err = e
+        raise RuntimeError(
+            f"Todos los modelos Gemini fallaron en el bloque {block_index + 1}. "
+            f"Último error: {redact_secrets(str(last_err))}"
+        )
+
+    def summarize_block(block_index: int) -> str:
+        block = blocks[block_index]
+        summary = generate_block(block_index)
+        if judge is not None and not judge(block, summary, block_index).approved:
+            with counts_lock:
+                counts["judge_retries"] += 1
+            log.warning(
+                f"Juez: bloque {block_index + 1} suspenso, se regenera (único reintento)"
+            )
+            summary = generate_block(block_index)
+            if not judge(block, summary, block_index).approved:
+                log.warning(
+                    f"Juez: bloque {block_index + 1} suspenso de nuevo; sigue a la síntesis igualmente"
+                )
+        return summary
+
+    with ThreadPoolExecutor(max_workers=min(concurrency, len(blocks))) as pool:
+        summaries = list(pool.map(summarize_block, range(len(blocks))))
+
+    joined = "\n\n".join(summaries)
+    calls_before_synthesis = counter.calls
+
+    def synthesize() -> str:
+        return call_gemini(
+            joined,
+            video_url,
+            api_key,
+            output_language,
+            deadline=deadline,
+            counter=counter,
+        )
+
+    result = synthesize()
+    if judge is not None:
+
+        def regenerate_synthesis() -> str:
+            with counts_lock:
+                counts["judge_retries"] += 1
+            return synthesize()
+
+        result = _judge_with_retry(
+            judge, joined, result, len(blocks), regenerate_synthesis, "síntesis"
+        )
+    log.info(
+        f"hierarchical_summary blocks={len(blocks)} "
+        f"block_generations={counts['block_generations']} "
+        f"judge_retries={counts['judge_retries']} "
+        f"synthesis_calls={counter.calls - calls_before_synthesis} "
+        f"total_generation_calls={counter.calls}"
+    )
+    return result

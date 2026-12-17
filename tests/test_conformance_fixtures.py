@@ -18,7 +18,9 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.summarizer import (
+    BLOCK_PROMPT,
     SUMMARIZER_PROMPT,
+    build_block_prompt,
     clean_result,
     language_name,
     verify_summary,
@@ -60,6 +62,17 @@ class TestPromptConformanceFixture(unittest.TestCase):
             output_language=language_name(args["output_language_code"]),
         )
         self.assertEqual(out, doc["expected_output"])
+
+    def test_block_template_and_format(self):
+        """La clave «block» (P2C.0): el prompt de bloque, byte-idéntico."""
+        doc = _load("prompt_fixture.json")
+        block = doc["block"]
+        self.assertEqual(BLOCK_PROMPT, block["template"])
+        args = block["sample_args"]
+        out = build_block_prompt(
+            args["block"], args["block_index"], args["block_count"]
+        )
+        self.assertEqual(out, block["expected_output"])
 
 
 if __name__ == "__main__":
