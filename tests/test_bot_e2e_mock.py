@@ -122,7 +122,7 @@ class TestBotEndToEndMock(unittest.TestCase):
             patch.object(
                 bot, "fetch_transcript", lambda vid: "transcripción de prueba. " * 80
             ),
-            patch.object(bot, "call_gemini", lambda *a, **k: _valid_summary()),
+            patch.object(bot, "summarize_transcript", lambda *a, **k: _valid_summary()),
             self.assertLogs("bot", level="INFO") as logs,
         ):
             bot.main()

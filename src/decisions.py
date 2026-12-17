@@ -239,3 +239,18 @@ def create_block_judge(
         return detailed(block, block_summary, block_index).approved
 
     return judge
+
+
+def compose_judge(api_key: str) -> DetailedJudge | None:
+    """
+    Juez por defecto de los flujos reales (bot y pipeline): si no hay
+    clave o la composición falla, devuelve None y el flujo procede
+    sin juez — el juez asesora, nunca bloquea.
+    """
+    if not api_key:
+        return None
+    try:
+        return create_detailed_judge(api_key)
+    except Exception as e:
+        log.warning(f"Juez Decisions no disponible ({e}); se procede sin juez")
+        return None
