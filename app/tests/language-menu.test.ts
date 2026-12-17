@@ -1,0 +1,57 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+import {
+  interpolateIndicator,
+  type IndicatorRect,
+} from "../components/language-menu";
+
+const FROM: IndicatorRect = { y: 4, height: 40 };
+const TO: IndicatorRect = { y: 124, height: 40 };
+
+describe("interpolateIndicator", () => {
+  it("starts exactly on the source rect", () => {
+    expect(interpolateIndicator(FROM, TO, 0)).toEqual(FROM);
+  });
+
+  it("lands exactly on the target rect", () => {
+    expect(interpolateIndicator(FROM, TO, 1)).toEqual(TO);
+  });
+
+  it("blends position and height linearly mid-flight", () => {
+    expect(interpolateIndicator(FROM, TO, 0.5)).toEqual({ y: 64, height: 40 });
+    expect(interpolateIndicator(FROM, { y: 124, height: 48 }, 0.25)).toEqual({
+      y: 34,
+      height: 42,
+    });
+  });
+
+  it("follows the spring past the target on overshoot", () => {
+    const past = interpolateIndicator(FROM, TO, 1.1);
+    expect(past.y).toBeGreaterThan(TO.y);
+  });
+});
+
+const source = (path: string): string =>
+  readFileSync(new URL(path, import.meta.url), "utf-8");
+
+describe("language menu — house component wiring", () => {
+  it("rides the themed dropdown with the accent pill and the spring", () => {
+    const menu = source("../components/language-menu.tsx");
+    expect(menu).toContain("DropdownMenuRadioItem");
+    expect(menu).toContain("bg-accent");
+    expect(menu).toContain("springTo");
+  });
+
+  it("main.ts no longer wires the vanilla menu elements", () => {
+    const main = source("../ui/main.ts");
+    expect(main).not.toContain('"language-button"');
+    expect(main).not.toContain('"language-menu"');
+    expect(main).not.toContain('"language-indicator"');
+    expect(main).toContain("mountLanguageMenu");
+  });
+
+  it("the app header wears a lucide icon instead of the catalog emoji", () => {
+    expect(source("../ui/pilot.tsx")).toContain("ChartColumn");
+  });
+});

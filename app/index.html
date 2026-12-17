@@ -115,18 +115,10 @@
             <legend id="group-preferences-label"></legend>
             <div class="field">
               <span class="field-label" id="language-label"></span>
-              <div class="menu-wrap">
-                <button
-                  id="language-button"
-                  type="button"
-                  aria-haspopup="listbox"
-                  aria-expanded="false"
-                ></button>
-                <div id="language-menu" class="menu" role="listbox" hidden>
-                  <span id="language-indicator" aria-hidden="true"></span>
-                  <!-- Las opciones las genera ui/main.ts desde LANGUAGE_NAMES. -->
-                </div>
-              </div>
+              <!-- El menú de idioma lo renderiza React
+                   (components/language-menu.tsx) y lo gobierna
+                   ui/main.ts vía ui/pilot.tsx. -->
+              <div id="pilot-language" class="mt-1"></div>
             </div>
           </fieldset>
 

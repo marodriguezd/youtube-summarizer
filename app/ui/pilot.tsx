@@ -1,5 +1,7 @@
 import { createRoot } from "react-dom/client";
+import { ChartColumn } from "lucide-react";
 
+import { LanguageMenu } from "@/components/language-menu";
 import { TabBar, type TabView } from "@/components/tab-bar";
 import { Button } from "@/components/ui/button";
 
@@ -29,7 +31,13 @@ export function mountPilot(
   const renderHeader = (): void => {
     headerReact.render(
       <>
-        <h1 id="app-title">{header.title}</h1>
+        <h1 id="app-title" className="flex items-center gap-2">
+          <ChartColumn
+            className="size-6 shrink-0 text-primary"
+            aria-hidden="true"
+          />
+          {header.title}
+        </h1>
         <p className="hint" id="app-hint">
           {header.hint}
         </p>
@@ -81,6 +89,32 @@ export function mountPilot(
     setNavLabels(labels: Record<TabView, string>): void {
       nav = { ...nav, labels };
       renderNav();
+    },
+  };
+}
+
+export interface LanguageMenuHandle {
+  setLanguage(code: string): void;
+}
+
+export function mountLanguageMenu(
+  root: HTMLElement,
+  initial: string,
+  onSelect: (code: string) => void,
+  onToggle: () => void,
+): LanguageMenuHandle {
+  let value = initial;
+  const react = createRoot(root);
+  const render = (): void => {
+    react.render(
+      <LanguageMenu value={value} onSelect={onSelect} onToggle={onToggle} />,
+    );
+  };
+  render();
+  return {
+    setLanguage(code: string): void {
+      value = code;
+      render();
     },
   };
 }

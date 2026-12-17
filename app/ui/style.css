@@ -338,74 +338,8 @@ button:disabled {
   margin-top: var(--space-1);
 }
 
-/* Language menu: floating panel with a spring; the selection
-   indicator is a pill that travels between options (ui/spring.ts
-   drives its transform from main.ts). */
-.menu-wrap {
-  position: relative;
-  margin-top: 0.25rem;
-}
-#language-button {
-  width: 100%;
-  text-align: left;
-  border-color: var(--outline);
-  border-radius: var(--radius-control);
-  padding: 0.6rem 0.75rem;
-}
-.menu {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(100% + 0.25rem);
-  z-index: 20;
-  background: var(--surface-card);
-  border: 1px solid var(--outline-soft);
-  border-radius: var(--radius-card);
-  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.22);
-  padding: 0.25rem;
-  transform-origin: top center;
-}
-.menu.opening {
-  animation: menu-in var(--dur-fast) var(--ease-spring);
-}
-@keyframes menu-in {
-  from {
-    opacity: 0;
-    transform: scale(0.97) translateY(-0.25rem);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-#language-indicator {
-  position: absolute;
-  left: 0.25rem;
-  right: 0.25rem;
-  top: 0;
-  height: 2.5rem;
-  border-radius: var(--radius-control);
-  background: var(--indicator);
-  will-change: transform;
-}
-.menu .option {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 2.5rem;
-  text-align: left;
-  background: transparent;
-  border-radius: var(--radius-control);
-  padding: 0.5rem 0.75rem;
-}
-.menu .option[aria-selected="true"] {
-  color: var(--on-indicator);
-  font-weight: 600;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .loader rect,
-  .menu.opening {
+  .loader rect {
     animation: none;
   }
   button {

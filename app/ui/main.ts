@@ -12,7 +12,6 @@
 
 import "./tailwind.css";
 
-import { LANGUAGE_NAMES } from "../core/prompt";
 import { SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS } from "../core/verify";
 import { toWhatsAppFormat } from "../core/whatsapp";
 import { SummarizeError, summarizeVideo } from "./controller";
@@ -25,14 +24,18 @@ import {
 } from "./history";
 import { createHttpClient } from "./http";
 import { normalizeUiLanguage, t } from "./i18n";
-import { mountPilot, type PilotHandle } from "./pilot";
+import {
+  mountLanguageMenu,
+  mountPilot,
+  type LanguageMenuHandle,
+  type PilotHandle,
+} from "./pilot";
 import {
   DEFAULT_SETTINGS,
   createSettingsStore,
   type AppSettings,
   type SettingsStore,
 } from "./settings";
-import { springTo, type SpringHandle } from "./spring";
 import type { TabView } from "../components/tab-bar";
 
 let store: SettingsStore | null = null;
@@ -67,6 +70,16 @@ const pilot: PilotHandle = mountPilot(
     showView(view);
   },
 );
+// El menú de idioma también vive en React (components/language-menu.tsx);
+// aquí solo se aplica la elección, con la háptica al pulsar el botón.
+const languageMenu: LanguageMenuHandle = mountLanguageMenu(
+  el<HTMLElement>("pilot-language"),
+  languageChoice,
+  (code) => selectLanguage(code),
+  () => {
+    void tapHaptic();
+  },
+);
 const statusEl = el<HTMLParagraphElement>("status");
 const errorEl = el<HTMLParagraphElement>("error");
 const loaderEl = el<SVGElement>("loader");
@@ -79,9 +92,6 @@ const settingsForm = el<HTMLFormElement>("settings-form");
 const ngEmailInput = el<HTMLInputElement>("ng-email");
 const ngPasswordInput = el<HTMLInputElement>("ng-password");
 const geminiKeyInput = el<HTMLInputElement>("gemini-key");
-const languageButton = el<HTMLButtonElement>("language-button");
-const languageMenu = el<HTMLDivElement>("language-menu");
-const languageIndicator = el<HTMLSpanElement>("language-indicator");
 const historyListEl = el<HTMLUListElement>("history-list");
 const historyEmptyEl = el<HTMLParagraphElement>("history-empty");
 const historyClearButton = el<HTMLButtonElement>("history-clear");
@@ -104,110 +114,21 @@ function showView(name: ViewName): void {
   }
 }
 
-// --- Language menu (D5 de la pasada anterior): panel flotante con
-// muelle e indicador que viaja entre opciones. ---
-
-const optionButtons = new Map<string, HTMLButtonElement>();
-for (const [code, name] of Object.entries(LANGUAGE_NAMES)) {
-  const option = document.createElement("button");
-  option.type = "button";
-  option.className = "option";
-  option.dataset.code = code;
-  option.setAttribute("role", "option");
-  option.textContent = name;
-  option.addEventListener("click", () => selectLanguage(code, true));
-  languageMenu.append(option);
-  optionButtons.set(code, option);
-}
-
-let menuOpen = false;
-let indicatorSpring: SpringHandle | null = null;
-let indicatorY = 0;
-
-function placeIndicator(code: string, animate: boolean): void {
-  const option = optionButtons.get(code);
-  if (!option) return;
-  const target = option.offsetTop;
-  indicatorSpring?.cancel();
-  if (!animate) {
-    indicatorY = target;
-    languageIndicator.style.transform = `translateY(${target}px)`;
-    return;
-  }
-  indicatorSpring = springTo(indicatorY, target, (value) => {
-    indicatorY = value;
-    languageIndicator.style.transform = `translateY(${value}px)`;
-  });
-}
+// --- Menú de idioma: el componente React gobierna el panel flotante
+// y su indicador viajero; aquí solo se aplica la elección (la misma
+// semántica de siempre: se pliega en los ajustes, se re-renderiza la
+// interfaz y se persiste al momento). ---
 
 function refreshLanguageMenu(): void {
-  languageButton.textContent =
-    LANGUAGE_NAMES[languageChoice as keyof typeof LANGUAGE_NAMES] ??
-    languageChoice;
-  for (const [code, option] of optionButtons) {
-    option.setAttribute(
-      "aria-selected",
-      code === languageChoice ? "true" : "false",
-    );
-  }
-  if (menuOpen) placeIndicator(languageChoice, false);
+  languageMenu.setLanguage(languageChoice);
 }
 
-function openMenu(): void {
-  menuOpen = true;
-  languageMenu.hidden = false;
-  languageMenu.classList.remove("opening");
-  // Restart the opening animation on every open.
-  void languageMenu.offsetWidth;
-  languageMenu.classList.add("opening");
-  languageButton.setAttribute("aria-expanded", "true");
-  placeIndicator(languageChoice, false);
-  document.addEventListener("pointerdown", onOutsidePointerDown);
-  document.addEventListener("keydown", onMenuKeyDown);
-}
-
-function closeMenu(): void {
-  menuOpen = false;
-  languageMenu.hidden = true;
-  languageButton.setAttribute("aria-expanded", "false");
-  document.removeEventListener("pointerdown", onOutsidePointerDown);
-  document.removeEventListener("keydown", onMenuKeyDown);
-}
-
-function onOutsidePointerDown(event: PointerEvent): void {
-  if (!languageMenu.contains(event.target as Node) &&
-      event.target !== languageButton) {
-    closeMenu();
-  }
-}
-
-function onMenuKeyDown(event: KeyboardEvent): void {
-  if (event.key === "Escape") {
-    closeMenu();
-    languageButton.focus();
-    return;
-  }
-  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-  const codes = [...optionButtons.keys()];
-  const current = codes.indexOf(languageChoice);
-  const delta = event.key === "ArrowDown" ? 1 : -1;
-  const next = codes[
-    (current + delta + codes.length) % codes.length
-  ] as string;
-  event.preventDefault();
-  selectLanguage(next, false);
-}
-
-function selectLanguage(code: string, closeAfter: boolean): void {
+function selectLanguage(code: string): void {
   languageChoice = code;
   refreshLanguageMenu();
-  placeIndicator(code, true);
   settings = readSettingsForm();
   applyLanguage();
   persistSettings();
-  if (closeAfter) {
-    window.setTimeout(closeMenu, 160);
-  }
 }
 
 // --- Rest of the page wiring. ---
@@ -216,21 +137,22 @@ function selectLanguage(code: string, closeAfter: boolean): void {
 function applyLanguage(): void {
   const lang = currentLang();
   document.documentElement.lang = lang;
-  pilot.setHeader(t("ui.appTitle", lang), t("ui.hint", lang));
+  // Las claves de cabecera y navegación traen el emoji heredado al
+  // principio; los componentes nuevos ponen el icono lucide y solo
+  // reciben el texto (los diccionarios no se tocan, son datos).
+  const plainText = (key: string): string =>
+    t(key, lang).replace(/^[^\p{L}]+/u, "");
+  pilot.setHeader(plainText("ui.appTitle"), t("ui.hint", lang));
   el("url-label").textContent = t("ui.urlLabel", lang);
   pilot.setSummarizeLabel(t("ui.summarize", lang));
   el("result-title").textContent = t("ui.resultTitle", lang);
   charCountEl.title = t("ui.charCountTitle", lang);
   copyButton.textContent = t("ui.copy", lang);
   copyWhatsAppButton.textContent = t("ui.copyWhatsApp", lang);
-  // Las claves de navegación traen el emoji heredado al principio;
-  // la barra nueva pone el icono lucide y solo recibe el texto.
-  const navText = (key: string): string =>
-    t(key, lang).replace(/^[^\p{L}]+/u, "");
   pilot.setNavLabels({
-    summarize: navText("ui.navSummarize"),
-    history: navText("ui.navHistory"),
-    settings: navText("ui.navSettings"),
+    summarize: plainText("ui.navSummarize"),
+    history: plainText("ui.navHistory"),
+    settings: plainText("ui.navSettings"),
   });
   historyEmptyEl.textContent = t("ui.historyEmpty", lang);
   historyClearButton.textContent = t("ui.historyClear", lang);
@@ -384,12 +306,6 @@ async function init(): Promise<void> {
   fillSettingsForm();
   applyLanguage();
   showView("summarize");
-
-  languageButton.addEventListener("click", () => {
-    void tapHaptic();
-    if (menuOpen) closeMenu();
-    else openMenu();
-  });
 
   settingsForm.addEventListener("submit", (event) => {
     event.preventDefault();
