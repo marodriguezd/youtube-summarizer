@@ -1,6 +1,3 @@
-// Unit tests for the Gemini flow port, mirroring Python's
-// TestGeminiAutoRetryEngine (tests/test_harness.py) with a fake HttpClient.
-
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { HttpClient, HttpResponse } from "../core/http";
@@ -18,6 +15,9 @@ const verifyDoc = JSON.parse(
 ) as { cases: VerifyCase[] };
 const validSummary = (verifyDoc.cases.find((c) => c.name === "valid_in_band") as VerifyCase).input;
 
+const VIDEO_URL = "https://youtu.be/test";
+const noSleep = async (): Promise<void> => undefined;
+
 function geminiResponse(text: string): HttpResponse {
   return {
     status: 200,
@@ -29,24 +29,37 @@ function statusResponse(status: number): HttpResponse {
   return { status, json: async () => ({}) };
 }
 
+interface RecordedCall {
+  url: string;
+  body: unknown;
+  headers: Record<string, string> | undefined;
+  timeoutMs: number | undefined;
+}
+
 class FakeHttp implements HttpClient {
-  calls: Array<{ url: string; body: unknown; headers: Record<string, string> | undefined; timeoutMs: number | undefined }> = [];
+  calls: RecordedCall[] = [];
   private queue: HttpResponse[];
+
   constructor(queue: HttpResponse[]) {
     this.queue = [...queue];
   }
-  async postJson(url: string, body: unknown, headers?: Record<string, string>, timeoutMs?: number): Promise<HttpResponse> {
+
+  async postJson(
+    url: string,
+    body: unknown,
+    headers?: Record<string, string>,
+    timeoutMs?: number,
+  ): Promise<HttpResponse> {
     this.calls.push({ url, body, headers, timeoutMs });
     const next = this.queue.shift();
     if (!next) throw new Error("FakeHttp: no more queued responses");
     return next;
   }
+
   async getJson(): Promise<HttpResponse> {
     throw new Error("FakeHttp: getJson not expected in Gemini tests");
   }
 }
-
-const noSleep = async (): Promise<void> => undefined;
 
 describe("callGemini error surfaces (audit minors)", () => {
   it("non-retryable status error is not duplicated (M-T2)", async () => {
@@ -76,8 +89,6 @@ describe("callGemini error surfaces (audit minors)", () => {
   });
 });
 
-const VIDEO_URL = "https://youtu.be/test";
-
 describe("callGemini (port of TestGeminiAutoRetryEngine)", () => {
   it("valid summary is returned without retry", async () => {
     const http = new FakeHttp([geminiResponse(validSummary)]);
@@ -97,7 +108,6 @@ describe("callGemini (port of TestGeminiAutoRetryEngine)", () => {
     const call = http.calls[0]!;
     expect(call.url).not.toContain("key=");
     expect(call.headers).toEqual({ "x-goog-api-key": "fake_key" });
-    // Timeout equivalente al del bot Python: 45 s (I-T1).
     expect(call.timeoutMs).toBe(45_000);
   });
 
@@ -171,8 +181,6 @@ describe("callGemini (port of TestGeminiAutoRetryEngine)", () => {
       "gemini-3.5-flash",
       "gemini-3.1-flash-lite",
     ]);
-    // Como en Python: [primario] + FALLBACK_MODELS, sin duplicados; el
-    // modelo por defecto NO se añade si el primario es otro.
     expect(modelsToTry("gemini-3.5-flash")).toEqual([
       "gemini-3.5-flash",
       "gemini-flash-lite-latest",
