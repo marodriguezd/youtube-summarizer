@@ -9,7 +9,26 @@ permissions:
   contents: read
 
 jobs:
-  gauntlet:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install app dependencies
+        run: npm ci
+        working-directory: app
+
+      - name: Run app gauntlet
+        run: ./tool/gauntlet.sh
+
+  bot:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -19,19 +38,8 @@ jobs:
         with:
           version: "0.13.16"
 
-      - name: Set up Node 24
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-
       - name: Install Python dependencies (uv)
         run: uv sync --locked
 
-      - name: Install app dependencies
-        run: npm ci
-        working-directory: app
-
-      - name: Run gauntlet
-        run: ./tool/gauntlet.sh
+      - name: Run bot gauntlet
+        run: ./tool/gauntlet-bot.sh
