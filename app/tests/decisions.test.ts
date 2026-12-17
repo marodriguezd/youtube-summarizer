@@ -5,8 +5,11 @@ import {
   DECISIONS_MODEL,
   DECISIONS_URL,
   FAITHFULNESS_MIN,
+  MAX_RATE_LIMIT_RETRIES,
+  OUTPUT_COVERAGE_LEVELS,
   TokenPacer,
   createBlockJudge,
+  createOutputJudge,
 } from "../core/decisions";
 import type { HttpClient, HttpResponse } from "../core/http";
 
@@ -185,6 +188,114 @@ describe("createBlockJudge: el error nunca suspende", () => {
     }));
     const judge = createBlockJudge(http, "k", { sleepMs: noSleep, now: zeroNow });
     await expect(judge(BLOCK, SUMMARY, 0)).resolves.toBe(true);
+  });
+});
+
+describe("createOutputJudge", () => {
+  it("pide el juicio con la fuente etiquetada como SOURCE y devuelve el veredicto con puntuaciones", async () => {
+    const http = new FakeHttp(() => decisionsResponse(0.9, 2.5));
+    const judge = createOutputJudge(http, "fake_key", { sleepMs: noSleep, now: zeroNow });
+    await expect(judge(BLOCK, SUMMARY)).resolves.toEqual({
+      approved: true,
+      faithfulness: 0.9,
+      coverage: 2.5,
+    });
+    expect(http.calls.length).toBe(1);
+    const call = http.calls[0] as RecordedCall;
+    expect(call.url).toBe(DECISIONS_URL);
+    expect(call.headers?.["x-goog-api-key"]).toBe("fake_key");
+    const body = call.body as JudgeBody;
+    expect(body.model).toBe(DECISIONS_MODEL);
+    expect(body.input[0]?.text).toContain("SOURCE:");
+    expect(body.input[0]?.text).not.toContain("SOURCE BLOCK:");
+    expect(body.input[0]?.text).toContain(BLOCK);
+    expect(body.input[1]?.text).toContain("CANDIDATE SUMMARY:");
+    expect(body.input[1]?.text).toContain(SUMMARY);
+    expect(body.questions.coverage.criteria).toEqual([...OUTPUT_COVERAGE_LEVELS]);
+  });
+
+  it("un suspenso devuelve el veredicto con approved=false y queda en el log", async () => {
+    const http = new FakeHttp(() => decisionsResponse(0.4, 2.5));
+    const logs: string[] = [];
+    const judge = createOutputJudge(http, "k", {
+      sleepMs: noSleep,
+      now: zeroNow,
+      log: (m) => logs.push(m),
+    });
+    await expect(judge(BLOCK, SUMMARY)).resolves.toEqual({
+      approved: false,
+      faithfulness: 0.4,
+      coverage: 2.5,
+    });
+    expect(logs.some((l) => l.includes("resumen de salida suspenso"))).toBe(true);
+  });
+
+  it("HTTP 500: devuelve null (sin juicio) y el error queda contado en el log", async () => {
+    const http = new FakeHttp(() => ({ status: 500, json: async () => ({}) }));
+    const logs: string[] = [];
+    const judge = createOutputJudge(http, "k", {
+      sleepMs: noSleep,
+      now: zeroNow,
+      log: (m) => logs.push(m),
+    });
+    await expect(judge(BLOCK, SUMMARY)).resolves.toBeNull();
+    expect(logs.length).toBe(1);
+    expect(logs[0]).toContain("error 1");
+    expect(logs[0]).toContain("HTTP 500");
+    expect(logs[0]).toContain("sin juzgar");
+  });
+});
+
+describe("robustez ante 429 (la degradación es del cliente compartido)", () => {
+  it("429 transitorio: backoff derivado de la rodaja TPM y el juicio se recupera", async () => {
+    let attempts = 0;
+    const http = new FakeHttp(() => {
+      attempts++;
+      return attempts === 1 ? { status: 429, json: async () => ({}) } : decisionsResponse(0.95, 2.8);
+    });
+    const sleeps: number[] = [];
+    const logs: string[] = [];
+    const judge = createBlockJudge(http, "k", {
+      sleepMs: async (ms) => {
+        sleeps.push(ms);
+      },
+      now: zeroNow,
+      log: (m) => logs.push(m),
+    });
+    await expect(judge(BLOCK, SUMMARY, 0)).resolves.toBe(true);
+    expect(http.calls.length).toBe(2);
+    const bodyChars = JSON.stringify((http.calls[0] as RecordedCall).body).length;
+    const slice = (Math.ceil(bodyChars / 4) / 40_000) * 60_000;
+    // El primer sueño es el backoff (1× rodaja); el segundo, el pacing del reintento.
+    expect(sleeps.length).toBe(2);
+    expect(sleeps[0]).toBeCloseTo(slice);
+    expect(logs.some((l) => l.includes("429") && l.includes("reintento 1/"))).toBe(true);
+  });
+
+  it("429 persistente en el juez de bloque: procede sin juzgar, contado y sin tormenta (1 + 2 reintentos)", async () => {
+    const http = new FakeHttp(() => ({ status: 429, json: async () => ({}) }));
+    const logs: string[] = [];
+    const judge = createBlockJudge(http, "k", {
+      sleepMs: noSleep,
+      now: zeroNow,
+      log: (m) => logs.push(m),
+    });
+    await expect(judge(BLOCK, SUMMARY, 0)).resolves.toBe(true);
+    expect(http.calls.length).toBe(1 + MAX_RATE_LIMIT_RETRIES);
+    expect(logs.some((l) => l.includes("error 1") && l.includes("HTTP 429"))).toBe(true);
+  });
+
+  it("429 persistente en el juez de salida: devuelve null (sin juicio), contado y acotado", async () => {
+    const http = new FakeHttp(() => ({ status: 429, json: async () => ({}) }));
+    const logs: string[] = [];
+    const judge = createOutputJudge(http, "k", {
+      sleepMs: noSleep,
+      now: zeroNow,
+      log: (m) => logs.push(m),
+    });
+    await expect(judge(BLOCK, SUMMARY)).resolves.toBeNull();
+    expect(http.calls.length).toBe(1 + MAX_RATE_LIMIT_RETRIES);
+    expect(logs.some((l) => l.includes("error 1") && l.includes("HTTP 429"))).toBe(true);
   });
 });
 

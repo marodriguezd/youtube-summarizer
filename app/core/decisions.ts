@@ -1,36 +1,48 @@
-// Juez Decisions de la vía jerárquica (plan 0.4.0 §7, pieza 2B.2).
+// Juez Decisions de la 0.4.0 (plan §7, piezas 2B.2 y 2B.3).
 //
-// Implementa el enganche BlockJudge de summarize.ts sobre la Gemini
-// Decisions API (POST /v1beta/decisions, misma API key que Gemini):
-// una llamada por bloque con el bloque fuente y el resumen candidato
-// como entrada compartida etiquetada y dos preguntas tipadas —
-// fidelidad (noul) y cobertura (score) — cuyos números se umbralean
-// en código. La API no genera texto: devuelve probabilidades
-// calibradas, sin motivos.
+// Cliente compartido de la Gemini Decisions API (POST
+// /v1beta/decisions, misma API key que Gemini) para los dos jueces:
+// el de bloque (BlockJudge de summarize.ts) y el de salida
+// (OutputJudge: el resumen final contra su fuente). Una llamada por
+// juicio con la fuente y el resumen candidato como entrada
+// compartida etiquetada y dos preguntas tipadas — fidelidad (noul)
+// y cobertura (score) — cuyos números se umbralean en código. La
+// API no genera texto: devuelve probabilidades calibradas, sin
+// motivos.
 //
 // El juez asesora, nunca bloquea: cualquier error de la API (red,
-// HTTP, respuesta malformada) deja pasar el bloque y queda contado
+// HTTP, respuesta malformada) deja pasar lo juzgado y queda contado
 // en el log; solo un veredicto numérico por debajo de los umbrales
-// suspende (y summarize.ts regenera ese bloque una sola vez).
+// suspende. El 429 no es una excepción: se reintenta con backoff
+// derivado del pacing por TPM (máx. MAX_RATE_LIMIT_RETRIES) y, si
+// persiste, se degrada a «sin juicio» como cualquier otro error —
+// nunca a tormenta de llamadas ni a bloqueo.
 
 import type { HttpClient } from "./http";
-import type { BlockJudge } from "./summarize";
+import type { BlockJudge, OutputJudge, OutputVerdict } from "./summarize";
 
 export const DECISIONS_URL = "https://generativelanguage.googleapis.com/v1beta/decisions";
 export const DECISIONS_MODEL = "gemini-decision-2";
 
 const REQUEST_TIMEOUT_MS = 45_000;
 
-/** P(sí) mínima de fidelidad: el resumen solo afirma lo que el bloque sostiene. */
+/** P(sí) mínima de fidelidad: el resumen solo afirma lo que la fuente sostiene. */
 export const FAITHFULNESS_MIN = 0.7;
 /** Media mínima de cobertura sobre la rúbrica de 0 a 3 (punto medio entre «faltan varios puntos importantes» y «cubre la mayoría»). */
 export const COVERAGE_MIN_SCORE = 1.5;
-export const COVERAGE_LEVELS: readonly string[] = [
-  "Omits most key points of the source block; only a minor part is covered.",
+
+const coverageLevels = (noun: string): string[] => [
+  `Omits most key points of the ${noun}; only a minor part is covered.`,
   "Covers some key points, but several important ones are missing.",
   "Covers most key points; only minor details are missing.",
-  "Covers all key points of the source block.",
+  `Covers all key points of the ${noun}.`,
 ];
+
+export const COVERAGE_LEVELS: readonly string[] = coverageLevels("source block");
+export const OUTPUT_COVERAGE_LEVELS: readonly string[] = coverageLevels("source");
+
+/** Reintentos ante 429 antes de degradar el juicio a «sin juicio». */
+export const MAX_RATE_LIMIT_RETRIES = 2;
 
 // En Free el cuello del juez es TPM (50.000/min), no RPM: el pacing
 // presupuesta 40.000 TPM (margen del 20 %) y cada llamada consume
@@ -79,58 +91,93 @@ interface DecisionsAnswers {
   answers?: Record<string, { type?: string; noul?: unknown; score?: unknown }>;
 }
 
-function buildJudgeBody(block: string, blockSummary: string): unknown {
+interface JudgeScores {
+  faithfulness: number;
+  coverage: number;
+}
+
+interface JudgeTexts {
+  heading: string;
+  noun: string;
+  levels: readonly string[];
+}
+
+const BLOCK_TEXTS: JudgeTexts = {
+  heading: "SOURCE BLOCK",
+  noun: "source block",
+  levels: COVERAGE_LEVELS,
+};
+const OUTPUT_TEXTS: JudgeTexts = {
+  heading: "SOURCE",
+  noun: "source",
+  levels: OUTPUT_COVERAGE_LEVELS,
+};
+
+function buildJudgeBody(texts: JudgeTexts, source: string, candidate: string): unknown {
   return {
     model: DECISIONS_MODEL,
     input: [
-      { type: "text", text: `SOURCE BLOCK:\n${block}\n` },
-      { type: "text", text: `CANDIDATE SUMMARY:\n${blockSummary}` },
+      { type: "text", text: `${texts.heading}:\n${source}\n` },
+      { type: "text", text: `CANDIDATE SUMMARY:\n${candidate}` },
     ],
     questions: {
       faithfulness: {
         type: "noul",
-        instructions:
-          "Is every claim in the CANDIDATE SUMMARY supported by the SOURCE BLOCK?",
+        instructions: `Is every claim in the CANDIDATE SUMMARY supported by the ${texts.heading}?`,
         criteria: {
           true_description:
-            "Every fact, figure, name, and claim in the candidate summary appears in or follows directly from the source block.",
+            `Every fact, figure, name, and claim in the candidate summary appears in or ` +
+            `follows directly from the ${texts.noun}.`,
           false_description:
-            "The candidate summary states facts, figures, names, or claims that the source block does not support.",
+            `The candidate summary states facts, figures, names, or claims that the ` +
+            `${texts.noun} does not support.`,
         },
       },
       coverage: {
         type: "score",
         instructions:
-          "How completely does the CANDIDATE SUMMARY cover the key points of the SOURCE BLOCK?",
-        criteria: [...COVERAGE_LEVELS],
+          `How completely does the CANDIDATE SUMMARY cover the key points of the ${texts.heading}?`,
+        criteria: [...texts.levels],
       },
     },
   };
 }
 
-/**
- * Factoría del juez de bloque: dados el HttpClient y la API key,
- * devuelve el BlockJudge listo para SummarizeOptions.judgeBlock.
- */
-export function createBlockJudge(
-  http: HttpClient,
-  apiKey: string,
-  options: DecisionsJudgeOptions = {},
-): BlockJudge {
-  const log = options.log ?? (() => undefined);
-  const pacer = new TokenPacer(options.sleepMs ?? realSleepMs, options.now ?? Date.now);
-  let errors = 0;
+const isApproved = (scores: JudgeScores): boolean =>
+  scores.faithfulness >= FAITHFULNESS_MIN && scores.coverage >= COVERAGE_MIN_SCORE;
 
-  return async (block, blockSummary, blockIndex) => {
-    const body = buildJudgeBody(block, blockSummary);
-    try {
-      await pacer.wait(Math.ceil(JSON.stringify(body).length / CHARS_PER_TOKEN));
+/**
+ * Núcleo compartido de los dos jueces: pacing por TPM, llamada a
+ * Decisions con backoff ante 429 y parseo de las dos respuestas
+ * tipadas. Lanza ante cualquier error (incluido el 429 persistente);
+ * cada factoría decide cómo degradar.
+ */
+function createScorer(http: HttpClient, apiKey: string, options: DecisionsJudgeOptions) {
+  const log = options.log ?? (() => undefined);
+  const sleepMs = options.sleepMs ?? realSleepMs;
+  const pacer = new TokenPacer(sleepMs, options.now ?? Date.now);
+
+  return async (texts: JudgeTexts, source: string, candidate: string): Promise<JudgeScores> => {
+    const body = buildJudgeBody(texts, source, candidate);
+    const estimatedTokens = Math.ceil(JSON.stringify(body).length / CHARS_PER_TOKEN);
+    const sliceMs = (estimatedTokens / TPM_BUDGET) * 60_000;
+    for (let attempt = 0; ; attempt++) {
+      await pacer.wait(estimatedTokens);
       const resp = await http.postJson(
         DECISIONS_URL,
         body,
         { "x-goog-api-key": apiKey },
         REQUEST_TIMEOUT_MS,
       );
+      if (resp.status === 429 && attempt < MAX_RATE_LIMIT_RETRIES) {
+        const backoffMs = sliceMs * (attempt + 1);
+        log(
+          `Juez Decisions: 429 (cuota), reintento ${attempt + 1}/${MAX_RATE_LIMIT_RETRIES} ` +
+            `tras ${Math.round(backoffMs)} ms de backoff`,
+        );
+        await sleepMs(backoffMs);
+        continue;
+      }
       if (resp.status < 200 || resp.status >= 300) {
         throw new Error(`Decisions HTTP ${resp.status}`);
       }
@@ -145,12 +192,32 @@ export function createBlockJudge(
       ) {
         throw new Error("Decisions respuesta malformada");
       }
-      const approved =
-        faithfulness.noul >= FAITHFULNESS_MIN && coverage.score >= COVERAGE_MIN_SCORE;
+      return { faithfulness: faithfulness.noul, coverage: coverage.score };
+    }
+  };
+}
+
+/**
+ * Factoría del juez de bloque: dados el HttpClient y la API key,
+ * devuelve el BlockJudge listo para SummarizeOptions.judgeBlock.
+ */
+export function createBlockJudge(
+  http: HttpClient,
+  apiKey: string,
+  options: DecisionsJudgeOptions = {},
+): BlockJudge {
+  const log = options.log ?? (() => undefined);
+  const score = createScorer(http, apiKey, options);
+  let errors = 0;
+
+  return async (block, blockSummary, blockIndex) => {
+    try {
+      const scores = await score(BLOCK_TEXTS, block, blockSummary);
+      const approved = isApproved(scores);
       if (!approved) {
         log(
           `Juez Decisions: bloque ${blockIndex + 1} suspenso ` +
-            `(fidelidad ${faithfulness.noul}, cobertura ${coverage.score})`,
+            `(fidelidad ${scores.faithfulness}, cobertura ${scores.coverage})`,
         );
       }
       return approved;
@@ -161,6 +228,47 @@ export function createBlockJudge(
           `(${errorMessage(e)}); el bloque sigue igualmente`,
       );
       return true;
+    }
+  };
+}
+
+/**
+ * Factoría del juez de salida: devuelve el OutputJudge listo para
+ * SummarizeOptions.judgeOutput. A diferencia del de bloque, expone
+ * las puntuaciones (summarize.ts elige el mejor de dos) y devuelve
+ * null ante error: el resumen procede sin juzgar.
+ */
+export function createOutputJudge(
+  http: HttpClient,
+  apiKey: string,
+  options: DecisionsJudgeOptions = {},
+): OutputJudge {
+  const log = options.log ?? (() => undefined);
+  const score = createScorer(http, apiKey, options);
+  let errors = 0;
+
+  return async (source, summary) => {
+    try {
+      const scores = await score(OUTPUT_TEXTS, source, summary);
+      const verdict: OutputVerdict = {
+        approved: isApproved(scores),
+        faithfulness: scores.faithfulness,
+        coverage: scores.coverage,
+      };
+      if (!verdict.approved) {
+        log(
+          `Juez Decisions: resumen de salida suspenso ` +
+            `(fidelidad ${verdict.faithfulness}, cobertura ${verdict.coverage})`,
+        );
+      }
+      return verdict;
+    } catch (e) {
+      errors++;
+      log(
+        `Juez Decisions: error ${errors} en el resumen de salida ` +
+          `(${errorMessage(e)}); el resumen sigue sin juzgar`,
+      );
+      return null;
     }
   };
 }
