@@ -1,10 +1,9 @@
-// Canonical prompt v3 — verbatim port of SUMMARIZER_PROMPT in
-// src/summarizer.py. Byte-identity with the Python original is enforced by
-// the conformance fixture (fixtures/prompt_fixture.json, generated from
-// Python by tools/gen_fixtures.py). Do not edit one side without the other.
+// Prompt canónico v3 y construcción del prompt de resumen.
 //
-// The template literals' backticks are escaped (\`) only in source; the
-// string value is exactly the Python one.
+// Especificación propia de la app: SUMMARIZER_PROMPT es un contrato de
+// producto (2.841 bytes) y su identidad byte a byte la fijan la fixture
+// fixtures/prompt_fixture.json y el guardarraíl de app/tests. Los literales
+// con `\`` escapado solo lo están en el fuente; el valor es el exacto.
 
 export const SUMMARIZER_PROMPT = `Act as expert_summarizer, specialized in turning video transcripts into summaries optimized for Discord.
 
@@ -78,9 +77,9 @@ VIDEO TRANSCRIPT:
 
 VIDEO_URL: {video_url}`;
 
-// Output languages admitted by the SUMMARY_LANGUAGE preference (same map as
-// src/summarizer.py LANGUAGE_NAMES). CLOSED set of the languages standard:
-// es, en, de, fr, it, zh (simplified).
+// Idiomas de salida admitidos por la preferencia de idioma del resumen.
+// Conjunto cerrado del estándar de la casa: es, en, de, fr, it, zh
+// (simplificado).
 export const LANGUAGE_NAMES: Readonly<Record<string, string>> = {
   es: "Spanish",
   en: "English",
@@ -90,18 +89,16 @@ export const LANGUAGE_NAMES: Readonly<Record<string, string>> = {
   zh: "简体中文",
 };
 
-/** Language name for the prompt; codes outside the map pass through as-is. */
+/** Nombre del idioma para el prompt; un código fuera del mapa pasa tal cual. */
 export function languageName(code?: string | null): string {
   const base = code ? code : "es";
   return LANGUAGE_NAMES[base.trim().toLowerCase()] ?? base.trim();
 }
 
 /**
- * Equivalent of Python's
- * SUMMARIZER_PROMPT.format(transcript=..., video_url=...,
- * output_language=language_name(output_language)).
- * Single-pass substitution, like str.format: placeholders inside the
- * substituted values are NOT re-expanded.
+ * Rellena la plantilla con la transcripción, la URL y el idioma de salida.
+ * Sustitución en una sola pasada: los placeholders dentro de los valores
+ * sustituidos NO se reexpanden.
  */
 export function buildPrompt(args: {
   transcript: string;
