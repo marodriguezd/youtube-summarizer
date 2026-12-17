@@ -124,12 +124,16 @@ intermedio. La build de Pages se compila con
 
 ```bash
 cd app
-npm install
+npm ci              # instalación exacta desde package-lock.json
 npm test            # vitest: conformidad + Gemini + NoteGPT + controlador UI
 npm run typecheck   # tsc --noEmit (strict)
 npm run dev         # Vite en http://localhost:5173 (la web funciona: NoteGPT sirve CORS *)
 npm run build       # dist/ — el frontend que consumen ambas carcasas
 ```
+
+La app se instala, se verifica y arranca **solo con Node**: nada de uv ni
+de Python en ninguna fase. Su puerta es `../tool/gauntlet.sh` (typecheck +
+suite + guardarraíles + frescura de fixtures), idéntica en local y en CI.
 
 ### Tauri (escritorio)
 
@@ -159,10 +163,11 @@ investigación.
 
 ## CI
 
-`.github/workflows/ci.yml` tiene dos jobs independientes: `test` (suite
-Python) y `app` (Node 24: `npm ci`, `npm test`, `npm run typecheck` en
-`app/`). Los builds nativos de Tauri/Android **no** van en la CI por
-ahora.
+`.github/workflows/ci.yml` tiene dos jobs independientes, uno por
+producto, y cada uno corre la puerta de su producto: `app` (Node 24:
+`npm ci` en `app/` y `./tool/gauntlet.sh`, sin Python) y `bot` (uv:
+`uv sync --locked` y `./tool/gauntlet-bot.sh`). Los builds nativos de
+Tauri/Android **no** van en la CI por ahora.
 
 ## Quirks conocidos
 
