@@ -1,19 +1,20 @@
 // Conversión determinista del resumen canónico (markdown pensado para
-// Discord) al formato de WhatsApp, al momento de copiar (decisión de
-// Miguel, 16 dic 2026: la hacía a mano vía Gemini; es mecánica pura y
-// no gasta ni una llamada). Reglas extraídas de su propio ejemplo:
+// Discord) al formato de WhatsApp, solo al copiar: el texto guardado
+// sigue siendo siempre el canónico. Reglas (del ejemplo de Miguel):
 //   📊 **Título**            → 📊 *Título*
 //   ### 🚨 Punto principal   → 🚨 *Punto principal*
 //   - El **mentalismo** no…  → • El *mentalismo* no…
 //   *cursiva*                → _cursiva_
-//   [Video completo](url)    → 🎥 *Video completo:* + url en su línea
-// El resumen guardado sigue siendo siempre el canónico; esto es solo
-// una vista de copia.
+//   [Video completo](url)    → 🎥 *Video completo:* y la url en su línea
 
 const BOLD_OPEN = "\u0001";
 const BOLD_CLOSE = "\u0002";
+const LINK = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+const LINK_ONLY = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/;
 
-function inlineFormat(text: string): string {
+// La negrita se protege antes de tocar la cursiva: si no, el `*` simple
+// rompería los pares `**` que deben sobrevivir como `*` único.
+function inline(text: string): string {
   return text
     .replace(/\*\*([^*]+)\*\*/g, `${BOLD_OPEN}$1${BOLD_CLOSE}`)
     .replace(/\*([^*]+)\*/g, "_$1_")
@@ -21,41 +22,33 @@ function inlineFormat(text: string): string {
     .replaceAll(BOLD_CLOSE, "*");
 }
 
-/** «🚨 Punto principal» → «🚨 *Punto principal*»: el emoji queda fuera. */
-function headerText(content: string): string {
-  const formatted = inlineFormat(content);
-  const match = /^(\S+)\s+(.*)$/.exec(formatted);
-  if (match && !/[\p{L}\p{N}]/u.test(match[1] as string)) {
-    return `${match[1]} *${match[2]}*`;
-  }
-  return `*${formatted}*`;
+// «🚨 Punto principal» → «🚨 *Punto principal*»: el emoji queda fuera de
+// la negrita; sin emoji inicial, se envuelve la cabecera entera.
+function header(content: string): string {
+  const text = inline(content);
+  const first = /^(\S+)\s+(.*)$/.exec(text);
+  return first && !/[\p{L}\p{N}]/u.test(first[1] as string)
+    ? `${first[1]} *${first[2]}*`
+    : `*${text}*`;
 }
 
 export function toWhatsAppFormat(summary: string): string {
   const out: string[] = [];
-  for (const rawLine of summary.split("\n")) {
-    const line = rawLine.trimEnd();
-    const linkOnly = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(line.trim());
-    if (linkOnly) {
-      out.push(`🎥 *${linkOnly[1]}:*`);
-      out.push(linkOnly[2] as string);
+  for (const raw of summary.split("\n")) {
+    const line = raw.trimEnd();
+    const solo = LINK_ONLY.exec(line.trim());
+    if (solo) {
+      out.push(`🎥 *${solo[1]}:*`, solo[2] as string);
       continue;
     }
-    const withLinks = line.replace(
-      /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
-      "$1: $2",
-    );
-    const header = /^#{1,6}\s+(.*)$/.exec(withLinks);
-    if (header) {
-      out.push(headerText(header[1] as string));
+    const linked = line.replace(LINK, "$1: $2");
+    const heading = /^#{1,6}\s+(.*)$/.exec(linked);
+    if (heading) {
+      out.push(header(heading[1] as string));
       continue;
     }
-    const bullet = /^-\s+(.*)$/.exec(withLinks);
-    if (bullet) {
-      out.push(`• ${inlineFormat(bullet[1] as string)}`);
-      continue;
-    }
-    out.push(inlineFormat(withLinks));
+    const bullet = /^-\s+(.*)$/.exec(linked);
+    out.push(bullet ? `• ${inline(bullet[1] as string)}` : inline(linked));
   }
   return out.join("\n");
 }
