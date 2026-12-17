@@ -1,56 +1,45 @@
-// Faithful port of verify_summary / clean_result from src/summarizer.py.
-// Same band (1780-1980), same checks, same Spanish error texts — conformance
-// is enforced by fixtures/verify_fixtures.json, generated from the Python
-// implementation (tools/gen_fixtures.py) and run against both sides.
+// Verificación de resúmenes: especificación propia de la app.
 //
-// Python↔JS divergences handled here:
-// - Lengths: Python len() counts Unicode code points; JS .length counts
-//   UTF-16 code units (an emoji counts 2). Everything uses pyLen().
-// - str.strip(): Python strips \x1c-\x1f and \x85 (JS trim() does not) and
-//   does not strip \ufeff (JS trim() does). pyStrip() uses Python's set.
-// - str.splitlines(): Python also splits on \v, \f, \x1c-\x1e, \x85,
-//   \u2028 and \u2029. pySplitlines() mirrors that.
-// - unicodedata.category(): replaced by Unicode property escapes
-//   (\p{P}/\p{S}/\p{N}), which are the same general categories.
-// - \b in the last-word regex is ASCII-only in JS even with the u flag,
-//   while Python's is Unicode-aware; the check is emulated manually with
-//   \p{L}/\p{N} classes (Python \w == letters + numbers + '_', verified).
+// Contrato:
+// - Banda de longitud: 1780–1980 caracteres (89–99 % del límite de 2000
+//   de un mensaje de Discord).
+// - Toda longitud cuenta puntos de código Unicode (un emoji cuenta 1),
+//   nunca unidades UTF-16.
+// - El recorte de extremos usa el conjunto de blancos de esta
+//   especificación: \t, \n, \v, \f, \r, espacio, U+001C–U+001F, U+0085,
+//   U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F y
+//   U+3000. U+FEFF no se recorta.
+// - El troceado en líneas corta en \n, \r, \r\n, \v, \f, U+001C–U+001E,
+//   U+0085, U+2028 y U+2029; un corte al final no produce línea vacía.
+// - Las clases de caracteres son las categorías generales de Unicode
+//   (\p{P}, \p{S}, \p{N}, \p{L}); «carácter de palabra» = letra, número
+//   o «_».
+// La conformidad con esta especificación la fijan las fixtures de
+// fixtures/verify_fixtures.json.
 
-export const SUMMARY_MIN_CHARS = 1780; // banda de longitud (89-99 % de 2000, límite de Discord)
+export const SUMMARY_MIN_CHARS = 1780;
 export const SUMMARY_MAX_CHARS = 1980;
 
-const VALID_END_CHARS: ReadonlySet<string> = new Set([
-  ".", "!", "?", ")", "]", '"', "'", "*", "_", "~", "`", ">", "/", "}", ":", "%", "$", "€", ";", "-",
-  "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
-]);
-
-const TRUNCATED_CONNECTORS: ReadonlySet<string> = new Set([
-  "y", "o", "e", "u", "de", "del", "el", "la", "los", "las", "un", "una", "unos", "unas",
-  "con", "para", "por", "que", "como", "sin", "sobre", "tras",
-]);
-
-// Python whitespace for str.strip(): \t\n\v\f\r, space, \x1c-\x1f, \x85,
-// \xa0, U+1680, U+2000-U+200A, U+2028, U+2029, U+202F, U+205F, U+3000.
-const PY_WS_CLASS =
+const WHITESPACE =
   "\\t\\n\\u000b\\f\\r \\u001c-\\u001f\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
-const PY_STRIP_RE = new RegExp(`^[${PY_WS_CLASS}]+|[${PY_WS_CLASS}]+$`, "g");
-const SPLITLINES_RE = /\r\n|[\n\r\u000b\f\u001c\u001d\u001e\u0085\u2028\u2029]/;
+const STRIP_RE = new RegExp(`^[${WHITESPACE}]+|[${WHITESPACE}]+$`, "g");
+const LINE_SPLIT_RE = /\r\n|[\n\r\u000b\f\u001c\u001d\u001e\u0085\u2028\u2029]/;
 
-/** Python str.strip() equivalent. */
+/** Recorta los blancos de la especificación en ambos extremos. */
 export function pyStrip(s: string): string {
-  return s.replace(PY_STRIP_RE, "");
+  return s.replace(STRIP_RE, "");
 }
 
-/** Python len() equivalent: Unicode code points. */
+/** Longitud en puntos de código Unicode. */
 export function pyLen(s: string): number {
   return [...s].length;
 }
 
-/** Python str.splitlines() equivalent. */
+/** Trocea en líneas por los cortes de la especificación. */
 export function pySplitlines(s: string): string[] {
   if (s === "") return [];
-  const parts = s.split(SPLITLINES_RE);
-  if (parts.length > 0 && parts[parts.length - 1] === "") parts.pop();
+  const parts = s.split(LINE_SPLIT_RE);
+  if (parts[parts.length - 1] === "") parts.pop();
   return parts;
 }
 
@@ -58,7 +47,7 @@ function countOccurrences(s: string, needle: string): number {
   return s.split(needle).length - 1;
 }
 
-/** Elimina delimitadores markdown exteriores del resumen. */
+/** Elimina el cercado Markdown exterior (``` o ```markdown) del resumen. */
 export function cleanResult(result: string): string {
   if (!result) return "";
   let s = pyStrip(result);
@@ -92,19 +81,27 @@ const ENDING_URL_RE = /https?:\/\/[^\s)]+$/;
 
 const VALID_END_CATEGORY_RE = /[\p{P}\p{S}\p{N}]/u;
 
-// Python: \b([a-zA-ZáéíóúñÁÉÍÓÚÑ]+)[^\w\s]*$ — with Python \w == [\p{L}\p{N}_].
+const VALID_END_CHARS: ReadonlySet<string> = new Set([
+  ".", "!", "?", ")", "]", '"', "'", "*", "_", "~", "`", ">", "/", "}", ":", "%", "$", "€", ";", "-",
+  "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+]);
+
 const LAST_WORD_RE = /([a-zA-ZáéíóúñÁÉÍÓÚÑ]+)([^\p{L}\p{N}_\s]*)$/u;
 const WORD_CHAR_RE = /[\p{L}\p{N}_]/u;
 
+const TRUNCATED_CONNECTORS: ReadonlySet<string> = new Set([
+  "y", "o", "e", "u", "de", "del", "el", "la", "los", "las", "un", "una", "unos", "unas",
+  "con", "para", "por", "que", "como", "sin", "sobre", "tras",
+]);
+
 /**
- * Harness de verificación para resúmenes (port de verify_summary).
- * Devuelve la misma tupla que Python: [es_válido, errores].
+ * Verifica un resumen contra la especificación.
+ * Devuelve [es_válido, errores] con los textos de error exactos.
  */
 export function verifySummary(summary: string): [boolean, string[]] {
   const errors: string[] = [];
   const cleaned = cleanResult(summary);
 
-  // Length gate: banda 1780-1980 (89-99 % del límite de Discord, 2000)
   const charCount = pyLen(cleaned);
   if (charCount > SUMMARY_MAX_CHARS) {
     errors.push(
@@ -118,7 +115,6 @@ export function verifySummary(summary: string): [boolean, string[]] {
     );
   }
 
-  // Title check
   const lines = pySplitlines(cleaned)
     .map((l) => pyStrip(l))
     .filter((l) => l !== "");
@@ -133,62 +129,52 @@ export function verifySummary(summary: string): [boolean, string[]] {
     errors.push("Falta el título descriptivo o encabezado principal (ej. 📊 **Título**)");
   }
 
-  // Key points section check
   if (!KEY_POINTS_RE.test(cleaned)) {
     errors.push("Falta la sección de puntos principales (ej. ### 🚨 Punto principal)");
   }
 
-  // Conclusion section check
   if (!CONCLUSION_RE.test(cleaned)) {
     errors.push("Falta la sección de conclusión (ej. ### 🎯 Conclusión)");
   }
 
-  // Footer link check
   if (!FOOTER_RE.test(cleaned)) {
     errors.push("Falta el enlace final de 'Video completo'");
   }
 
-  // Code block closure check
   if (countOccurrences(cleaned, "```") % 2 !== 0) {
     errors.push("Bloque de código sin cerrar (número impar de ```)");
   }
 
-  // Truncated sentence check
   const stripped = pyStrip(cleaned);
   if (stripped !== "") {
     if (stripped.endsWith("...") || stripped.endsWith("…")) {
       errors.push("El resumen finaliza con puntos suspensivos (truncado)");
-    } else {
-      const isEndingUrl = ENDING_URL_RE.test(stripped);
-      if (!isEndingUrl) {
-        const chars = [...stripped];
-        const lastChar = chars[chars.length - 1] as string;
-        const isValidEnd = VALID_END_CATEGORY_RE.test(lastChar) || VALID_END_CHARS.has(lastChar);
-        if (!isValidEnd) {
-          errors.push(
-            `Oración final truncada o incompleta (termina en '${lastChar}' en lugar de puntuación válida)`,
-          );
-        }
+    } else if (!ENDING_URL_RE.test(stripped)) {
+      const chars = [...stripped];
+      const lastChar = chars[chars.length - 1] as string;
+      if (!VALID_END_CATEGORY_RE.test(lastChar) && !VALID_END_CHARS.has(lastChar)) {
+        errors.push(
+          `Oración final truncada o incompleta (termina en '${lastChar}' en lugar de puntuación válida)`,
+        );
+      }
 
-        const lastWordMatch = LAST_WORD_RE.exec(stripped);
-        if (lastWordMatch) {
-          // Emulate Python's Unicode-aware \b: the match only counts if the
-          // character before the word is not a word char (or there is none).
-          const start = lastWordMatch.index;
-          const beforeChars = [...stripped.slice(0, start)];
-          const before = beforeChars.length > 0 ? beforeChars[beforeChars.length - 1] : undefined;
-          const beforeIsWordChar = before !== undefined && WORD_CHAR_RE.test(before);
-          if (!beforeIsWordChar) {
-            const lastWord = (lastWordMatch[1] as string).toLowerCase();
-            if (
-              TRUNCATED_CONNECTORS.has(lastWord) &&
-              lastChar !== ")" &&
-              lastChar !== "]" &&
-              lastChar !== '"' &&
-              lastChar !== "'"
-            ) {
-              errors.push(`El resumen termina abruptamente con el conector '${lastWord}'`);
-            }
+      const lastWordMatch = LAST_WORD_RE.exec(stripped);
+      if (lastWordMatch) {
+        // La palabra final solo cuenta si el carácter anterior no es de
+        // palabra (o no hay anterior): es el borde de palabra de la
+        // especificación.
+        const beforeChars = [...stripped.slice(0, lastWordMatch.index)];
+        const before = beforeChars.length > 0 ? beforeChars[beforeChars.length - 1] : undefined;
+        if (before === undefined || !WORD_CHAR_RE.test(before)) {
+          const lastWord = (lastWordMatch[1] as string).toLowerCase();
+          if (
+            TRUNCATED_CONNECTORS.has(lastWord) &&
+            lastChar !== ")" &&
+            lastChar !== "]" &&
+            lastChar !== '"' &&
+            lastChar !== "'"
+          ) {
+            errors.push(`El resumen termina abruptamente con el conector '${lastWord}'`);
           }
         }
       }
