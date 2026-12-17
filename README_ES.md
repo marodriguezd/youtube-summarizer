@@ -117,7 +117,7 @@ El prompt de resumen (`SUMMARIZER_PROMPT` en `src/summarizer.py`) es un contrato
 
 Cada respuesta se verifica contra esa banda y las secciones exigidas. Si una respuesta no pasa, el bot reintenta añadiendo los motivos del fallo a la petición, hasta 10 intentos (`MAX_SUMMARY_ATTEMPTS`). Si ningún intento pasa, entrega el más cercano con un aviso visible de que el resumen está fuera de la banda objetivo, en lugar de no entregar nada.
 
-Para cambiar el idioma de salida, ajusta `SUMMARY_LANGUAGE`. Editar el propio prompt es un cambio de producto: hay que editar ambas implementaciones a la vez y regenerar las fixtures de conformidad compartidas (`python3 app/tools/gen_fixtures.py`), o los guardarraíles lo rechazarán (con razón).
+Para cambiar el idioma de salida, ajusta `SUMMARY_LANGUAGE`. Editar el propio prompt es un cambio de producto: hay que editar ambas implementaciones a la vez y regenerar las fixtures de conformidad compartidas (`npm --prefix app run gen-fixtures`), o los guardarraíles lo rechazarán (con razón).
 
 ## Privacidad
 

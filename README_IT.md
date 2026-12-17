@@ -117,7 +117,7 @@ Il prompt di riassunto (`SUMMARIZER_PROMPT` in `src/summarizer.py`) è un contra
 
 Ogni risposta viene verificata contro quella banda e le sezioni richieste. Se una risposta non passa, il bot riprova aggiungendo i motivi del fallimento alla richiesta, fino a 10 tentativi (`MAX_SUMMARY_ATTEMPTS`). Se nessun tentativo passa, consegna il più vicino con un avviso visibile che il riassunto è fuori dalla banda obiettivo, invece di non consegnare nulla.
 
-Per cambiare la lingua di output, imposta `SUMMARY_LANGUAGE`. Modificare il prompt stesso è una modifica di prodotto: entrambe le implementazioni vanno modificate insieme e le fixture di conformità condivise rigenerate (`python3 app/tools/gen_fixtures.py`), altrimenti i guardrail lo rifiuteranno (giustamente).
+Per cambiare la lingua di output, imposta `SUMMARY_LANGUAGE`. Modificare il prompt stesso è una modifica di prodotto: entrambe le implementazioni vanno modificate insieme e le fixture di conformità condivise rigenerate (`npm --prefix app run gen-fixtures`), altrimenti i guardrail lo rifiuteranno (giustamente).
 
 ## Privacy
 

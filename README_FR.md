@@ -117,7 +117,7 @@ Le prompt de résumé (`SUMMARIZER_PROMPT` dans `src/summarizer.py`) est un cont
 
 Chaque réponse est vérifiée contre cette bande et les sections requises. Si une réponse échoue, le bot réessaie en ajoutant les motifs d'échec à la demande, jusqu'à 10 tentatives (`MAX_SUMMARY_ATTEMPTS`). Si aucune tentative ne passe, il livre la plus proche avec un avertissement visible indiquant que le résumé est hors de la bande cible, plutôt que de ne rien livrer.
 
-Pour changer la langue de sortie, réglez `SUMMARY_LANGUAGE`. Modifier le prompt lui-même est un changement de produit : les deux implémentations doivent être modifiées ensemble et les fixtures de conformité partagées régénérées (`python3 app/tools/gen_fixtures.py`), sinon les garde-fous le refuseront (à juste titre).
+Pour changer la langue de sortie, réglez `SUMMARY_LANGUAGE`. Modifier le prompt lui-même est un changement de produit : les deux implémentations doivent être modifiées ensemble et les fixtures de conformité partagées régénérées (`npm --prefix app run gen-fixtures`), sinon les garde-fous le refuseront (à juste titre).
 
 ## Confidentialité
 

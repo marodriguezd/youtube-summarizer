@@ -117,7 +117,7 @@ Der Zusammenfassungs-Prompt (`SUMMARIZER_PROMPT` in `src/summarizer.py`) ist ein
 
 Jede Antwort wird gegen dieses Band und die geforderten Abschnitte geprüft. Schlägt eine Antwort fehl, wiederholt der Bot den Versuch mit den Fehlergründen in der Anfrage, bis zu 10 Versuche (`MAX_SUMMARY_ATTEMPTS`). Besteht kein Versuch, liefert er den nächstliegenden mit einem sichtbaren Hinweis, dass die Zusammenfassung außerhalb des Zielbands liegt, statt gar nichts zu liefern.
 
-Um die Ausgabesprache zu ändern, setze `SUMMARY_LANGUAGE`. Den Prompt selbst zu ändern ist eine Produktänderung: beide Implementierungen müssen gemeinsam geändert und die gemeinsamen Konformitäts-Fixtures neu erzeugt werden (`python3 app/tools/gen_fixtures.py`), sonst lehnen die Guardrails die Änderung (zu Recht) ab.
+Um die Ausgabesprache zu ändern, setze `SUMMARY_LANGUAGE`. Den Prompt selbst zu ändern ist eine Produktänderung: beide Implementierungen müssen gemeinsam geändert und die gemeinsamen Konformitäts-Fixtures neu erzeugt werden (`npm --prefix app run gen-fixtures`), sonst lehnen die Guardrails die Änderung (zu Recht) ab.
 
 ## Datenschutz
 

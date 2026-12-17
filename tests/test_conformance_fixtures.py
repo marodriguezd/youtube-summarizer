@@ -2,10 +2,10 @@
 """
 tests/test_conformance_fixtures.py — La implementación Python debe pasar
 las MISMAS fixtures de conformidad que el core TypeScript
-(app/core/fixtures/*.json, generadas desde este Python con
-app/tools/gen_fixtures.py). Si un caso falla aquí, o el Python cambió sin
-regenerar las fixtures, o el generador tiene un problema: regenerar con
-`python3 app/tools/gen_fixtures.py` y revisar el diff.
+(app/core/fixtures/*.json, generadas por app/tools/gen_fixtures.ts
+ejecutando el propio core TS). Si un caso falla aquí, o el Python divergió
+del core TS, o el generador tiene un problema: regenerar con
+`npm --prefix app run gen-fixtures` y revisar el diff.
 """
 
 import json
