@@ -1,26 +1,16 @@
-// YouTube captions fallback for the app: the second TranscriptProvider,
-// mirroring src/transcriber.py's youtube-transcript-api fallback.
-//
-// It talks to YouTube's innertube player endpoint (the same route
-// youtube-transcript-api uses: the public WEB client key is the one
-// embedded in every watch page) to list the caption tracks, picks by
-// the shared language priority (es > es-ES > es-419 > en > en-US >
-// en-GB) and then in listed order, and downloads the chosen track as
-// json3, joining segment texts with " " exactly like Python's
-// _extract_texts. Any failure at any step returns null: the fallback
+// YouTube captions fallback: the second TranscriptProvider. It lists
+// the caption tracks through YouTube's innertube player endpoint,
+// picks by the shared language priority (es > es-ES > es-419 > en >
+// en-US > en-GB), then in listed order, and downloads the chosen
+// track as json3. Any failure at any step returns null: the fallback
 // must never mask the primary provider's error with its own.
-//
-// Shell note: youtube.com serves no CORS headers, so in the plain web
-// build this provider simply finds nothing and the NoteGPT error is
-// the one the user sees; in the native shells (native HTTP) it works.
 
 import type { HttpClient } from "./http";
 import type { TranscriptProvider } from "./transcript";
 
 const PLAYER_URL =
   "https://www.youtube.com/youtubei/v1/player?key=AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8&prettyPrint=false";
-const PLAYER_TIMEOUT_MS = 30_000;
-const TRACK_TIMEOUT_MS = 30_000;
+const TIMEOUT_MS = 30_000;
 
 const LANG_PRIORITY: readonly string[] = [
   "es",
@@ -48,15 +38,18 @@ interface Json3Response {
   events?: Array<{ segs?: Array<{ utf8?: string }> }>;
 }
 
-/** Priority languages first (in priority order), then the rest as listed. */
 function orderTracks(tracks: CaptionTrack[]): CaptionTrack[] {
   const prioritized = LANG_PRIORITY.flatMap((lang) =>
-    tracks.filter((tr) => tr.languageCode === lang),
+    tracks.filter((track) => track.languageCode === lang),
   );
   const rest = tracks.filter(
-    (tr) => !LANG_PRIORITY.includes(tr.languageCode ?? ""),
+    (track) => !LANG_PRIORITY.includes(track.languageCode ?? ""),
   );
   return [...prioritized, ...rest];
+}
+
+function isOk(status: number): boolean {
+  return status >= 200 && status < 300;
 }
 
 export class YouTubeCaptionsProvider implements TranscriptProvider {
@@ -77,9 +70,9 @@ export class YouTubeCaptionsProvider implements TranscriptProvider {
           videoId,
         },
         {},
-        PLAYER_TIMEOUT_MS,
+        TIMEOUT_MS,
       );
-      if (resp.status < 200 || resp.status >= 300) return null;
+      if (!isOk(resp.status)) return null;
       const data = (await resp.json()) as PlayerResponse | null;
       if (!data || data.playabilityStatus?.status !== "OK") return null;
       const tracks =
@@ -102,14 +95,14 @@ export class YouTubeCaptionsProvider implements TranscriptProvider {
         `${track.baseUrl}${sep}fmt=json3`,
         {},
         {},
-        TRACK_TIMEOUT_MS,
+        TIMEOUT_MS,
       );
-      if (resp.status < 200 || resp.status >= 300) return null;
+      if (!isOk(resp.status)) return null;
       const data = (await resp.json()) as Json3Response | null;
       const lines = (data?.events ?? [])
-        .map((e) => (e.segs ?? []).map((s) => s.utf8 ?? "").join(""))
-        .map((s) => s.trim())
-        .filter((s) => s.length > 0);
+        .map((event) => (event.segs ?? []).map((seg) => seg.utf8 ?? "").join(""))
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
       return lines.length > 0 ? lines.join(" ") : null;
     } catch {
       return null;

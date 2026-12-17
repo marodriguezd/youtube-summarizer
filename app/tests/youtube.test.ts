@@ -1,6 +1,6 @@
-// Unit tests for the YouTube captions fallback provider (innertube),
-// mirroring src/transcriber.py's youtube-transcript-api fallback:
+// Unit tests for the YouTube captions fallback provider (innertube):
 // language priority first, then listed order; any failure -> null.
+
 import { describe, expect, it } from "vitest";
 import type { HttpClient, HttpResponse } from "../core/http";
 import { YouTubeCaptionsProvider } from "../core/youtube";
