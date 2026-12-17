@@ -6,8 +6,9 @@
 //   app/core/fixtures/verify_fixtures.json — casos con input y la salida
 //     esperada de verifySummary (ok + errores exactos) y cleanResult
 //     (texto exacto y longitud).
-//   app/core/fixtures/prompt_fixture.json — SUMMARIZER_PROMPT verbatim y
-//     un ejemplo de construcción para comprobar que buildPrompt produce
+//   app/core/fixtures/prompt_fixture.json — SUMMARIZER_PROMPT y
+//     BLOCK_PROMPT verbatim, cada uno con un ejemplo de construcción
+//     para comprobar que buildPrompt/buildBlockPrompt producen
 //     exactamente la misma cadena.
 //
 // Los casos sintéticos reproducen los de tests/test_harness.py
@@ -24,7 +25,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { SUMMARIZER_PROMPT, buildPrompt } from "../core/prompt";
+import { BLOCK_PROMPT, SUMMARIZER_PROMPT, buildBlockPrompt, buildPrompt } from "../core/prompt";
 import { cleanResult, pyLen, verifySummary } from "../core/verify";
 
 const TOOLS_DIR = dirname(fileURLToPath(import.meta.url));
@@ -303,6 +304,14 @@ function main(): void {
     video_url: "https://youtu.be/abc123XYZ09",
     output_language_code: "en",
   };
+  // El fragmento de ejemplo también lleva placeholders literales: la
+  // sustitución de buildBlockPrompt es de una sola pasada, como la de
+  // buildPrompt.
+  const blockSampleArgs = {
+    block: "Fragmento de prueba con {block_index} y {block_count} literales dentro.",
+    block_index: 2,
+    block_count: 5,
+  };
   const promptDoc = {
     source: SOURCE,
     template: SUMMARIZER_PROMPT,
@@ -312,6 +321,15 @@ function main(): void {
       videoUrl: sampleArgs.video_url,
       outputLanguage: sampleArgs.output_language_code,
     }),
+    block: {
+      template: BLOCK_PROMPT,
+      sample_args: blockSampleArgs,
+      expected_output: buildBlockPrompt({
+        block: blockSampleArgs.block,
+        blockIndex: blockSampleArgs.block_index,
+        blockCount: blockSampleArgs.block_count,
+      }),
+    },
   };
   writeFileSync(
     join(FIXTURES_DIR, "prompt_fixture.json"),
