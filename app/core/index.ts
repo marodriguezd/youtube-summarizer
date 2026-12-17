@@ -4,6 +4,7 @@ export * from "./verify";
 export * from "./gemini";
 export * from "./blocks";
 export * from "./summarize";
+export * from "./decisions";
 export * from "./notegpt";
 export * from "./transcript";
 export * from "./whatsapp";
