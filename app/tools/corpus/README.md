@@ -2,7 +2,7 @@
 
 Estos dos ficheros son las **salidas reales de Gemini** que alimentan los
 casos `real_*` de `app/core/fixtures/verify_fixtures.json` (generado por
-`app/tools/gen_fixtures.py`). Viven en el repo desde la auditoría I-T5
+`app/tools/gen_fixtures.ts`). Viven en el repo desde la auditoría I-T5
 (14 dic 2026): antes el generador los leía de `~/workspace/ys-ab/`, fuera
 del repositorio, y el corpus no era regenerable desde un clon limpio.
 

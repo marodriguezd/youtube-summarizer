@@ -117,7 +117,7 @@ The summarization prompt (`SUMMARIZER_PROMPT` in `src/summarizer.py`) is a fixed
 
 Every answer is verified against that band and the required sections. If an answer fails, the bot retries with the failure reasons added to the request, up to 10 attempts (`MAX_SUMMARY_ATTEMPTS`). If no attempt passes, it delivers the closest one with a visible warning that the summary is outside the target band, instead of delivering nothing.
 
-To change the output language, set `SUMMARY_LANGUAGE`. Editing the prompt itself is a product change: both implementations must be edited together and the shared conformance fixtures regenerated (`python3 app/tools/gen_fixtures.py`), or the guardrails will (correctly) refuse it.
+To change the output language, set `SUMMARY_LANGUAGE`. Editing the prompt itself is a product change: both implementations must be edited together and the shared conformance fixtures regenerated (`npm --prefix app run gen-fixtures`), or the guardrails will (correctly) refuse it.
 
 ## Privacy
 

@@ -42,8 +42,8 @@ carcasas nativas (HTTP nativo) funciona igual que en el bot.
 
 ## Conformidad
 
-`core/fixtures/` contiene JSON **generados desde el Python real** con
-`tools/gen_fixtures.py` (no editarlos a mano):
+`core/fixtures/` contiene JSON **generados ejecutando el propio core TS**
+con `tools/gen_fixtures.ts` (no editarlos a mano):
 
 - `verify_fixtures.json` — 33 casos: los de `tests/test_harness.py`
   (válido en banda, oversized, corto, sin título, truncado, codeblock sin
@@ -55,7 +55,7 @@ carcasas nativas (HTTP nativo) funciona igual que en el bot.
 
 Los mismos JSON corren en ambos lados: `tests/conformance.test.ts`
 (vitest) y `tests/test_conformance_fixtures.py` (unittest, en la raíz del
-repo). Si cambia la lógica Python, regenerar y revisar el diff:
+repo). Si cambia la lógica del core TS, regenerar y revisar el diff:
 
 ```bash
 cd app && npm run gen-fixtures

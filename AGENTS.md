@@ -20,4 +20,4 @@ Nada se da por bueno sin el guantelete en verde; la CI de cada PR ejecuta ese mi
 
 - Fusionar una PR: solo con el OK expreso de Miguel.
 - Credenciales (Google, Telegram, NoteGPT) solo en `.env` local con permisos 600; nunca en git ni en código.
-- El prompt v3 y la banda 1780–1980 son un contrato de producto: cambiarlos es una decisión consciente, en ambos lados a la vez y regenerando las fixtures (`python3 app/tools/gen_fixtures.py`); el guardarraíl avisa si un lado cambia sin el otro.
+- El prompt v3 y la banda 1780–1980 son un contrato de producto: cambiarlos es una decisión consciente, en ambos lados a la vez y regenerando las fixtures (`npm --prefix app run gen-fixtures`); el guardarraíl avisa si un lado cambia sin el otro.
