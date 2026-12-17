@@ -1,3 +1,6 @@
+@layer theme, base, components, legacy, utilities;
+
+@import "./style.css" layer(legacy);
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
