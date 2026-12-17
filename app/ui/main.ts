@@ -25,6 +25,7 @@ import {
 } from "./history";
 import { createHttpClient } from "./http";
 import { normalizeUiLanguage, t } from "./i18n";
+import { mountPilot, type PilotHandle } from "./pilot";
 import {
   DEFAULT_SETTINGS,
   createSettingsStore,
@@ -54,7 +55,12 @@ function el<T extends Element>(id: string): T {
 
 const urlInput = el<HTMLInputElement>("url");
 const summarizeForm = el<HTMLFormElement>("summarize-form");
-const summarizeButton = el<HTMLButtonElement>("summarize");
+// Piloto 0.4.0 (P0.3): la cabecera y el botón primario viven en React;
+// main.ts los gobierna por esta API (textos i18n y estado disabled).
+const pilot: PilotHandle = mountPilot(
+  el<HTMLElement>("pilot-header"),
+  el<HTMLElement>("pilot-summarize"),
+);
 const statusEl = el<HTMLParagraphElement>("status");
 const errorEl = el<HTMLParagraphElement>("error");
 const loaderEl = el<SVGElement>("loader");
@@ -244,10 +250,9 @@ function selectLanguage(code: string, closeAfter: boolean): void {
 function applyLanguage(): void {
   const lang = currentLang();
   document.documentElement.lang = lang;
-  el("app-title").textContent = t("ui.appTitle", lang);
-  el("app-hint").textContent = t("ui.hint", lang);
+  pilot.setHeader(t("ui.appTitle", lang), t("ui.hint", lang));
   el("url-label").textContent = t("ui.urlLabel", lang);
-  summarizeButton.textContent = t("ui.summarize", lang);
+  pilot.setSummarizeLabel(t("ui.summarize", lang));
   el("result-title").textContent = t("ui.resultTitle", lang);
   charCountEl.title = t("ui.charCountTitle", lang);
   copyButton.textContent = t("ui.copy", lang);
@@ -506,7 +511,7 @@ async function init(): Promise<void> {
 async function run(): Promise<void> {
   setError("");
   resultSection.hidden = true;
-  summarizeButton.disabled = true;
+  pilot.setSummarizeDisabled(true);
   loaderEl.toggleAttribute("hidden", false);
   // Settings may have been edited without pressing "Guardar ajustes".
   settings = readSettingsForm();
@@ -565,7 +570,7 @@ async function run(): Promise<void> {
           }),
     );
   } finally {
-    summarizeButton.disabled = false;
+    pilot.setSummarizeDisabled(false);
     loaderEl.toggleAttribute("hidden", true);
   }
 }

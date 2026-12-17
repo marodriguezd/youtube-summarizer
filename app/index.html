@@ -7,14 +7,14 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <title>YouTube Summarizer</title>
-    <link rel="stylesheet" href="/ui/style.css" />
+    <!-- style.css entra por ui/tailwind.css, en la capa `legacy`. -->
   </head>
   <body>
     <!-- Los textos visibles los pone ui/main.ts desde el catálogo i18n
          (applyLanguage): el HTML no duplica cadenas en ningún idioma. -->
     <header class="app-header">
-      <h1 id="app-title"></h1>
-      <p class="hint" id="app-hint"></p>
+      <!-- El título y la pista los renderiza React (ui/pilot.tsx). -->
+      <div id="pilot-header" class="contents"></div>
     </header>
     <main>
       <!-- Vista Resumir (D3): campo de URL y resultado, como siempre. -->
@@ -29,7 +29,8 @@
               placeholder="https://www.youtube.com/watch?v=…"
               required
             />
-            <button id="summarize" class="primary" type="submit"></button>
+            <!-- El botón primario lo renderiza React (ui/pilot.tsx). -->
+            <span id="pilot-summarize" class="contents"></span>
           </div>
         </form>
 
