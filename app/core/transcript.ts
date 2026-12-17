@@ -1,16 +1,10 @@
-// Transcript providers: the seam where src/transcriber.py's
-// fetch_transcript strategy lives in the app.
-//
-// Same chain as Python: NoteGPT first (NoteGptTranscriptProvider),
-// YouTube captions as fallback (YouTubeCaptionsProvider in
-// core/youtube.ts, via the innertube player endpoint). The controller
-// composes the chain in order; a provider that cannot produce a
-// transcript returns null and the next one is tried.
+// Transcript providers: NoteGPT first, YouTube captions as fallback.
+// A provider that cannot produce a transcript returns null and the
+// controller tries the next one.
 
 import { NoteGptClient } from "./notegpt";
 
 export interface TranscriptProvider {
-  /** Transcript text for a YouTube video id, or null if unavailable. */
   fetchTranscript(videoId: string): Promise<string | null>;
 }
 
@@ -28,38 +22,39 @@ export class NoteGptTranscriptProvider implements TranscriptProvider {
 
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 
-/** Port of extract_video_id from src/transcriber.py. */
+const YOUTUBE_HOSTS = new Set([
+  "www.youtube.com",
+  "youtube.com",
+  "m.youtube.com",
+  "music.youtube.com",
+  "www.youtube-nocookie.com",
+  "youtube-nocookie.com",
+]);
+
+const ID_PATH_PREFIXES = ["/embed/", "/v/", "/shorts/", "/live/"];
+
 export function extractVideoId(text: string): string | null {
-  const urls = text.match(/https?:\/\/[^\s]+/g) ?? [];
-  for (const rawUrl of urls) {
-    let parsed: URL;
+  for (const rawUrl of text.match(/https?:\/\/[^\s]+/g) ?? []) {
+    let url: URL;
     try {
-      parsed = new URL(rawUrl);
+      url = new URL(rawUrl);
     } catch {
       continue;
     }
-    if (parsed.hostname === "youtu.be") {
-      // pathname nunca contiene «?»: el split era código muerto (M-T12).
-      const vid = parsed.pathname.replace(/^\//, "");
-      if (VIDEO_ID_RE.test(vid)) return vid;
+    if (url.hostname === "youtu.be") {
+      const id = url.pathname.slice(1);
+      if (VIDEO_ID_RE.test(id)) return id;
+      continue;
     }
-    if (
-      parsed.hostname === "www.youtube.com" ||
-      parsed.hostname === "youtube.com" ||
-      parsed.hostname === "m.youtube.com" ||
-      parsed.hostname === "music.youtube.com" ||
-      parsed.hostname === "www.youtube-nocookie.com" ||
-      parsed.hostname === "youtube-nocookie.com"
-    ) {
-      if (parsed.pathname === "/watch") {
-        const vid = parsed.searchParams.get("v");
-        if (vid && VIDEO_ID_RE.test(vid)) return vid;
-      }
-      for (const prefix of ["/embed/", "/v/", "/shorts/", "/live/"]) {
-        if (parsed.pathname.startsWith(prefix)) {
-          const vid = parsed.pathname.slice(prefix.length);
-          if (VIDEO_ID_RE.test(vid)) return vid;
-        }
+    if (!YOUTUBE_HOSTS.has(url.hostname)) continue;
+    if (url.pathname === "/watch") {
+      const id = url.searchParams.get("v");
+      if (id && VIDEO_ID_RE.test(id)) return id;
+    }
+    for (const prefix of ID_PATH_PREFIXES) {
+      if (url.pathname.startsWith(prefix)) {
+        const id = url.pathname.slice(prefix.length);
+        if (VIDEO_ID_RE.test(id)) return id;
       }
     }
   }

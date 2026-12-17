@@ -1,10 +1,10 @@
-// Tests del cliente NoteGPT (y de extractVideoId, que vive en el
-// mismo fichero) con un HttpClient falso: sin red.
+// Unit tests for the NoteGPT client port, with a fake HttpClient
+// (no network), mirroring src/transcriber.py's behavior. The provider
+// adapter and extractVideoId live in tests/transcript.test.ts.
 
 import { describe, expect, it } from "vitest";
 import type { HttpClient, HttpResponse } from "../core/http";
 import { NoteGptClient } from "../core/notegpt";
-import { NoteGptTranscriptProvider, extractVideoId } from "../core/transcript";
 
 function jsonResponse(data: unknown): HttpResponse {
   return { status: 200, json: async () => data };
@@ -112,29 +112,4 @@ describe("NoteGptClient", () => {
     expect(await client.fetchTranscript("dQw4w9WgXcQ")).toBeNull();
   });
 
-  it("provider adapter delegates to the client", async () => {
-    const http = new FakeHttp([loginOk], [jsonResponse(transcriptPayload)]);
-    const provider = new NoteGptTranscriptProvider(
-      new NoteGptClient(http, "user@example.com", "secret"),
-    );
-    expect(await provider.fetchTranscript("dQw4w9WgXcQ")).toBe("Hola personalizado");
-  });
-});
-
-describe("extractVideoId (port of transcriber.extract_video_id)", () => {
-  it("extracts from standard URL forms", () => {
-    expect(extractVideoId("mira https://www.youtube.com/watch?v=dQw4w9WgXcQ ahora")).toBe(
-      "dQw4w9WgXcQ",
-    );
-    expect(extractVideoId("https://youtu.be/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
-    expect(extractVideoId("https://www.youtube.com/shorts/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
-    expect(extractVideoId("https://m.youtube.com/watch?v=dQw4w9WgXcQ&t=42")).toBe("dQw4w9WgXcQ");
-    expect(extractVideoId("sin enlace")).toBeNull();
-    expect(extractVideoId("https://www.youtube.com/watch?v=short")).toBeNull();
-    expect(extractVideoId("https://vimeo.com/12345678901")).toBeNull();
-    // Hosts y /live/ en paridad con Python (M-T12).
-    expect(extractVideoId("https://music.youtube.com/watch?v=dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
-    expect(extractVideoId("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
-    expect(extractVideoId("https://www.youtube.com/live/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
-  });
 });
