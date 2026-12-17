@@ -2,30 +2,31 @@ import { createRoot } from "react-dom/client";
 import { ChartColumn } from "lucide-react";
 
 import { LanguageMenu } from "@/components/language-menu";
+import {
+  SummarizeView,
+  type StatusSignal,
+  type SummarizeViewDeps,
+} from "@/components/summarize-view";
 import { TabBar, type TabView } from "@/components/tab-bar";
-import { Button } from "@/components/ui/button";
+import type { HistoryEntry } from "@/ui/history";
+import { DEFAULT_UI_LANGUAGE } from "@/ui/i18n";
 
 export interface PilotHandle {
   setHeader(title: string, hint: string): void;
-  setSummarizeLabel(label: string): void;
-  setSummarizeDisabled(disabled: boolean): void;
   setNavLabels(labels: Record<TabView, string>): void;
 }
 
 export function mountPilot(
   headerRoot: HTMLElement,
-  summarizeRoot: HTMLElement,
   navRoot: HTMLElement,
   onNavigate: (view: TabView) => void,
 ): PilotHandle {
   let header = { title: "", hint: "" };
-  let button = { label: "", disabled: false };
   let nav: { view: TabView; labels: Record<TabView, string> } = {
     view: "summarize",
     labels: { summarize: "", history: "", settings: "" },
   };
   const headerReact = createRoot(headerRoot);
-  const summarizeReact = createRoot(summarizeRoot);
   const navReact = createRoot(navRoot);
 
   const renderHeader = (): void => {
@@ -44,18 +45,6 @@ export function mountPilot(
       </>,
     );
   };
-  const renderButton = (): void => {
-    summarizeReact.render(
-      <Button
-        id="summarize"
-        type="submit"
-        disabled={button.disabled}
-        className="h-auto rounded-full px-[1.1rem] py-[0.6rem] text-base leading-normal font-semibold hover:bg-primary disabled:pointer-events-auto disabled:opacity-60"
-      >
-        {button.label}
-      </Button>,
-    );
-  };
   const renderNav = (): void => {
     navReact.render(
       <TabBar
@@ -71,20 +60,11 @@ export function mountPilot(
   };
 
   renderHeader();
-  renderButton();
   renderNav();
   return {
     setHeader(title: string, hint: string): void {
       header = { title, hint };
       renderHeader();
-    },
-    setSummarizeLabel(label: string): void {
-      button = { ...button, label };
-      renderButton();
-    },
-    setSummarizeDisabled(disabled: boolean): void {
-      button = { ...button, disabled };
-      renderButton();
     },
     setNavLabels(labels: Record<TabView, string>): void {
       nav = { ...nav, labels };
@@ -114,6 +94,47 @@ export function mountLanguageMenu(
   return {
     setLanguage(code: string): void {
       value = code;
+      render();
+    },
+  };
+}
+
+export interface SummarizeHandle {
+  setLanguage(lang: string): void;
+  setLatest(entry: HistoryEntry | null): void;
+  setStatusMessage(text: string): void;
+}
+
+export function mountSummarize(
+  root: HTMLElement,
+  deps: SummarizeViewDeps,
+): SummarizeHandle {
+  let lang: string = DEFAULT_UI_LANGUAGE;
+  let latest: HistoryEntry | null = null;
+  let statusSignal: StatusSignal | null = null;
+  const react = createRoot(root);
+  const render = (): void => {
+    react.render(
+      <SummarizeView
+        lang={lang}
+        latest={latest}
+        statusSignal={statusSignal}
+        {...deps}
+      />,
+    );
+  };
+  render();
+  return {
+    setLanguage(next: string): void {
+      lang = next;
+      render();
+    },
+    setLatest(entry: HistoryEntry | null): void {
+      latest = entry;
+      render();
+    },
+    setStatusMessage(text: string): void {
+      statusSignal = { text, seq: (statusSignal?.seq ?? 0) + 1 };
       render();
     },
   };

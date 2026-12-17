@@ -1,12 +1,20 @@
-// UI controller: URL -> transcript (NoteGPT) -> summary (Gemini) using only
+// UI controller: URL -> transcript (NoteGPT) -> summary using only
 // core/ logic. Kept free of DOM so it is unit-testable with a fake
 // HttpClient. User-facing error messages come from the i18n catalogs and
 // follow the single language preference (settings.outputLanguage), which
 // drives both the summary language and the UI language.
+//
+// The summary itself comes from the core's dual path
+// (core/summarize.ts): a single pass under ~4.000 words, the
+// hierarchical path above it. The Decisions judges are composed by
+// default from the Gemini key (block judge + output judge, like the
+// bot's compose_judge): they advise, never block, and every verdict
+// and call count lands in the log.
 
-import { callGemini } from "../core/gemini";
+import { createBlockJudge, createOutputJudge } from "../core/decisions";
 import type { HttpClient } from "../core/http";
 import { NoteGptClient } from "../core/notegpt";
+import { summarizeTranscript } from "../core/summarize";
 import {
   NoteGptTranscriptProvider,
   extractVideoId,
@@ -99,6 +107,7 @@ export async function summarizeVideo(
   if (!settings.geminiApiKey.trim()) {
     throw new SummarizeError("credentials", t("ui.error.missingGeminiKey", lang));
   }
+  const apiKey = settings.geminiApiKey.trim();
   const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
   deps.onStage?.("transcript");
@@ -128,8 +137,15 @@ export async function summarizeVideo(
   deps.onStage?.("summary");
   let summary: string;
   try {
-    summary = await callGemini(http, transcript, videoUrl, settings.geminiApiKey.trim(), {
-      outputLanguage: settings.outputLanguage || "es",
+    summary = await summarizeTranscript(http, transcript, videoUrl, apiKey, {
+      outputLanguage: lang,
+      judgeBlock: createBlockJudge(http, apiKey, {
+        log: (message) => console.info(message),
+      }),
+      judgeOutput: createOutputJudge(http, apiKey, {
+        log: (message) => console.info(message),
+      }),
+      log: (message) => console.info(message),
     });
   } catch (e) {
     throw new SummarizeError(
