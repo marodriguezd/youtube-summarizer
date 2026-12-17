@@ -82,6 +82,35 @@ export async function callGemini(
   );
 }
 
+export interface GenerateTextOptions {
+  maxOutputTokens?: number;
+  sleep?: (seconds: number) => Promise<void>;
+  log?: (message: string) => void;
+}
+
+/**
+ * Una generación con un prompt ya construido contra un modelo, con los
+ * reintentos HTTP de la casa y sin bucle de verificación. La usa la vía
+ * jerárquica para los resúmenes de bloque; el resumen final sigue
+ * pasando por callGemini y su verificador.
+ */
+export async function generateText(
+  http: HttpClient,
+  model: string,
+  promptText: string,
+  apiKey: string,
+  options: GenerateTextOptions = {},
+): Promise<string> {
+  const sleep = options.sleep ?? realSleep;
+  const log = options.log ?? (() => undefined);
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const payload = {
+    contents: [{ parts: [{ text: promptText }] }],
+    generationConfig: { temperature: 0.2, maxOutputTokens: options.maxOutputTokens ?? 2048 },
+  };
+  return requestWithRetries(http, url, payload, apiKey, model, "", sleep, log);
+}
+
 export async function callGeminiSingleModel(
   http: HttpClient,
   model: string,
