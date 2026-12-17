@@ -1,3 +1,4 @@
+import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 // One Vite build feeds all three shells: the plain web build, Tauri's
@@ -7,6 +8,7 @@ import { defineConfig } from "vite";
 // build sets VITE_BASE=/youtube-summarizer/; the shells keep the default
 // "/" (their webviews serve the app from the root).
 export default defineConfig({
+  plugins: [react()],
   base: process.env.VITE_BASE ?? "/",
   clearScreen: false,
   server: {
