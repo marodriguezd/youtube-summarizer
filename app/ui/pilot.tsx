@@ -1,6 +1,10 @@
 import { createRoot } from "react-dom/client";
 import { ChartColumn } from "lucide-react";
 
+import {
+  HistoryView,
+  type HistoryViewDeps,
+} from "@/components/history-view";
 import { LanguageMenu } from "@/components/language-menu";
 import {
   SummarizeView,
@@ -94,6 +98,34 @@ export function mountLanguageMenu(
   return {
     setLanguage(code: string): void {
       value = code;
+      render();
+    },
+  };
+}
+
+export interface HistoryHandle {
+  setLanguage(lang: string): void;
+  setEntries(entries: HistoryEntry[]): void;
+}
+
+export function mountHistory(
+  root: HTMLElement,
+  deps: HistoryViewDeps,
+): HistoryHandle {
+  let lang: string = DEFAULT_UI_LANGUAGE;
+  let entries: HistoryEntry[] = [];
+  const react = createRoot(root);
+  const render = (): void => {
+    react.render(<HistoryView lang={lang} entries={entries} {...deps} />);
+  };
+  render();
+  return {
+    setLanguage(next: string): void {
+      lang = next;
+      render();
+    },
+    setEntries(next: HistoryEntry[]): void {
+      entries = next;
       render();
     },
   };

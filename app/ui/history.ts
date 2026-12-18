@@ -90,19 +90,20 @@ interface PlainStore {
   set(value: string): Promise<void>;
 }
 
-function createPlainBackedHistoryStore(plain: PlainStore): HistoryStore {
-  async function persist(list: HistoryEntry[]): Promise<void> {
+/** Un HistoryStore sobre un almacén plano de una sola clave JSON. */
+export function createPlainBackedHistoryStore(plain: PlainStore): HistoryStore {
+  const load = async (): Promise<HistoryEntry[]> =>
+    parseHistory(await plain.get());
+  const persist = async (list: HistoryEntry[]): Promise<void> => {
     await plain.set(JSON.stringify(list));
-  }
+  };
   return {
-    async load() {
-      return parseHistory(await plain.get());
-    },
+    load,
     async add(entry) {
-      await persist(addToHistory(await this.load(), entry));
+      await persist(addToHistory(await load(), entry));
     },
     async remove(id) {
-      await persist(removeFromHistory(await this.load(), id));
+      await persist(removeFromHistory(await load(), id));
     },
     async clear() {
       await persist([]);
@@ -110,18 +111,13 @@ function createPlainBackedHistoryStore(plain: PlainStore): HistoryStore {
   };
 }
 
-class SessionStorageHistoryStore implements HistoryStore {
-  private readonly plain: PlainStore = {
+function createSessionHistoryStore(): HistoryStore {
+  return createPlainBackedHistoryStore({
     get: async () => sessionStorage.getItem(HISTORY_KEY),
     set: async (value) => {
       sessionStorage.setItem(HISTORY_KEY, value);
     },
-  };
-  private readonly inner = createPlainBackedHistoryStore(this.plain);
-  load = () => this.inner.load();
-  add = (entry: HistoryEntry) => this.inner.add(entry);
-  remove = (id: string) => this.inner.remove(id);
-  clear = () => this.inner.clear();
+  });
 }
 
 async function createTauriHistoryStore(): Promise<HistoryStore> {
@@ -146,5 +142,5 @@ export async function createHistoryStore(): Promise<HistoryStore> {
   if (isTauriRuntime()) return createTauriHistoryStore();
   const { Capacitor } = await import("@capacitor/core");
   if (Capacitor.isNativePlatform()) return createCapacitorHistoryStore();
-  return new SessionStorageHistoryStore();
+  return createSessionHistoryStore();
 }

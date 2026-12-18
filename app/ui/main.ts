@@ -12,7 +12,6 @@
 
 import "./tailwind.css";
 
-import { toWhatsAppFormat } from "../core/whatsapp";
 import { tapHaptic } from "./haptics";
 import {
   createHistoryStore,
@@ -22,9 +21,11 @@ import {
 import { createHttpClient } from "./http";
 import { normalizeUiLanguage, t } from "./i18n";
 import {
+  mountHistory,
   mountLanguageMenu,
   mountPilot,
   mountSummarize,
+  type HistoryHandle,
   type LanguageMenuHandle,
   type PilotHandle,
   type SummarizeHandle,
@@ -44,7 +45,6 @@ let languageChoice: string = DEFAULT_SETTINGS.outputLanguage;
 
 let historyStore: HistoryStore | null = null;
 let historyEntries: HistoryEntry[] = [];
-let openHistoryId: string | null = null;
 
 function currentLang(): string {
   return normalizeUiLanguage(settings.outputLanguage);
@@ -99,17 +99,36 @@ const summarize: SummarizeHandle = mountSummarize(
     },
   },
 );
+// La vista Historial entera vive en React
+// (components/history-view.tsx); main.ts le empuja el idioma y las
+// entradas, y ejecuta el borrado y el vaciado contra el almacén.
+const history: HistoryHandle = mountHistory(
+  el<HTMLElement>("pilot-history-view"),
+  {
+    onRemove: (id) => {
+      if (!historyStore) return;
+      void historyStore.remove(id).then(() => {
+        historyEntries = historyEntries.filter((e) => e.id !== id);
+        pushHistory();
+      });
+    },
+    onClear: () => {
+      if (!historyStore) return;
+      void historyStore.clear().then(() => {
+        historyEntries = [];
+        pushHistory();
+      });
+    },
+    notifyStatus: (text) => setStatus(text),
+    onHaptic: () => {
+      void tapHaptic();
+    },
+  },
+);
 const settingsForm = el<HTMLFormElement>("settings-form");
 const ngEmailInput = el<HTMLInputElement>("ng-email");
 const ngPasswordInput = el<HTMLInputElement>("ng-password");
 const geminiKeyInput = el<HTMLInputElement>("gemini-key");
-const historyListEl = el<HTMLUListElement>("history-list");
-const historyEmptyEl = el<HTMLParagraphElement>("history-empty");
-const historyClearButton = el<HTMLButtonElement>("history-clear");
-const historyListWrap = el<HTMLElement>("history-list-wrap");
-const historyDetailEl = el<HTMLElement>("history-detail");
-const historyDetailMeta = el<HTMLParagraphElement>("history-detail-meta");
-const historyDetailText = el<HTMLPreElement>("history-detail-text");
 
 // --- Barra flotante: el componente React (components/tab-bar.tsx)
 // gobierna los destinos; aquí solo se conmutan las vistas. ---
@@ -160,18 +179,7 @@ function applyLanguage(): void {
     history: plainText("ui.navHistory"),
     settings: plainText("ui.navSettings"),
   });
-  historyEmptyEl.textContent = t("ui.historyEmpty", lang);
-  historyClearButton.textContent = t("ui.historyClear", lang);
-  el<HTMLButtonElement>("history-back").textContent = t("ui.back", lang);
-  el<HTMLButtonElement>("history-copy").textContent = t("ui.copy", lang);
-  el<HTMLButtonElement>("history-copy-whatsapp").textContent = t(
-    "ui.copyWhatsApp",
-    lang,
-  );
-  el<HTMLButtonElement>("history-delete").textContent = t(
-    "ui.historyDelete",
-    lang,
-  );
+  history.setLanguage(lang);
   el("group-credentials-label").textContent = t(
     "ui.settingsGroupCredentials",
     lang,
@@ -190,7 +198,7 @@ function applyLanguage(): void {
   );
   el("settings-hint").textContent = t("ui.settingsHint", lang);
   refreshLanguageMenu();
-  renderHistory();
+  pushHistory();
 }
 
 function fillSettingsForm(): void {
@@ -222,56 +230,12 @@ function setError(text: string): void {
   summarize.setStatusMessage(text);
 }
 
-async function copyText(text: string, statusKey: string): Promise<void> {
-  const lang = currentLang();
-  try {
-    await navigator.clipboard.writeText(text);
-    setStatus(t(statusKey, lang));
-  } catch {
-    // WebViews without clipboard permission: fall back to manual selection.
-    const range = document.createRange();
-    range.selectNodeContents(historyDetailText);
-    const selection = window.getSelection();
-    selection?.removeAllRanges();
-    selection?.addRange(range);
-    setStatus(t("ui.copyFallback", lang));
-  }
-}
+// --- Historial (D2): la vista React pinta la lista y el detalle;
+// aquí viven las entradas y su almacén. ---
 
-// --- Historial (D2). ---
-
-function entryTitle(entry: HistoryEntry): string {
-  const first = entry.summary.split("\n").find((line) => line.trim()) ?? "";
-  return first.replace(/\*\*/g, "").trim() || entry.url;
-}
-
-function renderHistory(): void {
-  const lang = currentLang();
-  historyListEl.replaceChildren();
-  historyEmptyEl.hidden = historyEntries.length > 0;
-  historyClearButton.hidden = historyEntries.length === 0;
-  for (const entry of historyEntries) {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = "history-item";
-    const title = document.createElement("span");
-    title.className = "h-title";
-    title.textContent = entryTitle(entry);
-    const meta = document.createElement("span");
-    meta.className = "h-meta";
-    meta.textContent = new Date(entry.createdAt).toLocaleString(lang);
-    item.append(title, meta);
-    item.addEventListener("click", () => {
-      void tapHaptic();
-      openHistoryDetail(entry.id);
-    });
-    const li = document.createElement("li");
-    li.append(item);
-    historyListEl.append(li);
-  }
-  if (openHistoryId && !historyEntries.some((e) => e.id === openHistoryId)) {
-    closeHistoryDetail();
-  }
+/** Empuja las entradas a la vista y el último resumen a Resumir. */
+function pushHistory(): void {
+  history.setEntries(historyEntries);
   // La tarjeta «último resumen» de la vista Resumir se alimenta de
   // la entrada más reciente, si la hay.
   summarize.setLatest(historyEntries[0] ?? null);
@@ -286,31 +250,9 @@ function saveToHistory(entry: HistoryEntry): void {
     .add(entry)
     .then(async () => {
       if (historyStore) historyEntries = await historyStore.load();
-      renderHistory();
+      pushHistory();
     })
     .catch((e: unknown) => console.warn("historial no guardado:", e));
-}
-
-function openHistoryDetail(id: string): void {
-  const entry = historyEntries.find((e) => e.id === id);
-  if (!entry) return;
-  openHistoryId = id;
-  const lang = currentLang();
-  historyDetailMeta.textContent =
-    `${new Date(entry.createdAt).toLocaleString(lang)} · ${entry.url}`;
-  historyDetailText.textContent = entry.summary;
-  historyListWrap.hidden = true;
-  historyDetailEl.hidden = false;
-}
-
-function closeHistoryDetail(): void {
-  openHistoryId = null;
-  historyDetailEl.hidden = true;
-  historyListWrap.hidden = false;
-}
-
-function openEntry(): HistoryEntry | undefined {
-  return historyEntries.find((e) => e.id === openHistoryId);
 }
 
 function persistSettings(announce = false): void {
@@ -340,50 +282,6 @@ async function init(): Promise<void> {
     settings = readSettingsForm();
     applyLanguage();
     persistSettings(true);
-  });
-
-  historyClearButton.addEventListener("click", () => {
-    void tapHaptic();
-    if (!historyStore) return;
-    if (!window.confirm(t("ui.historyClearConfirm", currentLang()))) return;
-    void historyStore.clear().then(() => {
-      historyEntries = [];
-      closeHistoryDetail();
-      renderHistory();
-    });
-  });
-
-  el<HTMLButtonElement>("history-back").addEventListener("click", () => {
-    void tapHaptic();
-    closeHistoryDetail();
-  });
-
-  el<HTMLButtonElement>("history-copy").addEventListener("click", () => {
-    void tapHaptic();
-    const entry = openEntry();
-    if (entry) void copyText(entry.summary, "ui.copied");
-  });
-
-  el<HTMLButtonElement>("history-copy-whatsapp").addEventListener(
-    "click",
-    () => {
-      void tapHaptic();
-      const entry = openEntry();
-      if (entry) {
-        void copyText(toWhatsAppFormat(entry.summary), "ui.copiedWhatsApp");
-      }
-    },
-  );
-
-  el<HTMLButtonElement>("history-delete").addEventListener("click", () => {
-    void tapHaptic();
-    const entry = openEntry();
-    if (!entry || !historyStore) return;
-    void historyStore.remove(entry.id).then(() => {
-      historyEntries = historyEntries.filter((e) => e.id !== entry.id);
-      closeHistoryDetail();
-      renderHistory();
-    });
   });
 }
 

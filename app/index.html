@@ -24,28 +24,11 @@
         <div id="pilot-summarize-view" class="contents"></div>
       </section>
 
-      <!-- Vista Historial (D2): resúmenes guardados en local. La lista
-           y el detalle los pinta ui/main.ts. -->
+      <!-- Vista Historial (D2): resúmenes guardados en local. La
+           renderiza React entera (components/history-view.tsx) y la
+           gobierna ui/main.ts vía ui/pilot.tsx (mountHistory). -->
       <section class="view" id="view-history" hidden>
-        <div id="history-list-wrap">
-          <p id="history-empty" class="hint"></p>
-          <ul id="history-list"></ul>
-          <button id="history-clear" class="tonal" type="button"></button>
-        </div>
-        <div id="history-detail" hidden>
-          <div class="row copy-row">
-            <button id="history-back" class="tonal" type="button"></button>
-            <button id="history-copy" class="tonal" type="button"></button>
-            <button
-              id="history-copy-whatsapp"
-              class="tonal"
-              type="button"
-            ></button>
-            <button id="history-delete" class="tonal" type="button"></button>
-          </div>
-          <p id="history-detail-meta" class="hint"></p>
-          <pre id="history-detail-text"></pre>
-        </div>
+        <div id="pilot-history-view" class="contents"></div>
       </section>
 
       <!-- Vista Ajustes (D4): sustituye al <details> de la pasada
