@@ -48,7 +48,12 @@ describe("language menu — house component wiring", () => {
     expect(main).not.toContain('"language-button"');
     expect(main).not.toContain('"language-menu"');
     expect(main).not.toContain('"language-indicator"');
-    expect(main).toContain("mountLanguageMenu");
+    // Desde la P6 el menú vive dentro de la vista Ajustes (React):
+    // main.ts monta la vista y esta renderiza el menú de la casa.
+    expect(main).toContain("mountSettings");
+    expect(source("../components/settings-view.tsx")).toContain(
+      "LanguageMenu",
+    );
   });
 
   it("the app header wears a lucide icon instead of the catalog emoji", () => {

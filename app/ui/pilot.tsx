@@ -5,7 +5,10 @@ import {
   HistoryView,
   type HistoryViewDeps,
 } from "@/components/history-view";
-import { LanguageMenu } from "@/components/language-menu";
+import {
+  SettingsView,
+  type SettingsViewDeps,
+} from "@/components/settings-view";
 import {
   SummarizeView,
   type StatusSignal,
@@ -14,6 +17,7 @@ import {
 import { TabBar, type TabView } from "@/components/tab-bar";
 import type { HistoryEntry } from "@/ui/history";
 import { DEFAULT_UI_LANGUAGE } from "@/ui/i18n";
+import { DEFAULT_SETTINGS, type AppSettings } from "@/ui/settings";
 
 export interface PilotHandle {
   setHeader(title: string, hint: string): void;
@@ -77,28 +81,46 @@ export function mountPilot(
   };
 }
 
-export interface LanguageMenuHandle {
-  setLanguage(code: string): void;
+export interface SettingsHandle {
+  setLanguage(lang: string): void;
+  setSettings(settings: AppSettings): void;
+  /** El formulario vivo, tal como lo dejó el usuario (sin plegar). */
+  readForm(): AppSettings;
 }
 
-export function mountLanguageMenu(
+export function mountSettings(
   root: HTMLElement,
-  initial: string,
-  onSelect: (code: string) => void,
-  onToggle: () => void,
-): LanguageMenuHandle {
-  let value = initial;
+  deps: SettingsViewDeps,
+): SettingsHandle {
+  let lang: string = DEFAULT_UI_LANGUAGE;
+  let pushed: AppSettings = { ...DEFAULT_SETTINGS };
+  const formRef: { current: AppSettings } = {
+    current: { ...DEFAULT_SETTINGS },
+  };
   const react = createRoot(root);
   const render = (): void => {
     react.render(
-      <LanguageMenu value={value} onSelect={onSelect} onToggle={onToggle} />,
+      <SettingsView
+        lang={lang}
+        settings={pushed}
+        formRef={formRef}
+        {...deps}
+      />,
     );
   };
   render();
   return {
-    setLanguage(code: string): void {
-      value = code;
+    setLanguage(next: string): void {
+      lang = next;
       render();
+    },
+    setSettings(next: AppSettings): void {
+      pushed = next;
+      formRef.current = next;
+      render();
+    },
+    readForm(): AppSettings {
+      return formRef.current;
     },
   };
 }
