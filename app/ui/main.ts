@@ -8,7 +8,7 @@
 // cristal con tres destinos (Resumir / Historial / Ajustes) e
 // indicador viajero con muelle, al estilo de Project Mountain;
 // historial local de resúmenes; copia en formato WhatsApp además de
-// la de Discord; paleta verde Mountain en ui/style.css.
+// la de Discord; paleta Verdigrís en ui/tailwind.css (@theme).
 
 import "./tailwind.css";
 
@@ -141,7 +141,10 @@ let currentView: ViewName = "summarize";
 function showView(name: ViewName): void {
   currentView = name;
   for (const view of VIEW_NAMES) {
-    el<HTMLElement>(`view-${view}`).hidden = view !== name;
+    el<HTMLElement>(`view-${view}`).classList.toggle(
+      "hidden",
+      view !== name,
+    );
   }
 }
 

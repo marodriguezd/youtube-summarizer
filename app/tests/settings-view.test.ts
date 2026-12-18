@@ -2,9 +2,10 @@
 // new stack — the store is recreated over the same platform layer
 // with the same key and formats, the view is a house React component
 // hosting the house language menu, and no vanilla settings DOM
-// survives in main.ts, index.html or style.css.
+// survives in main.ts or index.html (the legacy stylesheet itself
+// is gone since P7.1).
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const source = (path: string): string =>
@@ -51,10 +52,9 @@ describe("settings view — new stack", () => {
     expect(html).not.toContain("pilot-language");
   });
 
-  it("style.css drops the vanilla settings group rules", () => {
-    const css = source("ui/style.css");
-    for (const gone of [".group", "#settings-form"]) {
-      expect(css, `style.css: ${gone}`).not.toContain(gone);
-    }
+  it("style.css is gone: no legacy stylesheet survives", () => {
+    expect(existsSync(new URL("../ui/style.css", import.meta.url))).toBe(
+      false,
+    );
   });
 });

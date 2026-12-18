@@ -40,14 +40,20 @@ export function mountPilot(
   const renderHeader = (): void => {
     headerReact.render(
       <>
-        <h1 id="app-title" className="flex items-center gap-2">
+        <h1
+          id="app-title"
+          className="mx-auto flex max-w-[44rem] items-center gap-2 text-[1.4rem]"
+        >
           <ChartColumn
             className="size-6 shrink-0 text-primary"
             aria-hidden="true"
           />
           {header.title}
         </h1>
-        <p className="hint" id="app-hint">
+        <p
+          id="app-hint"
+          className="mx-auto mt-1 max-w-[44rem] text-[0.9rem] text-muted-foreground"
+        >
           {header.hint}
         </p>
       </>,

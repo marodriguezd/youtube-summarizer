@@ -195,7 +195,7 @@ export function SummarizeView({
               />
             )}
             <div className="flex min-w-0 flex-col items-start gap-1.5">
-              <h2>{t("ui.resultTitle", lang)}</h2>
+              <h2 className="text-[1.1rem]">{t("ui.resultTitle", lang)}</h2>
               <p className="m-0 font-semibold">
                 {summaryTitle(result.summary, result.videoUrl)}
               </p>

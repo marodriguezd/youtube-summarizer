@@ -2,9 +2,10 @@
 // on the new stack — the controller summarises through the core's
 // dual path with the Decisions judges composed by default, the view
 // is a house React component, and no vanilla summarize DOM survives
-// in main.ts, index.html or style.css.
+// in main.ts or index.html (the legacy stylesheet itself is gone
+// since P7.1).
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { badgeVariants } from "../components/ui/badge";
 
@@ -30,7 +31,7 @@ describe("summarize view — new stack", () => {
     expect(controller).not.toContain("callGemini(");
   });
 
-  it("no vanilla summarize DOM survives in main.ts, index.html or style.css", () => {
+  it("no vanilla summarize DOM survives in main.ts or index.html, and style.css is gone", () => {
     const main = source("ui/main.ts");
     expect(main).toContain("mountSummarize");
     for (const gone of [
@@ -45,9 +46,8 @@ describe("summarize view — new stack", () => {
     const html = source("index.html");
     expect(html).toContain("pilot-summarize-view");
     expect(html).not.toContain("summarize-form");
-    const css = source("ui/style.css");
-    for (const gone of [".loader", "#char-count", "#status", ".status-row"]) {
-      expect(css, `style.css: ${gone}`).not.toContain(gone);
-    }
+    expect(existsSync(new URL("../ui/style.css", import.meta.url))).toBe(
+      false,
+    );
   });
 });
