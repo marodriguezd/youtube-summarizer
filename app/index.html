@@ -9,41 +9,33 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="180x180" href="/favicon.png" />
     <title>YouTube Summarizer</title>
-    <!-- style.css entra por ui/tailwind.css, en la capa `legacy`. -->
   </head>
   <body>
     <!-- Los textos visibles los pone ui/main.ts desde el catálogo i18n
-         (applyLanguage): el HTML no duplica cadenas en ningún idioma. -->
-    <header class="app-header">
-      <!-- El título y la pista los renderiza React (ui/pilot.tsx). -->
+         (applyLanguage): el HTML no duplica cadenas en ningún idioma.
+         Todo lo visible lo renderiza React (ui/pilot.tsx monta la
+         cabecera, las tres vistas y la barra). -->
+    <header
+      class="px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3"
+    >
       <div id="pilot-header" class="contents"></div>
     </header>
-    <main>
-      <!-- Vista Resumir: la renderiza React entera
-           (components/summarize-view.tsx) y la gobierna ui/main.ts
-           vía ui/pilot.tsx (mountSummarize). -->
-      <section class="view" id="view-summarize">
+    <main
+      class="mx-auto max-w-[44rem] pt-4 pr-[calc(1rem+env(safe-area-inset-right))] pb-[calc(7rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))]"
+    >
+      <section class="view flex flex-col gap-3" id="view-summarize">
         <div id="pilot-summarize-view" class="contents"></div>
       </section>
 
-      <!-- Vista Historial (D2): resúmenes guardados en local. La
-           renderiza React entera (components/history-view.tsx) y la
-           gobierna ui/main.ts vía ui/pilot.tsx (mountHistory). -->
-      <section class="view" id="view-history" hidden>
+      <section class="view flex flex-col gap-3 hidden" id="view-history">
         <div id="pilot-history-view" class="contents"></div>
       </section>
 
-      <!-- Vista Ajustes: la renderiza React entera
-           (components/settings-view.tsx, con el menú de idioma de
-           la casa dentro) y la gobierna ui/main.ts vía ui/pilot.tsx
-           (mountSettings). -->
-      <section class="view" id="view-settings" hidden>
+      <section class="view flex flex-col gap-3 hidden" id="view-settings">
         <div id="pilot-settings-view" class="contents"></div>
       </section>
     </main>
 
-    <!-- La barra flotante la renderiza React (components/tab-bar.tsx)
-         y la gobierna ui/main.ts vía ui/pilot.tsx. -->
     <div id="pilot-nav" class="contents"></div>
     <script type="module" src="/ui/main.ts"></script>
   </body>

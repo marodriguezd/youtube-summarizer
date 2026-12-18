@@ -1,7 +1,7 @@
-# app/ — Core TypeScript + carcasas (fases 1 y 2)
+# app/ — Core TypeScript + UI React + carcasas
 
-La mini-app de youtube-summarizer: **una sola UI web** (Vite + TypeScript
-vanilla) y **dos carcasas** — Tauri v2 para escritorio (Windows/macOS/Linux)
+La mini-app de youtube-summarizer: **una sola UI web** (Vite + React 19 +
+Tailwind 4 + shadcn/Radix) y **dos carcasas** — Tauri v2 para escritorio (Windows/macOS/Linux)
 y Capacitor para Android — sobre el core TypeScript que porta la lógica
 canónica Python de `src/`. El bot Python no se toca: la app es otro cliente
 de la misma lógica, y la conformidad entre ambos motores la fuerzan las
@@ -13,8 +13,8 @@ Identidad en ambas carcasas: `com.marodriguezd.youtubesummarizer`.
 | Ruta | Contenido |
 |---|---|
 | `core/` | Lógica pura TS (fase 1): prompt, verify, Gemini, NoteGPT, interfaz `HttpClient`. Sin UI ni plataforma. |
-| `ui/` | La página: `main.ts` (DOM), `controller.ts` (flujo URL → transcripción → resumen, testeable sin DOM), `settings.ts` (ajustes tras la interfaz `SettingsStore`), `http.ts` (HTTP nativo por carcasa), `style.css`. |
-| `index.html` | La única página: URL, botón, resultado con contador de caracteres e indicador de banda 1780-1980, copiar para Discord, y ajustes (NoteGPT, clave Gemini, idioma de salida). |
+| `ui/` | El arranque y los servicios de la página: `main.ts` + `pilot.tsx` (bootstrap React mínimo: montan cabecera, vistas y barra, y gobiernan navegación e idioma), `controller.ts` (flujo URL → transcripción → resumen, testeable sin DOM), `settings.ts` (ajustes tras la interfaz `SettingsStore`), `http.ts` (HTTP nativo por carcasa), `tailwind.css` (Tailwind 4 + tema Verdigrís en `@theme`; sin CSS vanilla desde P7.1). Las vistas viven en `components/`. |
+| `index.html` | La única página: cáscara mínima — cabecera, las tres vistas React (Resumir, Historial, Ajustes) y la barra flotante — que monta `ui/pilot.tsx`. |
 | `src-tauri/` | Carcasa Tauri v2: `tauri-plugin-http` implementa el `HttpClient` del core y `tauri-plugin-store` los ajustes. |
 | `android/` | Proyecto Android de Capacitor 9 (generado): `CapacitorHttp` como `HttpClient`, `@capacitor/preferences` para ajustes, **splits por ABI** en `app/build.gradle`. |
 | `tests/` | Vitest: conformidad del core + flujo Gemini + NoteGPT + controlador de la UI con un `HttpClient` falso. |
