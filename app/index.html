@@ -31,44 +31,12 @@
         <div id="pilot-history-view" class="contents"></div>
       </section>
 
-      <!-- Vista Ajustes (D4): sustituye al <details> de la pasada
-           anterior; mismos grupos y campos. -->
+      <!-- Vista Ajustes: la renderiza React entera
+           (components/settings-view.tsx, con el menú de idioma de
+           la casa dentro) y la gobierna ui/main.ts vía ui/pilot.tsx
+           (mountSettings). -->
       <section class="view" id="view-settings" hidden>
-        <form id="settings-form">
-          <fieldset class="group">
-            <legend id="group-credentials-label"></legend>
-            <div class="field">
-              <label for="ng-email" id="ng-email-label"></label>
-              <input id="ng-email" type="email" autocomplete="username" />
-            </div>
-            <div class="field">
-              <label for="ng-password" id="ng-password-label"></label>
-              <input
-                id="ng-password"
-                type="password"
-                autocomplete="current-password"
-              />
-            </div>
-            <div class="field">
-              <label for="gemini-key" id="gemini-key-label"></label>
-              <input id="gemini-key" type="password" autocomplete="off" />
-            </div>
-          </fieldset>
-
-          <fieldset class="group">
-            <legend id="group-preferences-label"></legend>
-            <div class="field">
-              <span class="field-label" id="language-label"></span>
-              <!-- El menú de idioma lo renderiza React
-                   (components/language-menu.tsx) y lo gobierna
-                   ui/main.ts vía ui/pilot.tsx. -->
-              <div id="pilot-language" class="mt-1"></div>
-            </div>
-          </fieldset>
-
-          <button id="save-settings" class="primary" type="submit"></button>
-          <p class="hint" id="settings-hint"></p>
-        </form>
+        <div id="pilot-settings-view" class="contents"></div>
       </section>
     </main>
 

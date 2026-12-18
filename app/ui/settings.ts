@@ -46,7 +46,7 @@ export interface SettingsStore {
   save(settings: AppSettings): Promise<void>;
 }
 
-const STORAGE_KEY = "youtube-summarizer.settings";
+export const STORAGE_KEY = "youtube-summarizer.settings";
 
 export function parseSettings(raw: string | null | undefined): AppSettings {
   if (!raw) return { ...DEFAULT_SETTINGS };
@@ -71,15 +71,6 @@ export function parseSettings(raw: string | null | undefined): AppSettings {
 
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-}
-
-class SessionStorageSettingsStore implements SettingsStore {
-  async load(): Promise<AppSettings> {
-    return parseSettings(sessionStorage.getItem(STORAGE_KEY));
-  }
-  async save(settings: AppSettings): Promise<void> {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-  }
 }
 
 /**
@@ -170,6 +161,29 @@ export function createVaultBackedStore(
   };
 }
 
+interface SessionBacking {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/**
+ * The web store: the full settings JSON in sessionStorage under
+ * STORAGE_KEY — session-only by design (see the header), so the
+ * secrets travel inside the JSON here and nowhere else.
+ */
+export function createSessionSettingsStore(
+  backing: SessionBacking = sessionStorage,
+): SettingsStore {
+  return {
+    async load(): Promise<AppSettings> {
+      return parseSettings(backing.getItem(STORAGE_KEY));
+    },
+    async save(settings: AppSettings): Promise<void> {
+      backing.setItem(STORAGE_KEY, JSON.stringify(settings));
+    },
+  };
+}
+
 async function createTauriVault(): Promise<SecretsVault> {
   const { invoke } = await import("@tauri-apps/api/core");
   return {
@@ -217,5 +231,5 @@ export async function createSettingsStore(): Promise<SettingsStore> {
   if (isTauriRuntime()) return createTauriSettingsStore();
   const { Capacitor } = await import("@capacitor/core");
   if (Capacitor.isNativePlatform()) return createCapacitorSettingsStore();
-  return new SessionStorageSettingsStore();
+  return createSessionSettingsStore();
 }

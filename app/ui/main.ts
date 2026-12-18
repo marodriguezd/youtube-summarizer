@@ -22,12 +22,12 @@ import { createHttpClient } from "./http";
 import { normalizeUiLanguage, t } from "./i18n";
 import {
   mountHistory,
-  mountLanguageMenu,
   mountPilot,
+  mountSettings,
   mountSummarize,
   type HistoryHandle,
-  type LanguageMenuHandle,
   type PilotHandle,
+  type SettingsHandle,
   type SummarizeHandle,
 } from "./pilot";
 import {
@@ -40,8 +40,6 @@ import type { TabView } from "../components/tab-bar";
 
 let store: SettingsStore | null = null;
 let settings: AppSettings = { ...DEFAULT_SETTINGS };
-/** Language chosen in the menu; readSettingsForm() folds it into settings. */
-let languageChoice: string = DEFAULT_SETTINGS.outputLanguage;
 
 let historyStore: HistoryStore | null = null;
 let historyEntries: HistoryEntry[] = [];
@@ -66,14 +64,22 @@ const pilot: PilotHandle = mountPilot(
     showView(view);
   },
 );
-// El menú de idioma también vive en React (components/language-menu.tsx);
-// aquí solo se aplica la elección, con la háptica al pulsar el botón.
-const languageMenu: LanguageMenuHandle = mountLanguageMenu(
-  el<HTMLElement>("pilot-language"),
-  languageChoice,
-  (code) => selectLanguage(code),
-  () => {
-    void tapHaptic();
+// La vista Ajustes entera vive en React
+// (components/settings-view.tsx, con el menú de idioma de la casa
+// dentro); main.ts le empuja el idioma y los ajustes cargados, lee
+// su formulario vivo y ejecuta el guardado contra el almacén.
+const settingsView: SettingsHandle = mountSettings(
+  el<HTMLElement>("pilot-settings-view"),
+  {
+    onSave: () => {
+      settings = readSettingsForm();
+      applyLanguage();
+      persistSettings(true);
+    },
+    onLanguageSelect: (code) => selectLanguage(code),
+    onHaptic: () => {
+      void tapHaptic();
+    },
   },
 );
 // La vista Resumir entera vive en React
@@ -125,11 +131,6 @@ const history: HistoryHandle = mountHistory(
     },
   },
 );
-const settingsForm = el<HTMLFormElement>("settings-form");
-const ngEmailInput = el<HTMLInputElement>("ng-email");
-const ngPasswordInput = el<HTMLInputElement>("ng-password");
-const geminiKeyInput = el<HTMLInputElement>("gemini-key");
-
 // --- Barra flotante: el componente React (components/tab-bar.tsx)
 // gobierna los destinos; aquí solo se conmutan las vistas. ---
 
@@ -144,19 +145,14 @@ function showView(name: ViewName): void {
   }
 }
 
-// --- Menú de idioma: el componente React gobierna el panel flotante
-// y su indicador viajero; aquí solo se aplica la elección (la misma
-// semántica de siempre: se pliega en los ajustes, se re-renderiza la
-// interfaz y se persiste al momento). ---
-
-function refreshLanguageMenu(): void {
-  languageMenu.setLanguage(languageChoice);
-}
+// --- Menú de idioma: vive dentro de la vista Ajustes (componente
+// React con su panel flotante y su indicador viajero); aquí solo se
+// aplica la elección (la misma semántica de siempre: se pliega en
+// los ajustes, se re-renderiza la interfaz y se persiste al
+// momento). ---
 
 function selectLanguage(code: string): void {
-  languageChoice = code;
-  refreshLanguageMenu();
-  settings = readSettingsForm();
+  settings = { ...readSettingsForm(), outputLanguage: code };
   applyLanguage();
   persistSettings();
 }
@@ -180,41 +176,18 @@ function applyLanguage(): void {
     settings: plainText("ui.navSettings"),
   });
   history.setLanguage(lang);
-  el("group-credentials-label").textContent = t(
-    "ui.settingsGroupCredentials",
-    lang,
-  );
-  el("group-preferences-label").textContent = t(
-    "ui.settingsGroupPreferences",
-    lang,
-  );
-  el("ng-email-label").textContent = t("ui.ngEmail", lang);
-  el("ng-password-label").textContent = t("ui.ngPassword", lang);
-  el("gemini-key-label").textContent = t("ui.geminiKey", lang);
-  el("language-label").textContent = t("ui.language", lang);
-  el<HTMLButtonElement>("save-settings").textContent = t(
-    "ui.saveSettings",
-    lang,
-  );
-  el("settings-hint").textContent = t("ui.settingsHint", lang);
-  refreshLanguageMenu();
+  settingsView.setLanguage(lang);
   pushHistory();
 }
 
-function fillSettingsForm(): void {
-  ngEmailInput.value = settings.ngEmail;
-  ngPasswordInput.value = settings.ngPassword;
-  geminiKeyInput.value = settings.geminiApiKey;
-  languageChoice = settings.outputLanguage;
-  refreshLanguageMenu();
-}
-
+/** Pliega el formulario vivo de Ajustes en unos AppSettings. */
 function readSettingsForm(): AppSettings {
+  const form = settingsView.readForm();
   return {
-    ngEmail: ngEmailInput.value.trim(),
-    ngPassword: ngPasswordInput.value,
-    geminiApiKey: geminiKeyInput.value.trim(),
-    outputLanguage: languageChoice || DEFAULT_SETTINGS.outputLanguage,
+    ngEmail: form.ngEmail.trim(),
+    ngPassword: form.ngPassword,
+    geminiApiKey: form.geminiApiKey.trim(),
+    outputLanguage: form.outputLanguage || DEFAULT_SETTINGS.outputLanguage,
   };
 }
 
@@ -272,17 +245,9 @@ async function init(): Promise<void> {
   settings = await store.load();
   historyStore = await createHistoryStore();
   historyEntries = await historyStore.load();
-  fillSettingsForm();
+  settingsView.setSettings(settings);
   applyLanguage();
   showView("summarize");
-
-  settingsForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    void tapHaptic();
-    settings = readSettingsForm();
-    applyLanguage();
-    persistSettings(true);
-  });
 }
 
 // Si el almacén falla al arrancar, la página lo dice (M-T3): antes
