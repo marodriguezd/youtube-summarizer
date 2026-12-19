@@ -29,6 +29,7 @@ import {
   type PilotHandle,
   type SettingsHandle,
   type SummarizeHandle,
+  type TabView,
 } from "./pilot";
 import {
   DEFAULT_SETTINGS,
@@ -36,7 +37,6 @@ import {
   type AppSettings,
   type SettingsStore,
 } from "./settings";
-import type { TabView } from "../components/tab-bar";
 
 let store: SettingsStore | null = null;
 let settings: AppSettings = { ...DEFAULT_SETTINGS };

@@ -1,10 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { Clapperboard, History, Settings, type LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
 
 import { springTo, type SpringHandle } from "@/ui/spring";
-
-export type TabView = "summarize" | "history" | "settings";
 
 export interface PillRect {
   x: number;
@@ -23,22 +21,22 @@ export function interpolatePill(
   };
 }
 
-const TABS: { view: TabView; Icon: LucideIcon }[] = [
-  { view: "summarize", Icon: Clapperboard },
-  { view: "history", Icon: History },
-  { view: "settings", Icon: Settings },
-];
+export interface TabBarItem {
+  id: string;
+  Icon: LucideIcon;
+  label: string;
+}
 
 export function TabBar({
+  items,
   value,
-  labels,
   onValueChange,
 }: {
-  value: TabView;
-  labels: Record<TabView, string>;
-  onValueChange: (view: TabView) => void;
+  items: readonly TabBarItem[];
+  value: string;
+  onValueChange: (id: string) => void;
 }) {
-  const triggers = useRef(new Map<TabView, HTMLButtonElement>());
+  const triggers = useRef(new Map<string, HTMLButtonElement>());
   const pill = useRef<HTMLSpanElement>(null);
   const rect = useRef<PillRect>({ x: 0, width: 0 });
   const spring = useRef<SpringHandle | null>(null);
@@ -53,8 +51,8 @@ export function TabBar({
     }
   };
 
-  const movePill = (view: TabView, animate: boolean): void => {
-    const trigger = triggers.current.get(view);
+  const movePill = (id: string, animate: boolean): void => {
+    const trigger = triggers.current.get(id);
     if (!trigger) return;
     const target: PillRect = {
       x: trigger.offsetLeft,
@@ -85,9 +83,8 @@ export function TabBar({
   }, []);
 
   const handleChange = (next: string): void => {
-    const view = next as TabView;
-    movePill(view, true);
-    onValueChange(view);
+    movePill(next, true);
+    onValueChange(next);
   };
 
   return (
@@ -102,18 +99,18 @@ export function TabBar({
             aria-hidden="true"
             className="absolute top-[0.35rem] bottom-[0.35rem] left-0 w-0 rounded-xl bg-accent will-change-[transform,width]"
           />
-          {TABS.map(({ view, Icon }) => (
+          {items.map(({ id, Icon, label }) => (
             <Tabs.Trigger
-              key={view}
-              value={view}
+              key={id}
+              value={id}
               ref={(el) => {
-                if (el) triggers.current.set(view, el);
-                else triggers.current.delete(view);
+                if (el) triggers.current.set(id, el);
+                else triggers.current.delete(id);
               }}
               className="relative z-10 flex flex-1 flex-col items-center gap-[0.15rem] rounded-xl bg-transparent px-1 py-[0.45rem] text-xs font-semibold text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:text-accent-foreground"
             >
               <Icon className="size-5" aria-hidden="true" />
-              {labels[view]}
+              {label}
             </Tabs.Trigger>
           ))}
         </Tabs.List>

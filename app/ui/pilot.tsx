@@ -1,5 +1,11 @@
 import { createRoot } from "react-dom/client";
-import { ChartColumn } from "lucide-react";
+import {
+  ChartColumn,
+  Clapperboard,
+  History,
+  Settings,
+  type LucideIcon,
+} from "lucide-react";
 
 import {
   HistoryView,
@@ -14,10 +20,18 @@ import {
   type StatusSignal,
   type SummarizeViewDeps,
 } from "@/components/summarize-view";
-import { TabBar, type TabView } from "@/components/tab-bar";
+import { TabBar } from "@/components/tab-bar";
 import type { HistoryEntry } from "@/ui/history";
 import { DEFAULT_UI_LANGUAGE } from "@/ui/i18n";
 import { DEFAULT_SETTINGS, type AppSettings } from "@/ui/settings";
+
+export type TabView = "summarize" | "history" | "settings";
+
+const TABS: { view: TabView; Icon: LucideIcon }[] = [
+  { view: "summarize", Icon: Clapperboard },
+  { view: "history", Icon: History },
+  { view: "settings", Icon: Settings },
+];
 
 export interface PilotHandle {
   setHeader(title: string, hint: string): void;
@@ -62,9 +76,14 @@ export function mountPilot(
   const renderNav = (): void => {
     navReact.render(
       <TabBar
+        items={TABS.map(({ view, Icon }) => ({
+          id: view,
+          Icon,
+          label: nav.labels[view],
+        }))}
         value={nav.view}
-        labels={nav.labels}
-        onValueChange={(view) => {
+        onValueChange={(id) => {
+          const view = id as TabView;
           nav = { ...nav, view };
           renderNav();
           onNavigate(view);
