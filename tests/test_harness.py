@@ -371,12 +371,15 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
         self.assertTrue(is_valid)
         self.assertTrue(1780 <= len(clean_result(result)) <= 1980)
 
+    @patch("src.summarizer.MODELS_TO_TRY", ["gemini-3.5-flash-lite"])
     @patch("requests.post")
-    def test_all_attempts_invalid_returns_best_effort(self, mock_post):
+    def test_all_attempts_invalid_raises_without_delivering(self, mock_post):
         from src.summarizer import MAX_SUMMARY_ATTEMPTS
 
-        # Siempre devuelve un resumen que no supera la verificación: tras
-        # agotar los intentos se entrega el mejor intento, sin excepción.
+        # Puerta dura de banda (precisión de Miguel, 19 dic): siempre
+        # devuelve un resumen que no supera la verificación y, agotados
+        # los intentos del único modelo, call_gemini lanza: nunca se
+        # entrega un intento fuera de banda.
         incomplete = (
             "📊 **Título**"
             + chr(10)
@@ -387,10 +390,37 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
         )
         mock_post.return_value = self._make_response(incomplete)
 
-        result = call_gemini("Transcript text...", "https://youtu.be/test", "fake_key")
+        with self.assertRaises(RuntimeError) as ctx:
+            call_gemini("Transcript text...", "https://youtu.be/test", "fake_key")
 
         self.assertEqual(mock_post.call_count, MAX_SUMMARY_ATTEMPTS)
-        self.assertEqual(result, clean_result(incomplete))
+        self.assertIn("Todos los modelos Gemini fallaron", str(ctx.exception))
+
+    @patch(
+        "src.summarizer.MODELS_TO_TRY",
+        ["gemini-3.5-flash-lite", "gemini-3.5-flash"],
+    )
+    @patch("requests.post")
+    def test_model_exhausting_verification_relays_to_next_model(self, mock_post):
+        from src.summarizer import MAX_SUMMARY_ATTEMPTS
+
+        # El primer modelo agota sus intentos sin entrar en banda y el
+        # relevo entrega el resumen válido del segundo: 10 + 1 llamadas.
+        incomplete = "📊 **Título**\n\n### 🚨 Punto principal\n- Incompleto"
+        valid_summary = _create_valid_summary()
+
+        def handler(url, **kwargs):
+            if "models/gemini-3.5-flash:" in url:
+                return self._make_response(valid_summary)
+            return self._make_response(incomplete)
+
+        mock_post.side_effect = handler
+
+        result = call_gemini("Transcript text...", "https://youtu.be/test", "fake_key")
+
+        self.assertEqual(mock_post.call_count, MAX_SUMMARY_ATTEMPTS + 1)
+        is_valid, _ = verify_summary(result)
+        self.assertTrue(is_valid)
 
     @patch("time.sleep")
     @patch("requests.post")

@@ -2,17 +2,22 @@
 """
 tests/test_wiring.py — Cableado de la doble vía a los flujos reales
 (pieza P2C.2 del plan 0.4.0): pipeline.run_pipeline (CLI y TUI) y
-bot.main (Telegram) resumen a través de summarize_transcript con el
-juez Decisions compuesto por defecto, no llamando ya a call_gemini.
+bot.main (Telegram) resumen a través de summarize_transcript con los
+jueces Decisions compuestos por defecto (compose_judges: detallado
+y de formato sobre un solo TokenPacer), no llamando ya a call_gemini.
+También fija el aviso de vía larga: la nota breve «puede tardar un
+poco más» llega al usuario cuando la transcripción dispara la vía
+jerárquica, y solo entonces.
 
 HTTP simulado a nivel de requests.post para Gemini y Decisions (como
 en test_hierarchical) y relojes inyectados en las costuras que los
 propios flujos importan — el summarize_transcript real con sleep
-nulo y la factoría real del juez con sleep nulo — para que el Pacer
-y el TokenPacer no duerman de verdad. Todo lo demás (orquestación,
-juez, verificador, mensajes al usuario) es el código real: un vídeo
-corto cruza la vía única y se juzga contra la transcripción; uno
-largo cruza la jerárquica entera a través del punto de entrada real.
+nulo y las factorías reales de los jueces con sleep nulo — para que
+el Pacer y el TokenPacer no duerman de verdad. Todo lo demás
+(orquestación, jueces, verificador, mensajes al usuario) es el
+código real: un vídeo corto cruza la vía única y se juzga contra la
+transcripción; uno largo cruza la jerárquica entera a través del
+punto de entrada real.
 """
 
 import io
@@ -35,7 +40,14 @@ import requests
 
 from src import bot, decisions, pipeline
 from src.blocks import split_into_blocks
-from src.decisions import DECISIONS_URL, compose_judge, create_detailed_judge
+from src.decisions import (
+    DECISIONS_URL,
+    TokenPacer,
+    compose_judge,
+    compose_judges,
+    create_detailed_judge,
+    create_format_judge,
+)
 from src.summarizer import summarize_transcript
 
 PIPELINE_URL = "https://youtu.be/xyz12345678"
@@ -54,11 +66,15 @@ def _fast_summarize(*args, **kwargs):
     return summarize_transcript(*args, **kwargs)
 
 
-def _fast_compose_judge(api_key):
-    """La factoría real del juez, con el TokenPacer sin sueño real."""
+def _fast_compose_judges(api_key):
+    """Las factorías reales de los jueces sobre UN TokenPacer sin sueño."""
     if not api_key:
-        return None
-    return create_detailed_judge(api_key, sleep=_no_sleep)
+        return None, None
+    pacer = TokenPacer(sleep=_no_sleep)
+    return (
+        create_detailed_judge(api_key, sleep=_no_sleep, pacer=pacer),
+        create_format_judge(api_key, sleep=_no_sleep, pacer=pacer),
+    )
 
 
 def _valid_summary(video_url: str) -> str:
@@ -171,42 +187,57 @@ class TestComposeJudge(unittest.TestCase):
             self.assertIsNone(compose_judge("test-key"))
 
 
+class TestComposeJudges(unittest.TestCase):
+    def test_no_key_no_judges(self):
+        self.assertEqual(compose_judges(""), (None, None))
+
+    def test_with_key_returns_both_judges(self):
+        detailed, format_judge = compose_judges("test-key")
+        self.assertTrue(callable(detailed))
+        self.assertTrue(callable(format_judge))
+
+
 class TestPipelineWiring(unittest.TestCase):
-    def _run_pipeline(self, transcript: str) -> tuple[str, _FakeHttp]:
+    def _run_pipeline(self, transcript: str) -> tuple[str, str, _FakeHttp]:
         http = _FakeHttp(PIPELINE_URL)
-        out = io.StringIO()
+        out, err = io.StringIO(), io.StringIO()
         with (
             mock.patch.object(pipeline, "load_env", lambda: None),
             mock.patch.object(pipeline, "note_login", lambda: None),
             mock.patch.object(pipeline, "fetch_transcript", lambda _vid: transcript),
             mock.patch.object(pipeline, "summarize_transcript", _fast_summarize),
-            mock.patch.object(pipeline, "compose_judge", _fast_compose_judge),
+            mock.patch.object(pipeline, "compose_judges", _fast_compose_judges),
             mock.patch.object(requests, "post", http),
             mock.patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key"}),
             redirect_stdout(out),
-            redirect_stderr(io.StringIO()),
+            redirect_stderr(err),
         ):
             pipeline.run_pipeline(PIPELINE_URL)
-        return out.getvalue(), http
+        return out.getvalue(), err.getvalue(), http
 
     def test_short_video_single_path_judged_against_transcript(self):
-        out, http = self._run_pipeline(_short_transcript())
+        out, err, http = self._run_pipeline(_short_transcript())
         self.assertIn("Título descriptivo del video", out)
         self.assertEqual(http.block_prompts(), [])
-        self.assertEqual(http.decisions_calls, 1)
+        # Dos juicios Decisions: el de salida y el de formato.
+        self.assertEqual(http.decisions_calls, 2)
+        self.assertNotIn("puede tardar un poco más", err)
 
     def test_long_video_crosses_hierarchical_path(self):
         transcript = _long_transcript()
         blocks = split_into_blocks(transcript)
         self.assertGreater(len(blocks), 1)
-        out, http = self._run_pipeline(transcript)
+        out, err, http = self._run_pipeline(transcript)
         self.assertIn("Título descriptivo del video", out)
         self.assertEqual(len(http.block_prompts()), len(blocks))
-        self.assertEqual(http.decisions_calls, len(blocks) + 1)
+        # Un juicio por bloque + el de salida + el de formato.
+        self.assertEqual(http.decisions_calls, len(blocks) + 2)
+        # La vía larga avisa de que puede tardar un poco más.
+        self.assertIn("puede tardar un poco más de lo habitual", err)
 
 
 class TestBotWiring(unittest.TestCase):
-    def test_bot_summarizes_through_dual_path_with_judge(self):
+    def _run_bot(self, transcript: str) -> tuple[list[str], _FakeHttp]:
         http = _FakeHttp(BOT_VIDEO_URL)
         posts = []
         polls = {"count": 0}
@@ -248,9 +279,9 @@ class TestBotWiring(unittest.TestCase):
             patch.dict(os.environ, env, clear=False),
             patch.object(bot, "requests", fake_requests),
             patch.object(bot, "note_login", lambda: None),
-            patch.object(bot, "fetch_transcript", lambda _vid: _short_transcript()),
+            patch.object(bot, "fetch_transcript", lambda _vid: transcript),
             patch.object(bot, "summarize_transcript", _fast_summarize),
-            patch.object(bot, "compose_judge", _fast_compose_judge),
+            patch.object(bot, "compose_judges", _fast_compose_judges),
             patch.object(requests, "post", http),
         ):
             bot.main()
@@ -259,12 +290,36 @@ class TestBotWiring(unittest.TestCase):
         owner_texts = [
             str(p.get("text", "")) for p in sends if p.get("chat_id") == OWNER_CHAT_ID
         ]
+        return owner_texts, http
+
+    def test_bot_summarizes_through_dual_path_with_judge(self):
+        owner_texts, http = self._run_bot(_short_transcript())
         self.assertTrue(
             any("Punto principal" in text for text in owner_texts),
             "el resumen no llegó al dueño a través de la doble vía",
         )
         self.assertEqual(http.block_prompts(), [])
-        self.assertEqual(http.decisions_calls, 1)
+        # Dos juicios Decisions: el de salida y el de formato.
+        self.assertEqual(http.decisions_calls, 2)
+        self.assertFalse(
+            any("puede tardar un poco más" in text for text in owner_texts)
+        )
+        self.assertIn(BOT_VIDEO_ID, bot._processed_ids)
+
+    def test_bot_long_video_sends_long_summary_note(self):
+        owner_texts, http = self._run_bot(_long_transcript())
+        self.assertTrue(
+            any("Punto principal" in text for text in owner_texts),
+            "el resumen no llegó al dueño a través de la vía jerárquica",
+        )
+        self.assertTrue(http.block_prompts())
+        self.assertTrue(
+            any(
+                "puede tardar un poco más de lo habitual" in text
+                for text in owner_texts
+            ),
+            "la vía larga no avisó de que puede tardar un poco más",
+        )
         self.assertIn(BOT_VIDEO_ID, bot._processed_ids)
 
 

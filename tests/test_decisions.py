@@ -25,9 +25,11 @@ from src.decisions import (
     DECISIONS_MODEL,
     DECISIONS_URL,
     FAITHFULNESS_MIN,
+    OUTPUT_COVERAGE_LEVELS,
     TokenPacer,
     create_block_judge,
     create_detailed_judge,
+    create_format_judge,
 )
 from src.summarizer import JudgeVerdict
 
@@ -288,6 +290,84 @@ class _Clock:
 
     def now(self):
         return self.t
+
+
+class TestFormatJudge(unittest.TestCase):
+    def _make_format_judge(self, post, logs=None, **kwargs):
+        kwargs.setdefault("sleep", _no_sleep)
+        kwargs.setdefault("now", _zero_now)
+        if logs is not None:
+            kwargs["log_fn"] = logs.append
+        return create_format_judge("fake_key", **kwargs)
+
+    def test_request_shape_uses_source_texts_and_formatted_candidate(self):
+        post = _FakePost(lambda call: _FakeResponse(200, _decisions_payload(0.95, 2.8)))
+        judge = self._make_format_judge(post)
+        formatted = "**Salida** ya formateada para el canal"
+        with patch.object(requests, "post", post):
+            verdict = judge("LA FUENTE CANÓNICA", formatted)
+        self.assertEqual(verdict, JudgeVerdict(True, 0.95, 2.8))
+        self.assertEqual(len(post.calls), 1)
+        body = post.calls[0]["body"]
+        self.assertEqual(body["input"][0]["text"], "SOURCE:\nLA FUENTE CANÓNICA\n")
+        self.assertEqual(body["input"][1]["text"], f"CANDIDATE SUMMARY:\n{formatted}")
+        questions = body["questions"]
+        self.assertIn(
+            "supported by the SOURCE?", questions["faithfulness"]["instructions"]
+        )
+        self.assertEqual(
+            questions["coverage"]["criteria"], list(OUTPUT_COVERAGE_LEVELS)
+        )
+
+    def test_fail_returns_verdict_with_scores_not_none(self):
+        post = _FakePost(lambda call: _FakeResponse(200, _decisions_payload(0.2, 0.5)))
+        logs = []
+        judge = self._make_format_judge(post, logs)
+        with patch.object(requests, "post", post):
+            verdict = judge(BLOCK, SUMMARY)
+        self.assertEqual(verdict, JudgeVerdict(False, 0.2, 0.5))
+        self.assertTrue(any("salida formateada suspensa" in m for m in logs))
+
+    def test_error_returns_none_and_counts(self):
+        post = _FakePost(lambda call: _FakeResponse(500, {}))
+        logs = []
+        judge = self._make_format_judge(post, logs)
+        with patch.object(requests, "post", post):
+            self.assertIsNone(judge(BLOCK, SUMMARY))
+            self.assertIsNone(judge(BLOCK, SUMMARY))
+        self.assertTrue(any("error 1 en la salida formateada" in m for m in logs))
+        self.assertTrue(any("error 2 en la salida formateada" in m for m in logs))
+
+    def test_persistent_429_returns_none_without_storm(self):
+        post = _FakePost(lambda call: _FakeResponse(429, {}))
+        judge = self._make_format_judge(post)
+        with patch.object(requests, "post", post):
+            self.assertIsNone(judge(BLOCK, SUMMARY))
+        self.assertEqual(len(post.calls), 3)
+
+
+class TestSharedTokenPacer(unittest.TestCase):
+    def test_factories_share_one_tpm_budget(self):
+        # La composición inyecta UN TokenPacer en las dos factorías:
+        # la primera llamada del juez de formato duerme la rodaja de
+        # la llamada anterior del detallado, no empieza de cero.
+        clock = _Clock()
+        pacer = TokenPacer(sleep=clock.sleep, now=clock.now)
+        post = _FakePost(lambda call: _FakeResponse(200, _decisions_payload(0.95, 2.8)))
+        detailed = create_detailed_judge(
+            "k", sleep=clock.sleep, now=clock.now, pacer=pacer
+        )
+        format_judge = create_format_judge(
+            "k", sleep=clock.sleep, now=clock.now, pacer=pacer
+        )
+        with patch.object(requests, "post", post):
+            detailed(BLOCK, SUMMARY, 0)
+            format_judge(BLOCK, SUMMARY)
+        self.assertEqual(len(post.calls), 2)
+        self.assertEqual(len(clock.sleeps), 1)
+        first_body_chars = len(json.dumps(post.calls[0]["body"], ensure_ascii=False))
+        expected = (math.ceil(first_body_chars / 4) / 40_000) * 60.0
+        self.assertAlmostEqual(clock.sleeps[0], expected)
 
 
 class TestTokenPacer(unittest.TestCase):

@@ -10,7 +10,7 @@ Un comando por producto, idéntico en local y en CI:
 - **Bot (Python)**: `./tool/gauntlet-bot.sh` — `ruff format --check` → `ruff check` (avisos = errores) → suite Python completa → guardarraíles.
 - **Todo el repo**: `./tool/gauntlet-all.sh` corre ambas en secuencia.
 
-Nada se da por bueno sin su puerta en verde; la CI de cada PR ejecuta esos mismos scripts, un job por producto. Preparación (una vez): el bot, con `./setup.sh` (es `uv sync`: intérprete, dependencias y ruff salen de `pyproject.toml` + `uv.lock`, nunca de pip); la app, solo con `npm ci` en `app/`. Conteos de referencia (tras el juez de formato): suite Vitest 210 tests en 21 ficheros; suite del bot 224 tests.
+Nada se da por bueno sin su puerta en verde; la CI de cada PR ejecuta esos mismos scripts, un job por producto. Preparación (una vez): el bot, con `./setup.sh` (es `uv sync`: intérprete, dependencias y ruff salen de `pyproject.toml` + `uv.lock`, nunca de pip); la app, solo con `npm ci` en `app/`. Conteos de referencia (tras el juez de formato): suite Vitest 210 tests en 21 ficheros; suite del bot 243 tests.
 
 ## La interfaz de la app
 
