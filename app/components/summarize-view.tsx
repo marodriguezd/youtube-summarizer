@@ -56,6 +56,7 @@ export function SummarizeView({
 } & SummarizeViewDeps) {
   const [url, setUrl] = useState("");
   const [working, setWorking] = useState(false);
+  const [longRun, setLongRun] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<SummarizeResult | null>(null);
@@ -86,6 +87,7 @@ export function SummarizeView({
   const run = async (): Promise<void> => {
     setError("");
     setResult(null);
+    setLongRun(false);
     setWorking(true);
     // Los ajustes pueden haberse editado sin «Guardar ajustes»:
     // main.ts los pliega y persiste antes de leerlos aquí.
@@ -101,7 +103,12 @@ export function SummarizeView({
           ),
         );
       const value = await summarizeVideo(
-        { http, settings, onStage: stageText },
+        {
+          http,
+          settings,
+          onStage: stageText,
+          onLongTranscript: () => setLongRun(true),
+        },
         url,
       );
       setResult(value);
@@ -177,6 +184,11 @@ export function SummarizeView({
           {status}
         </p>
       </div>
+      {working && longRun && (
+        <p className="m-0 text-sm text-muted-foreground">
+          {t("ui.longSummaryNote", lang)}
+        </p>
+      )}
       {error !== "" && (
         <p role="alert" className="m-0 whitespace-pre-wrap text-destructive">
           {error}

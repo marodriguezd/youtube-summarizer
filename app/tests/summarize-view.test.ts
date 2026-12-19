@@ -31,6 +31,16 @@ describe("summarize view — new stack", () => {
     expect(controller).not.toContain("callGemini(");
   });
 
+  it("the format judge is composed too, and the long-run note hangs off the hierarchical trigger", () => {
+    const controller = source("ui/controller.ts");
+    expect(controller).toContain("createFormatJudge");
+    expect(controller).toContain("onLongTranscript");
+    expect(controller).toContain("HIERARCHICAL_MIN_WORDS");
+    const view = source("components/summarize-view.tsx");
+    expect(view).toContain("onLongTranscript");
+    expect(view).toContain("ui.longSummaryNote");
+  });
+
   it("no vanilla summarize DOM survives in main.ts or index.html, and style.css is gone", () => {
     const main = source("ui/main.ts");
     expect(main).toContain("mountSummarize");

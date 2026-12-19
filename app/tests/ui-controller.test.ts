@@ -97,6 +97,67 @@ const FULL_SETTINGS: AppSettings = {
   outputLanguage: "es",
 };
 
+/** NoteGPT devuelve una transcripción de 4.500 palabras (vía larga) y Gemini falla rápido con un 400 no reintentable. */
+function longFakeHttp(): HttpClient {
+  const sentence = "Uno dos tres cuatro cinco seis siete ocho nueve diez.";
+  const longText = Array.from({ length: 450 }, () => sentence).join(" ");
+  return {
+    async postJson(url) {
+      if (url === LOGIN_URL) {
+        return jsonResponse({ code: 100000, data: { access_token: "token" } });
+      }
+      if (url.startsWith("https://generativelanguage.googleapis.com/")) {
+        return jsonResponse({}, 400);
+      }
+      throw new Error(`URL inesperada en el fake: ${url}`);
+    },
+    async getJson(url) {
+      if (url === TRANSCRIPT_URL) {
+        return jsonResponse({
+          code: 100000,
+          data: { transcripts: { es: { custom: [{ text: longText }] } } },
+        });
+      }
+      throw new Error(`URL inesperada en el fake: ${url}`);
+    },
+  };
+}
+
+describe("summarizeVideo: aviso de transcripción larga", () => {
+  it("vía corta: el aviso no se dispara", async () => {
+    let longSignals = 0;
+    const result = await summarizeVideo(
+      {
+        http: fakeHttp(),
+        settings: FULL_SETTINGS,
+        onLongTranscript: () => {
+          longSignals++;
+        },
+      },
+      VIDEO_URL,
+    );
+    expect(result.inBand).toBe(true);
+    expect(longSignals).toBe(0);
+  });
+
+  it("vía larga: el aviso se dispara una vez al entrar en la vía jerárquica", async () => {
+    let longSignals = 0;
+    await expect(
+      summarizeVideo(
+        {
+          http: longFakeHttp(),
+          settings: FULL_SETTINGS,
+          onLongTranscript: () => {
+            longSignals++;
+          },
+        },
+        VIDEO_URL,
+      ),
+    ).rejects.toMatchObject({ kind: "gemini" });
+    expect(longSignals).toBe(1);
+  });
+});
+
 describe("summarizeVideo", () => {
   it("flujo feliz: URL -> transcripción -> resumen en banda", async () => {
     const stages: SummarizeStage[] = [];
@@ -125,9 +186,9 @@ describe("summarizeVideo", () => {
     expect(result.inBand).toBe(true);
     expect(result.charCount).toBeGreaterThanOrEqual(1780);
     expect(result.charCount).toBeLessThanOrEqual(1980);
-    // La doble vía juzga la salida una vez (vía corta: solo el juez
-    // de salida; el de bloque no aplica sin bloques).
-    expect(judgments).toBe(1);
+    // La vía corta juzga dos veces: el juez de salida y el de
+    // formato (el de bloque no aplica sin bloques).
+    expect(judgments).toBe(2);
   });
 
   it("reutiliza la sesión de NoteGPT entre resúmenes (un login para dos vídeos)", async () => {

@@ -9,7 +9,10 @@
 // los resúmenes, con su verificador y su banda sin tocar. Con juez
 // de salida (opcional), el resumen final de ambas vías se contrasta
 // contra su fuente y un suspenso lo regenera una sola vez,
-// entregando el mejor de los dos.
+// entregando el mejor de los dos. Y con juez de formato (opcional),
+// la salida ya formateada se contrasta contra su fuente en una
+// etapa final: un suspenso regenera el resumen — el formato es
+// determinista y no se regenera — y se entrega el mejor.
 //
 // Vive aquí y no en gemini.ts porque la vía única queda así intacta
 // por construcción (paridad de la P2) y la jerárquica es una
@@ -27,6 +30,7 @@ import {
 } from "./gemini";
 import { buildBlockPrompt } from "./prompt";
 import { cleanResult } from "./verify";
+import { toWhatsAppFormat } from "./whatsapp";
 
 /** Tope de salida de cada resumen de bloque: puntos clave acotados. */
 export const BLOCK_MAX_OUTPUT_TOKENS = 1024;
@@ -69,9 +73,27 @@ export type OutputJudge = (
   summary: string,
 ) => Promise<OutputVerdict | null>;
 
+/**
+ * Juez de formato (opción A sobre la salida formateada): contrasta
+ * la salida ya formateada (toWhatsAppFormat) contra su fuente —
+ * los resúmenes de bloque concatenados en la vía jerárquica, el
+ * resumen canónico pre-formato de cada candidato en la corta — y
+ * devuelve el veredicto con las dos puntuaciones, o null si la API
+ * falló. Un suspenso regenera el RESUMEN una sola vez por
+ * callGemini y se entrega el resumen cuya salida formateada gane
+ * según verdictBeats; el formato en sí es determinista y no se
+ * regenera. Todo resumen que llega a esta etapa ya está en banda:
+ * callGemini solo devuelve resúmenes verificados o lanza.
+ */
+export type FormatJudge = (
+  source: string,
+  formattedOutput: string,
+) => Promise<OutputVerdict | null>;
+
 export interface SummarizeOptions extends GeminiOptions {
   judgeBlock?: BlockJudge;
   judgeOutput?: OutputJudge;
+  judgeFormat?: FormatJudge;
   /** Espaciado mínimo entre arranques de generación (ms). */
   minIntervalMs?: number;
   /** Hilos de bloque simultáneos. */
@@ -131,7 +153,7 @@ export function verdictBeats(candidate: OutputVerdict, current: OutputVerdict): 
   return candidate.coverage > current.coverage;
 }
 
-interface OutputJudgeStats {
+interface JudgeStats {
   judgments: number;
   retries: number;
   errors: number;
@@ -151,7 +173,7 @@ async function judgeFinalSummary(
   summary: string,
   regenerate: () => Promise<string>,
   log: (message: string) => void,
-  stats: OutputJudgeStats,
+  stats: JudgeStats,
 ): Promise<string> {
   stats.judgments++;
   const first = await judge(source, summary);
@@ -191,6 +213,65 @@ async function judgeFinalSummary(
   return summary;
 }
 
+/**
+ * Etapa final de formato (opción A): aplica el juez de formato a
+ * la salida formateada de un resumen ya en banda, con la misma
+ * degradación que el juez de salida — aprobado, se entrega; sin
+ * juicio (error de API), se entrega igualmente y se cuenta;
+ * suspenso, se regenera el RESUMEN una sola vez por el camino
+ * verificado (callGemini) y se entrega el resumen cuya salida
+ * formateada gane según verdictBeats; si el reintento no puede
+ * juzgarse, el mejor disponible es el original juzgado y se anota.
+ * La fuente se calcula por candidato (sourceOf): en la vía
+ * jerárquica es externa y fija (los resúmenes de bloque); en la
+ * corta, el propio resumen canónico pre-formato de cada candidato.
+ */
+async function judgeFormattedOutput(
+  judge: FormatJudge,
+  sourceOf: (summary: string) => string,
+  summary: string,
+  regenerate: () => Promise<string>,
+  log: (message: string) => void,
+  stats: JudgeStats,
+): Promise<string> {
+  stats.judgments++;
+  const first = await judge(sourceOf(summary), toWhatsAppFormat(summary));
+  if (first === null) {
+    stats.errors++;
+    log("Juez de formato: sin juicio (error de API); se entrega el resumen sin juzgar");
+    return summary;
+  }
+  if (first.approved) return summary;
+  log(
+    `Juez de formato: salida suspensa (fidelidad ${first.faithfulness}, ` +
+      `cobertura ${first.coverage}); se regenera el resumen (único reintento)`,
+  );
+  stats.retries++;
+  const regenerated = await regenerate();
+  stats.judgments++;
+  const second = await judge(sourceOf(regenerated), toWhatsAppFormat(regenerated));
+  if (second === null) {
+    stats.errors++;
+    log(
+      "Juez de formato: el reintento no pudo juzgarse (error de API); " +
+        "se entrega el original, el mejor juzgado disponible",
+    );
+    return summary;
+  }
+  if (verdictBeats(second, first)) {
+    log(
+      `Juez de formato: se entrega el reintento ` +
+        `(fidelidad ${second.faithfulness}, cobertura ${second.coverage})`,
+    );
+    return regenerated;
+  }
+  log(
+    `Juez de formato: se entrega el original ` +
+      `(fidelidad ${first.faithfulness}, cobertura ${first.coverage})`,
+  );
+  return summary;
+}
+
 export async function summarizeTranscript(
   http: HttpClient,
   transcript: string,
@@ -199,7 +280,7 @@ export async function summarizeTranscript(
   options: SummarizeOptions = {},
 ): Promise<string> {
   if (countWords(transcript) < HIERARCHICAL_MIN_WORDS) {
-    if (options.judgeOutput === undefined) {
+    if (options.judgeOutput === undefined && options.judgeFormat === undefined) {
       return callGemini(http, transcript, videoUrl, apiKey, options);
     }
     return summarizeSingle(http, transcript, videoUrl, apiKey, options);
@@ -215,19 +296,35 @@ async function summarizeSingle(
   options: SummarizeOptions,
 ): Promise<string> {
   const log = options.log ?? (() => undefined);
-  const judge = options.judgeOutput as OutputJudge;
   const counter = { calls: 0 };
   const counted = countingClient(http, counter);
-  const stats: OutputJudgeStats = { judgments: 0, retries: 0, errors: 0 };
   const generate = (): Promise<string> =>
     callGemini(counted, transcript, videoUrl, apiKey, options);
-  const result = await generate();
-  const judged = await judgeFinalSummary(judge, transcript, result, generate, log, stats);
-  log(
-    `single_summary output_judgments=${stats.judgments} output_judge_retries=${stats.retries} ` +
-      `output_judge_errors=${stats.errors} total_generation_calls=${counter.calls}`,
-  );
-  return judged;
+  let result = await generate();
+  let judgeLog = "";
+  if (options.judgeOutput !== undefined) {
+    const stats: JudgeStats = { judgments: 0, retries: 0, errors: 0 };
+    result = await judgeFinalSummary(options.judgeOutput, transcript, result, generate, log, stats);
+    judgeLog =
+      ` output_judgments=${stats.judgments} output_judge_retries=${stats.retries}` +
+      ` output_judge_errors=${stats.errors}`;
+  }
+  if (options.judgeFormat !== undefined) {
+    const stats: JudgeStats = { judgments: 0, retries: 0, errors: 0 };
+    result = await judgeFormattedOutput(
+      options.judgeFormat,
+      (summary) => summary,
+      result,
+      generate,
+      log,
+      stats,
+    );
+    judgeLog +=
+      ` format_judgments=${stats.judgments} format_judge_retries=${stats.retries}` +
+      ` format_judge_errors=${stats.errors}`;
+  }
+  log(`single_summary${judgeLog} total_generation_calls=${counter.calls}`);
+  return result;
 }
 
 async function summarizeHierarchical(
@@ -319,21 +416,42 @@ async function summarizeHierarchical(
 
   const joinedSummaries = summaries.join("\n\n");
   const callsBeforeSynthesis = counter.calls;
-  let result = await callGemini(counted, joinedSummaries, videoUrl, apiKey, options);
+  // Toda generación del resumen final (síntesis y regeneraciones de
+  // los jueces) pasa por el mismo Pacer de 15 RPM que los bloques:
+  // un solo presupuesto de generación por vídeo.
+  const generateFinal = async (): Promise<string> => {
+    await pacer.wait();
+    return callGemini(counted, joinedSummaries, videoUrl, apiKey, options);
+  };
+  let result = await generateFinal();
   let outputLog = "";
   if (options.judgeOutput !== undefined) {
-    const stats: OutputJudgeStats = { judgments: 0, retries: 0, errors: 0 };
+    const stats: JudgeStats = { judgments: 0, retries: 0, errors: 0 };
     result = await judgeFinalSummary(
       options.judgeOutput,
       joinedSummaries,
       result,
-      () => callGemini(counted, joinedSummaries, videoUrl, apiKey, options),
+      generateFinal,
       log,
       stats,
     );
     outputLog =
       ` output_judgments=${stats.judgments} output_judge_retries=${stats.retries}` +
       ` output_judge_errors=${stats.errors}`;
+  }
+  if (options.judgeFormat !== undefined) {
+    const stats: JudgeStats = { judgments: 0, retries: 0, errors: 0 };
+    result = await judgeFormattedOutput(
+      options.judgeFormat,
+      () => joinedSummaries,
+      result,
+      generateFinal,
+      log,
+      stats,
+    );
+    outputLog +=
+      ` format_judgments=${stats.judgments} format_judge_retries=${stats.retries}` +
+      ` format_judge_errors=${stats.errors}`;
   }
   log(
     `hierarchical_summary blocks=${blocks.length} block_generations=${blockGenerations} ` +

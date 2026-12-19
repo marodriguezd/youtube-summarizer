@@ -9,6 +9,7 @@ import {
   OUTPUT_COVERAGE_LEVELS,
   TokenPacer,
   createBlockJudge,
+  createFormatJudge,
   createOutputJudge,
 } from "../core/decisions";
 import type { HttpClient, HttpResponse } from "../core/http";
@@ -243,6 +244,87 @@ describe("createOutputJudge", () => {
     expect(logs[0]).toContain("error 1");
     expect(logs[0]).toContain("HTTP 500");
     expect(logs[0]).toContain("sin juzgar");
+  });
+});
+
+describe("createFormatJudge", () => {
+  it("pide el juicio con la fuente como SOURCE y la candidata es la salida formateada que recibe", async () => {
+    const http = new FakeHttp(() => decisionsResponse(0.9, 2.5));
+    const judge = createFormatJudge(http, "fake_key", { sleepMs: noSleep, now: zeroNow });
+    const formatted = "📊 *Título*\n\n• Punto en formato WhatsApp.";
+    await expect(judge(BLOCK, formatted)).resolves.toEqual({
+      approved: true,
+      faithfulness: 0.9,
+      coverage: 2.5,
+    });
+    expect(http.calls.length).toBe(1);
+    const call = http.calls[0] as RecordedCall;
+    expect(call.url).toBe(DECISIONS_URL);
+    const body = call.body as JudgeBody;
+    expect(body.input[0]?.text).toContain("SOURCE:");
+    expect(body.input[0]?.text).not.toContain("SOURCE BLOCK:");
+    expect(body.input[1]?.text).toContain("CANDIDATE SUMMARY:");
+    expect(body.input[1]?.text).toContain(formatted);
+    expect(body.questions.coverage.criteria).toEqual([...OUTPUT_COVERAGE_LEVELS]);
+  });
+
+  it("un suspenso devuelve approved=false y queda en el log como salida formateada", async () => {
+    const http = new FakeHttp(() => decisionsResponse(0.4, 2.5));
+    const logs: string[] = [];
+    const judge = createFormatJudge(http, "k", {
+      sleepMs: noSleep,
+      now: zeroNow,
+      log: (m) => logs.push(m),
+    });
+    await expect(judge(BLOCK, SUMMARY)).resolves.toEqual({
+      approved: false,
+      faithfulness: 0.4,
+      coverage: 2.5,
+    });
+    expect(logs.some((l) => l.includes("salida formateada suspensa"))).toBe(true);
+  });
+
+  it("HTTP 500: devuelve null (sin juicio) y el error queda contado en el log", async () => {
+    const http = new FakeHttp(() => ({ status: 500, json: async () => ({}) }));
+    const logs: string[] = [];
+    const judge = createFormatJudge(http, "k", {
+      sleepMs: noSleep,
+      now: zeroNow,
+      log: (m) => logs.push(m),
+    });
+    await expect(judge(BLOCK, SUMMARY)).resolves.toBeNull();
+    expect(logs.length).toBe(1);
+    expect(logs[0]).toContain("error 1");
+    expect(logs[0]).toContain("HTTP 500");
+    expect(logs[0]).toContain("la salida sigue sin juzgar");
+  });
+});
+
+describe("TokenPacer compartido entre jueces", () => {
+  it("dos factorías con el mismo pacer inyectado espacian sus llamadas contra un único presupuesto", async () => {
+    let t = 0;
+    const sleeps: number[] = [];
+    const pacer = new TokenPacer(
+      async (ms) => {
+        sleeps.push(ms);
+        t += ms;
+      },
+      () => t,
+    );
+    const http = new FakeHttp(() => decisionsResponse(0.95, 2.8));
+    const outputJudge = createOutputJudge(http, "k", { pacer });
+    const formatJudge = createFormatJudge(http, "k", { pacer });
+    await outputJudge(BLOCK, SUMMARY);
+    await formatJudge(BLOCK, SUMMARY);
+    expect(http.calls.length).toBe(2);
+    // Sin pacer compartido, la primera llamada de cada juez no
+    // dormiría nunca; compartido, la segunda llamada global duerme
+    // la rodaja de la primera.
+    expect(sleeps.length).toBe(1);
+    const firstBodyChars = JSON.stringify((http.calls[0] as RecordedCall).body).length;
+    const expected = (Math.ceil(firstBodyChars / 4) / 40_000) * 60_000;
+    expect(sleeps[0]).toBeCloseTo(expected);
+    expect(sleeps[0] as number).toBeGreaterThan(0);
   });
 });
 

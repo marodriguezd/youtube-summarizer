@@ -1,9 +1,10 @@
 // Juez Decisions de la 0.4.0 (plan §7, piezas 2B.2 y 2B.3).
 //
 // Cliente compartido de la Gemini Decisions API (POST
-// /v1beta/decisions, misma API key que Gemini) para los dos jueces:
-// el de bloque (BlockJudge de summarize.ts) y el de salida
-// (OutputJudge: el resumen final contra su fuente). Una llamada por
+// /v1beta/decisions, misma API key que Gemini) para los tres jueces:
+// el de bloque (BlockJudge de summarize.ts), el de salida
+// (OutputJudge: el resumen final contra su fuente) y el de formato
+// (FormatJudge: la salida ya formateada contra su fuente). Una llamada por
 // juicio con la fuente y el resumen candidato como entrada
 // compartida etiquetada y dos preguntas tipadas — fidelidad (noul)
 // y cobertura (score) — cuyos números se umbralean en código. La
@@ -19,7 +20,7 @@
 // nunca a tormenta de llamadas ni a bloqueo.
 
 import type { HttpClient } from "./http";
-import type { BlockJudge, OutputJudge, OutputVerdict } from "./summarize";
+import type { BlockJudge, FormatJudge, OutputJudge, OutputVerdict } from "./summarize";
 
 export const DECISIONS_URL = "https://generativelanguage.googleapis.com/v1beta/decisions";
 export const DECISIONS_MODEL = "gemini-decision-2";
@@ -85,6 +86,13 @@ export interface DecisionsJudgeOptions {
   log?: (message: string) => void;
   sleepMs?: (ms: number) => Promise<void>;
   now?: () => number;
+  /**
+   * TokenPacer compartido: quien compone varios jueces (la app)
+   * inyecta el mismo para que TODOS los juicios cuenten contra un
+   * único presupuesto TPM por vídeo; sin él, cada factoría crea el
+   * suyo con sleepMs/now.
+   */
+  pacer?: TokenPacer;
 }
 
 interface DecisionsAnswers {
@@ -155,7 +163,7 @@ const isApproved = (scores: JudgeScores): boolean =>
 function createScorer(http: HttpClient, apiKey: string, options: DecisionsJudgeOptions) {
   const log = options.log ?? (() => undefined);
   const sleepMs = options.sleepMs ?? realSleepMs;
-  const pacer = new TokenPacer(sleepMs, options.now ?? Date.now);
+  const pacer = options.pacer ?? new TokenPacer(sleepMs, options.now ?? Date.now);
 
   return async (texts: JudgeTexts, source: string, candidate: string): Promise<JudgeScores> => {
     const body = buildJudgeBody(texts, source, candidate);
@@ -267,6 +275,48 @@ export function createOutputJudge(
       log(
         `Juez Decisions: error ${errors} en el resumen de salida ` +
           `(${errorMessage(e)}); el resumen sigue sin juzgar`,
+      );
+      return null;
+    }
+  };
+}
+
+/**
+ * Factoría del juez de formato: devuelve el FormatJudge listo para
+ * SummarizeOptions.judgeFormat. Mismo núcleo, mismos umbrales y
+ * mismos textos que el de salida — la candidata es la salida ya
+ * formateada y la fuente, la que fijó cada vía — y, como él,
+ * devuelve null ante error: la salida procede sin juzgar.
+ */
+export function createFormatJudge(
+  http: HttpClient,
+  apiKey: string,
+  options: DecisionsJudgeOptions = {},
+): FormatJudge {
+  const log = options.log ?? (() => undefined);
+  const score = createScorer(http, apiKey, options);
+  let errors = 0;
+
+  return async (source, formattedOutput) => {
+    try {
+      const scores = await score(OUTPUT_TEXTS, source, formattedOutput);
+      const verdict: OutputVerdict = {
+        approved: isApproved(scores),
+        faithfulness: scores.faithfulness,
+        coverage: scores.coverage,
+      };
+      if (!verdict.approved) {
+        log(
+          `Juez Decisions: salida formateada suspensa ` +
+            `(fidelidad ${verdict.faithfulness}, cobertura ${verdict.coverage})`,
+        );
+      }
+      return verdict;
+    } catch (e) {
+      errors++;
+      log(
+        `Juez Decisions: error ${errors} en la salida formateada ` +
+          `(${errorMessage(e)}); la salida sigue sin juzgar`,
       );
       return null;
     }

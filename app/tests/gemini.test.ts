@@ -129,17 +129,33 @@ describe("callGemini (port of TestGeminiAutoRetryEngine)", () => {
     expect(result).toBe(cleanResult(validSummary));
   });
 
-  it("all attempts invalid returns best effort after MAX_SUMMARY_ATTEMPTS", async () => {
+  it("all attempts invalid: la banda es puerta dura y no se entrega nada fuera de banda", async () => {
     const incomplete = "📊 **Título**\n\n### 🚨 Punto principal\n- Incompleto";
     const http = new FakeHttp(
       Array.from({ length: MAX_SUMMARY_ATTEMPTS }, () => geminiResponse(incomplete)),
     );
+    await expect(
+      callGemini(http, "Transcript text...", VIDEO_URL, "fake_key", {
+        sleep: noSleep,
+        models: ["gemini-3.5-flash-lite"],
+      }),
+    ).rejects.toThrow("Todos los modelos Gemini fallaron");
+    expect(http.calls.length).toBe(MAX_SUMMARY_ATTEMPTS);
+  });
+
+  it("un modelo que agota la verificación cede al siguiente, que sí entra en banda", async () => {
+    const incomplete = "📊 **Título**\n\n### 🚨 Punto principal\n- Incompleto";
+    const http = new FakeHttp([
+      ...Array.from({ length: MAX_SUMMARY_ATTEMPTS }, () => geminiResponse(incomplete)),
+      geminiResponse(validSummary),
+    ]);
     const result = await callGemini(http, "Transcript text...", VIDEO_URL, "fake_key", {
       sleep: noSleep,
-      models: ["gemini-3.5-flash-lite"],
+      models: ["gemini-3.5-flash-lite", "gemini-3.5-flash"],
     });
-    expect(http.calls.length).toBe(MAX_SUMMARY_ATTEMPTS);
-    expect(result).toBe(cleanResult(incomplete));
+    expect(http.calls.length).toBe(MAX_SUMMARY_ATTEMPTS + 1);
+    expect(http.calls[MAX_SUMMARY_ATTEMPTS]?.url).toContain("gemini-3.5-flash");
+    expect(result).toBe(cleanResult(validSummary));
   });
 
   it("HTTP 503 retries at HTTP level, then succeeds", async () => {
