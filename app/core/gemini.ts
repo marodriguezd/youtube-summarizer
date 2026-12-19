@@ -1,6 +1,6 @@
 import type { HttpClient } from "./http";
 import { buildPrompt } from "./prompt";
-import { cleanResult, pyLen, verifySummary, SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS } from "./verify";
+import { cleanResult, verifySummary, SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS } from "./verify";
 
 const REQUEST_TIMEOUT_MS = 45_000;
 const HTTP_ATTEMPTS = 3;
@@ -129,8 +129,6 @@ export async function callGeminiSingleModel(
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
   let reinforce = "";
-  let bestResult: string | null = null;
-  let bestScore: [number, number] | null = null;
 
   for (let lengthAttempt = 1; lengthAttempt <= MAX_SUMMARY_ATTEMPTS; lengthAttempt++) {
     const payload = {
@@ -144,16 +142,6 @@ export async function callGeminiSingleModel(
       return cleanResult(result);
     }
 
-    const score = scoreAttempt(result, errors.length);
-    if (
-      bestScore === null ||
-      score[0] < bestScore[0] ||
-      (score[0] === bestScore[0] && score[1] < bestScore[1])
-    ) {
-      bestScore = score;
-      bestResult = result;
-    }
-
     log(
       `Summary verification failed (attempt ${lengthAttempt}/${MAX_SUMMARY_ATTEMPTS}): [${errors.map((e) => `'${e}'`).join(", ")}]`,
     );
@@ -162,24 +150,12 @@ export async function callGeminiSingleModel(
     }
   }
 
-  if (bestResult !== null) {
-    log(
-      `Ningún intento entró en banda tras ${MAX_SUMMARY_ATTEMPTS} intentos con ${model}; ` +
-        `se entrega el más cercano (score ${bestScore}).`,
-    );
-    return cleanResult(bestResult);
-  }
-
-  throw new VerificationFailedError("Gemini falló tras todos los intentos con este modelo");
-}
-
-function scoreAttempt(result: string, errorCount: number): [number, number] {
-  const length = pyLen(cleanResult(result));
-  const distance =
-    SUMMARY_MIN_CHARS <= length && length <= SUMMARY_MAX_CHARS
-      ? 0
-      : Math.min(Math.abs(length - SUMMARY_MIN_CHARS), Math.abs(length - SUMMARY_MAX_CHARS));
-  return [errorCount, distance];
+  // La banda es una puerta dura: agotados los intentos con este
+  // modelo no se entrega nada fuera de banda — callGemini prueba el
+  // siguiente modelo de la lista y, si todos agotan, el error sube.
+  throw new VerificationFailedError(
+    `Ningún intento entró en banda tras ${MAX_SUMMARY_ATTEMPTS} intentos con ${model}`,
+  );
 }
 
 function reinforcement(attempt: number, errors: string[]): string {

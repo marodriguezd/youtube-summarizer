@@ -46,6 +46,7 @@ const ES: Readonly<Record<string, string>> = {
   "ui.settingsSaveFailed": "No se pudieron guardar los ajustes.",
   "ui.stageTranscript": "Obteniendo la transcripción de NoteGPT…",
   "ui.stageSummary": "Generando el resumen con Gemini…",
+  "ui.longSummaryNote": "Esto puede tardar un poco más de lo habitual.",
   "ui.readyInBand": "Resumen listo, dentro de la banda.",
   "ui.readyOutBand":
     "Resumen listo (fuera de banda tras los reintentos; se entregó el intento más cercano).",
@@ -97,6 +98,7 @@ const EN: Readonly<Record<string, string>> = {
   "ui.settingsSaveFailed": "The settings could not be saved.",
   "ui.stageTranscript": "Fetching the transcript from NoteGPT…",
   "ui.stageSummary": "Generating the summary with Gemini…",
+  "ui.longSummaryNote": "This may take a little longer than usual.",
   "ui.readyInBand": "Summary ready, within the band.",
   "ui.readyOutBand":
     "Summary ready (out of band after retries; the closest attempt was delivered).",
@@ -148,6 +150,7 @@ const DE: Readonly<Record<string, string>> = {
   "ui.settingsSaveFailed": "Die Einstellungen konnten nicht gespeichert werden.",
   "ui.stageTranscript": "Transkript wird von NoteGPT abgerufen…",
   "ui.stageSummary": "Zusammenfassung wird mit Gemini erstellt…",
+  "ui.longSummaryNote": "Das kann etwas länger als üblich dauern.",
   "ui.readyInBand": "Zusammenfassung fertig, innerhalb des Bandes.",
   "ui.readyOutBand":
     "Zusammenfassung fertig (nach den Wiederholungen außerhalb des Bandes; der nächstgelegene Versuch wurde übernommen).",
@@ -199,6 +202,7 @@ const FR: Readonly<Record<string, string>> = {
   "ui.settingsSaveFailed": "Impossible d'enregistrer les paramètres.",
   "ui.stageTranscript": "Récupération de la transcription depuis NoteGPT…",
   "ui.stageSummary": "Génération du résumé avec Gemini…",
+  "ui.longSummaryNote": "Cela peut prendre un peu plus de temps que d'habitude.",
   "ui.readyInBand": "Résumé prêt, dans la plage.",
   "ui.readyOutBand":
     "Résumé prêt (hors plage après les tentatives ; la tentative la plus proche a été livrée).",
@@ -250,6 +254,7 @@ const IT: Readonly<Record<string, string>> = {
   "ui.settingsSaveFailed": "Impossibile salvare le impostazioni.",
   "ui.stageTranscript": "Recupero della trascrizione da NoteGPT…",
   "ui.stageSummary": "Generazione del riassunto con Gemini…",
+  "ui.longSummaryNote": "Potrebbe richiedere un po' più di tempo del solito.",
   "ui.readyInBand": "Riassunto pronto, entro l'intervallo.",
   "ui.readyOutBand":
     "Riassunto pronto (fuori intervallo dopo i tentativi; è stato consegnato il tentativo più vicino).",
@@ -300,6 +305,7 @@ const ZH: Readonly<Record<string, string>> = {
   "ui.settingsSaveFailed": "无法保存设置。",
   "ui.stageTranscript": "正在从 NoteGPT 获取字幕…",
   "ui.stageSummary": "正在用 Gemini 生成摘要…",
+  "ui.longSummaryNote": "这可能比平时需要多一点时间。",
   "ui.readyInBand": "摘要已就绪,在区间内。",
   "ui.readyOutBand": "摘要已就绪(重试后仍超出区间;已交付最接近的尝试结果)。",
   "ui.unexpectedError": "意外错误:{message}",

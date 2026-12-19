@@ -7,11 +7,19 @@
 // The summary itself comes from the core's dual path
 // (core/summarize.ts): a single pass under ~4.000 words, the
 // hierarchical path above it. The Decisions judges are composed by
-// default from the Gemini key (block judge + output judge, like the
-// bot's compose_judge): they advise, never block, and every verdict
-// and call count lands in the log.
+// default from the Gemini key (block judge + output judge + format
+// judge, like the bot's compose_judge) sharing ONE TokenPacer, so
+// every judgment counts against a single TPM budget per video: they
+// advise, never block, and every verdict and call count lands in
+// the log.
 
-import { createBlockJudge, createOutputJudge } from "../core/decisions";
+import { HIERARCHICAL_MIN_WORDS, countWords } from "../core/blocks";
+import {
+  TokenPacer,
+  createBlockJudge,
+  createFormatJudge,
+  createOutputJudge,
+} from "../core/decisions";
 import type { HttpClient } from "../core/http";
 import { NoteGptClient } from "../core/notegpt";
 import { summarizeTranscript } from "../core/summarize";
@@ -56,6 +64,12 @@ export interface SummarizeDeps {
   http: HttpClient;
   settings: AppSettings;
   onStage?: (stage: SummarizeStage) => void;
+  /**
+   * La transcripción entró en la vía larga (el mismo disparo que
+   * distingue la vía jerárquica en el core): el trabajo puede
+   * tardar más por el ritmo de cuota y la vista lo advierte.
+   */
+  onLongTranscript?: () => void;
 }
 
 // Reutilización de la sesión de NoteGPT entre resúmenes (auditoría
@@ -135,16 +149,21 @@ export async function summarizeVideo(
   }
 
   deps.onStage?.("summary");
+  if (countWords(transcript) >= HIERARCHICAL_MIN_WORDS) {
+    deps.onLongTranscript?.();
+  }
   let summary: string;
   try {
+    const decisionsPacer = new TokenPacer(
+      (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      Date.now,
+    );
+    const judgeLog = (message: string): void => console.info(message);
     summary = await summarizeTranscript(http, transcript, videoUrl, apiKey, {
       outputLanguage: lang,
-      judgeBlock: createBlockJudge(http, apiKey, {
-        log: (message) => console.info(message),
-      }),
-      judgeOutput: createOutputJudge(http, apiKey, {
-        log: (message) => console.info(message),
-      }),
+      judgeBlock: createBlockJudge(http, apiKey, { log: judgeLog, pacer: decisionsPacer }),
+      judgeOutput: createOutputJudge(http, apiKey, { log: judgeLog, pacer: decisionsPacer }),
+      judgeFormat: createFormatJudge(http, apiKey, { log: judgeLog, pacer: decisionsPacer }),
       log: (message) => console.info(message),
     });
   } catch (e) {
