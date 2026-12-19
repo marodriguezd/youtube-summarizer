@@ -49,7 +49,7 @@ const ES: Readonly<Record<string, string>> = {
   "ui.longSummaryNote": "Esto puede tardar un poco más de lo habitual.",
   "ui.readyInBand": "Resumen listo, dentro de la banda.",
   "ui.readyOutBand":
-    "Resumen listo (fuera de banda tras los reintentos; se entregó el intento más cercano).",
+    "No se entregó ningún resumen (ningún intento entró en la banda tras los reintentos).",
   "ui.unexpectedError": "Error inesperado: {message}",
   "ui.missingElement": "Falta el elemento #{id} en index.html",
   "ui.error.invalidUrl":
@@ -101,7 +101,7 @@ const EN: Readonly<Record<string, string>> = {
   "ui.longSummaryNote": "This may take a little longer than usual.",
   "ui.readyInBand": "Summary ready, within the band.",
   "ui.readyOutBand":
-    "Summary ready (out of band after retries; the closest attempt was delivered).",
+    "No summary delivered (no attempt entered the band after retries).",
   "ui.unexpectedError": "Unexpected error: {message}",
   "ui.missingElement": "Element #{id} is missing from index.html",
   "ui.error.invalidUrl":
@@ -153,7 +153,7 @@ const DE: Readonly<Record<string, string>> = {
   "ui.longSummaryNote": "Das kann etwas länger als üblich dauern.",
   "ui.readyInBand": "Zusammenfassung fertig, innerhalb des Bandes.",
   "ui.readyOutBand":
-    "Zusammenfassung fertig (nach den Wiederholungen außerhalb des Bandes; der nächstgelegene Versuch wurde übernommen).",
+    "Keine Zusammenfassung übernommen (kein Versuch lag nach den Wiederholungen innerhalb des Bandes).",
   "ui.unexpectedError": "Unerwarteter Fehler: {message}",
   "ui.missingElement": "Das Element #{id} fehlt in index.html",
   "ui.error.invalidUrl":
@@ -205,7 +205,7 @@ const FR: Readonly<Record<string, string>> = {
   "ui.longSummaryNote": "Cela peut prendre un peu plus de temps que d'habitude.",
   "ui.readyInBand": "Résumé prêt, dans la plage.",
   "ui.readyOutBand":
-    "Résumé prêt (hors plage après les tentatives ; la tentative la plus proche a été livrée).",
+    "Aucun résumé livré (aucune tentative n'est entrée dans la plage après les tentatives).",
   "ui.unexpectedError": "Erreur inattendue : {message}",
   "ui.missingElement": "L'élément #{id} est absent de index.html",
   "ui.error.invalidUrl":
@@ -257,7 +257,7 @@ const IT: Readonly<Record<string, string>> = {
   "ui.longSummaryNote": "Potrebbe richiedere un po' più di tempo del solito.",
   "ui.readyInBand": "Riassunto pronto, entro l'intervallo.",
   "ui.readyOutBand":
-    "Riassunto pronto (fuori intervallo dopo i tentativi; è stato consegnato il tentativo più vicino).",
+    "Nessun riassunto consegnato (nessun tentativo è rientrato nell'intervallo dopo i tentativi).",
   "ui.unexpectedError": "Errore imprevisto: {message}",
   "ui.missingElement": "L'elemento #{id} manca in index.html",
   "ui.error.invalidUrl":
@@ -307,7 +307,7 @@ const ZH: Readonly<Record<string, string>> = {
   "ui.stageSummary": "正在用 Gemini 生成摘要…",
   "ui.longSummaryNote": "这可能比平时需要多一点时间。",
   "ui.readyInBand": "摘要已就绪,在区间内。",
-  "ui.readyOutBand": "摘要已就绪(重试后仍超出区间;已交付最接近的尝试结果)。",
+  "ui.readyOutBand": "未交付摘要(重试后仍无尝试进入区间)。",
   "ui.unexpectedError": "意外错误:{message}",
   "ui.missingElement": "index.html 中缺少元素 #{id}",
   "ui.error.invalidUrl":
