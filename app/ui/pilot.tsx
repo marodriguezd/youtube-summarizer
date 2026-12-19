@@ -1,5 +1,12 @@
+import type { CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
-import { ChartColumn } from "lucide-react";
+import {
+  ChartColumn,
+  Clapperboard,
+  History,
+  Settings,
+  type LucideIcon,
+} from "lucide-react";
 
 import {
   HistoryView,
@@ -14,14 +21,36 @@ import {
   type StatusSignal,
   type SummarizeViewDeps,
 } from "@/components/summarize-view";
-import { TabBar, type TabView } from "@/components/tab-bar";
+import { FleetNavBar } from "@/components/nav/FleetNavBar";
 import type { HistoryEntry } from "@/ui/history";
 import { DEFAULT_UI_LANGUAGE } from "@/ui/i18n";
 import { DEFAULT_SETTINGS, type AppSettings } from "@/ui/settings";
 
+export type TabView = "summarize" | "history" | "settings";
+
+const TABS: { view: TabView; Icon: LucideIcon }[] = [
+  { view: "summarize", Icon: Clapperboard },
+  { view: "history", Icon: History },
+  { view: "settings", Icon: Settings },
+];
+
+// Adaptador fino sobre el módulo de navegación compartido de la flota
+// (components/nav/FleetNavBar: la geometría y el estándar viven ahí).
+// Este fichero solo conoce esta app: sus tres destinos y sus tokens
+// Verdigrís, que entrega al módulo por sus variables --fleetnav-*
+// (cada var() se resuelve por esquema desde el @theme). La barra es la
+// única navegación a todo ancho de la app: no se le pasa hideFromMd.
+const fleetNavTheme = {
+  "--fleetnav-surface": "color-mix(in srgb, var(--bar) 82%, transparent)",
+  "--fleetnav-border": "var(--border)",
+  "--fleetnav-selected-bg": "var(--accent)",
+  "--fleetnav-selected-fg": "var(--accent-foreground)",
+  "--fleetnav-fg": "var(--muted-foreground)",
+} as CSSProperties;
+
 export interface PilotHandle {
   setHeader(title: string, hint: string): void;
-  setNavLabels(labels: Record<TabView, string>): void;
+  setNavLabels(labels: Record<TabView, string>, ariaLabel: string): void;
 }
 
 export function mountPilot(
@@ -30,9 +59,14 @@ export function mountPilot(
   onNavigate: (view: TabView) => void,
 ): PilotHandle {
   let header = { title: "", hint: "" };
-  let nav: { view: TabView; labels: Record<TabView, string> } = {
+  let nav: {
+    view: TabView;
+    labels: Record<TabView, string>;
+    ariaLabel: string;
+  } = {
     view: "summarize",
     labels: { summarize: "", history: "", settings: "" },
+    ariaLabel: "",
   };
   const headerReact = createRoot(headerRoot);
   const navReact = createRoot(navRoot);
@@ -61,15 +95,23 @@ export function mountPilot(
   };
   const renderNav = (): void => {
     navReact.render(
-      <TabBar
-        value={nav.view}
-        labels={nav.labels}
-        onValueChange={(view) => {
-          nav = { ...nav, view };
-          renderNav();
-          onNavigate(view);
-        }}
-      />,
+      <div style={fleetNavTheme}>
+        <FleetNavBar
+          items={TABS.map(({ view, Icon }) => ({
+            id: view,
+            icon: Icon,
+            label: nav.labels[view],
+          }))}
+          activeId={nav.view}
+          onSelect={(id) => {
+            const view = id as TabView;
+            nav = { ...nav, view };
+            renderNav();
+            onNavigate(view);
+          }}
+          ariaLabel={nav.ariaLabel}
+        />
+      </div>,
     );
   };
 
@@ -80,8 +122,8 @@ export function mountPilot(
       header = { title, hint };
       renderHeader();
     },
-    setNavLabels(labels: Record<TabView, string>): void {
-      nav = { ...nav, labels };
+    setNavLabels(labels: Record<TabView, string>, ariaLabel: string): void {
+      nav = { ...nav, labels, ariaLabel };
       renderNav();
     },
   };

@@ -5,8 +5,8 @@
 // and the UI language.
 //
 // Interfaz v2 (decisiones de Miguel, 16 dic 2026): barra flotante de
-// cristal con tres destinos (Resumir / Historial / Ajustes) e
-// indicador viajero con muelle, al estilo de Project Mountain;
+// cristal con tres destinos (Resumir / Historial / Ajustes), hoy el
+// módulo de navegación compartido de la flota (estándar Mountain);
 // historial local de resúmenes; copia en formato WhatsApp además de
 // la de Discord; paleta Verdigrís en ui/tailwind.css (@theme).
 
@@ -29,6 +29,7 @@ import {
   type PilotHandle,
   type SettingsHandle,
   type SummarizeHandle,
+  type TabView,
 } from "./pilot";
 import {
   DEFAULT_SETTINGS,
@@ -36,7 +37,6 @@ import {
   type AppSettings,
   type SettingsStore,
 } from "./settings";
-import type { TabView } from "../components/tab-bar";
 
 let store: SettingsStore | null = null;
 let settings: AppSettings = { ...DEFAULT_SETTINGS };
@@ -131,8 +131,9 @@ const history: HistoryHandle = mountHistory(
     },
   },
 );
-// --- Barra flotante: el componente React (components/tab-bar.tsx)
-// gobierna los destinos; aquí solo se conmutan las vistas. ---
+// --- Barra flotante: el módulo canónico FleetNavBar
+// (components/nav/), adaptado en ui/pilot.tsx, gobierna los
+// destinos; aquí solo se conmutan las vistas. ---
 
 type ViewName = TabView;
 const VIEW_NAMES: ViewName[] = ["summarize", "history", "settings"];
@@ -173,11 +174,14 @@ function applyLanguage(): void {
     t(key, lang).replace(/^[^\p{L}]+/u, "");
   pilot.setHeader(plainText("ui.appTitle"), t("ui.hint", lang));
   summarize.setLanguage(lang);
-  pilot.setNavLabels({
-    summarize: plainText("ui.navSummarize"),
-    history: plainText("ui.navHistory"),
-    settings: plainText("ui.navSettings"),
-  });
+  pilot.setNavLabels(
+    {
+      summarize: plainText("ui.navSummarize"),
+      history: plainText("ui.navHistory"),
+      settings: plainText("ui.navSettings"),
+    },
+    t("ui.navMain", lang),
+  );
   history.setLanguage(lang);
   settingsView.setLanguage(lang);
   pushHistory();
