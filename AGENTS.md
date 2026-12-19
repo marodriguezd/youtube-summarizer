@@ -1,6 +1,6 @@
 # youtube-summarizer — reglas
 
-Bot de Telegram + CLI y app (Tauri + Capacitor) que transcriben y resumen vídeos de YouTube (NoteGPT → youtube-transcript-api → Gemini). El bot es Python 3.14 en `src/`; la app es React 19 + Tailwind 4 + shadcn/Radix (`app/components/`, `app/ui/`) sobre el core TypeScript recreado en `app/core/`, sin Python. El resumen va en doble vía — corta y jerárquica por bloques (≥4.000 palabras) — con jueces Decisions sobre los bloques y sobre la salida, implementados en el core TS y espejados en el bot.
+Bot de Telegram + CLI y app (Tauri + Capacitor) que transcriben y resumen vídeos de YouTube (NoteGPT → youtube-transcript-api → Gemini). El bot es Python 3.14 en `src/`; la app es React 19 + Tailwind 4 + shadcn/Radix (`app/components/`, `app/ui/`) sobre el core TypeScript recreado en `app/core/`, sin Python. El resumen va en doble vía — corta y jerárquica por bloques (≥4.000 palabras) — con jueces Decisions sobre los bloques, sobre la salida y sobre la salida formateada, implementados en el core TS y espejados en el bot.
 
 ## Las puertas (guantelete por producto)
 
@@ -10,7 +10,7 @@ Un comando por producto, idéntico en local y en CI:
 - **Bot (Python)**: `./tool/gauntlet-bot.sh` — `ruff format --check` → `ruff check` (avisos = errores) → suite Python completa → guardarraíles.
 - **Todo el repo**: `./tool/gauntlet-all.sh` corre ambas en secuencia.
 
-Nada se da por bueno sin su puerta en verde; la CI de cada PR ejecuta esos mismos scripts, un job por producto. Preparación (una vez): el bot, con `./setup.sh` (es `uv sync`: intérprete, dependencias y ruff salen de `pyproject.toml` + `uv.lock`, nunca de pip); la app, solo con `npm ci` en `app/`. Conteos de referencia (0.4.0, P7.1): suite Vitest 192 tests en 21 ficheros; suite del bot 224 tests.
+Nada se da por bueno sin su puerta en verde; la CI de cada PR ejecuta esos mismos scripts, un job por producto. Preparación (una vez): el bot, con `./setup.sh` (es `uv sync`: intérprete, dependencias y ruff salen de `pyproject.toml` + `uv.lock`, nunca de pip); la app, solo con `npm ci` en `app/`. Conteos de referencia (0.4.0, P7.1): suite Vitest 192 tests en 21 ficheros; suite del bot 243 tests (tras el juez de formato espejo).
 
 ## La interfaz de la app
 

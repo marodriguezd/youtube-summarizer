@@ -54,6 +54,7 @@ _ES = {
         "Usa /retry si quieres forzar un nuevo intento."
     ),
     "bot.processing": "⏳ Obteniendo transcripción y resumiendo...",
+    "bot.long_summary_note": "⏳ Esto puede tardar un poco más de lo habitual.",
     "bot.no_transcript": (
         "❌ No pude obtener transcripción. El vídeo puede no tener subtítulos "
         "o YouTube está bloqueando la IP.\n\n"
@@ -174,8 +175,9 @@ _ES = {
     "pipeline.no_transcript": "❌ No se pudo obtener transcripción.",
     "pipeline.transcript_chars": "📏 Transcripción: {count} caracteres",
     "pipeline.summarizing": "🤖 Resumiendo con Gemini...",
+    "pipeline.long_summary_note": "⏳ Esto puede tardar un poco más de lo habitual.",
     "pipeline.error": "❌ {error}",
-    "pipeline.out_of_band": "⚠️ Aviso: el resumen no alcanzó la banda objetivo de 1780–1980 caracteres ({chars} caracteres); se entrega el intento más cercano.",
+    "pipeline.out_of_band": "⚠️ Aviso: el resumen no alcanzó la banda objetivo de 1780–1980 caracteres ({chars} caracteres); sin un intento dentro de la banda tras los reintentos, no se entrega ningún resumen.",
     "pipeline.saved": "📄 Resumen guardado en: {path}",
     "pipeline.usage": "Uso: python src/pipeline.py <url> [-o archivo]",
     # --- run.py ---
@@ -246,6 +248,7 @@ _EN = {
         "Use /retry if you want to force a new attempt."
     ),
     "bot.processing": "⏳ Fetching transcript and summarizing...",
+    "bot.long_summary_note": "⏳ This may take a little longer than usual.",
     "bot.no_transcript": (
         "❌ I couldn't get a transcript. The video may have no subtitles "
         "or YouTube is blocking the IP.\n\n"
@@ -366,8 +369,9 @@ _EN = {
     "pipeline.no_transcript": "❌ Could not get a transcript.",
     "pipeline.transcript_chars": "📏 Transcript: {count} characters",
     "pipeline.summarizing": "🤖 Summarizing with Gemini...",
+    "pipeline.long_summary_note": "⏳ This may take a little longer than usual.",
     "pipeline.error": "❌ {error}",
-    "pipeline.out_of_band": "⚠️ Note: the summary didn't reach the target band of 1780–1980 characters ({chars} characters); delivering the closest attempt.",
+    "pipeline.out_of_band": "⚠️ Note: the summary didn't reach the target band of 1780–1980 characters ({chars} characters); with no attempt within the band after the retries, no summary is delivered.",
     "pipeline.saved": "📄 Summary saved to: {path}",
     "pipeline.usage": "Usage: python src/pipeline.py <url> [-o file]",
     # --- run.py ---
@@ -438,6 +442,7 @@ _DE = {
         "Nutze /retry, wenn du einen neuen Versuch erzwingen willst."
     ),
     "bot.processing": "⏳ Transkript wird abgerufen und zusammengefasst...",
+    "bot.long_summary_note": "⏳ Das kann etwas länger als üblich dauern.",
     "bot.no_transcript": (
         "❌ Ich konnte kein Transkript abrufen. Das Video hat möglicherweise keine Untertitel "
         "oder YouTube blockiert die IP.\n\n"
@@ -558,8 +563,9 @@ _DE = {
     "pipeline.no_transcript": "❌ Es konnte kein Transkript abgerufen werden.",
     "pipeline.transcript_chars": "📏 Transkript: {count} Zeichen",
     "pipeline.summarizing": "🤖 Zusammenfassung mit Gemini...",
+    "pipeline.long_summary_note": "⏳ Das kann etwas länger als üblich dauern.",
     "pipeline.error": "❌ {error}",
-    "pipeline.out_of_band": "⚠️ Hinweis: Die Zusammenfassung hat das Zielband von 1780–1980 Zeichen nicht erreicht ({chars} Zeichen); der nächste Versuch wird geliefert.",
+    "pipeline.out_of_band": "⚠️ Hinweis: Die Zusammenfassung hat das Zielband von 1780–1980 Zeichen nicht erreicht ({chars} Zeichen); ohne einen Versuch innerhalb des Bandes nach den Wiederholungen wird keine Zusammenfassung geliefert.",
     "pipeline.saved": "📄 Zusammenfassung gespeichert unter: {path}",
     "pipeline.usage": "Verwendung: python src/pipeline.py <url> [-o Datei]",
     # --- run.py ---
@@ -630,6 +636,7 @@ _FR = {
         "Utilise /retry si tu veux forcer une nouvelle tentative."
     ),
     "bot.processing": "⏳ Récupération de la transcription et résumé en cours...",
+    "bot.long_summary_note": "⏳ Cela peut prendre un peu plus de temps que d'habitude.",
     "bot.no_transcript": (
         "❌ Je n'ai pas pu obtenir de transcription. La vidéo n'a peut-être pas de sous-titres "
         "ou YouTube bloque l'IP.\n\n"
@@ -750,8 +757,9 @@ _FR = {
     "pipeline.no_transcript": "❌ Impossible d'obtenir une transcription.",
     "pipeline.transcript_chars": "📏 Transcription : {count} caractères",
     "pipeline.summarizing": "🤖 Résumé avec Gemini...",
+    "pipeline.long_summary_note": "⏳ Cela peut prendre un peu plus de temps que d'habitude.",
     "pipeline.error": "❌ {error}",
-    "pipeline.out_of_band": "⚠️ Remarque : le résumé n'a pas atteint la bande cible de 1780–1980 caractères ({chars} caractères) ; la tentative la plus proche est livrée.",
+    "pipeline.out_of_band": "⚠️ Remarque : le résumé n'a pas atteint la bande cible de 1780–1980 caractères ({chars} caractères) ; sans tentative dans la bande après les réessais, aucun résumé n'est livré.",
     "pipeline.saved": "📄 Résumé enregistré dans : {path}",
     "pipeline.usage": "Utilisation : python src/pipeline.py <url> [-o fichier]",
     # --- run.py ---
@@ -822,6 +830,7 @@ _IT = {
         "Usa /retry se vuoi forzare un nuovo tentativo."
     ),
     "bot.processing": "⏳ Recupero della trascrizione e riassunto in corso...",
+    "bot.long_summary_note": "⏳ Potrebbe richiedere un po' più di tempo del solito.",
     "bot.no_transcript": (
         "❌ Non sono riuscito a ottenere la trascrizione. Il video potrebbe non avere sottotitoli "
         "o YouTube sta bloccando l'IP.\n\n"
@@ -942,8 +951,9 @@ _IT = {
     "pipeline.no_transcript": "❌ Impossibile ottenere la trascrizione.",
     "pipeline.transcript_chars": "📏 Trascrizione: {count} caratteri",
     "pipeline.summarizing": "🤖 Riassunto con Gemini...",
+    "pipeline.long_summary_note": "⏳ Potrebbe richiedere un po' più di tempo del solito.",
     "pipeline.error": "❌ {error}",
-    "pipeline.out_of_band": "⚠️ Avviso: il riassunto non ha raggiunto la banda obiettivo di 1780–1980 caratteri ({chars} caratteri); viene consegnato il tentativo più vicino.",
+    "pipeline.out_of_band": "⚠️ Avviso: il riassunto non ha raggiunto la banda obiettivo di 1780–1980 caratteri ({chars} caratteri); senza un tentativo entro la banda dopo i tentativi, non viene consegnato alcun riassunto.",
     "pipeline.saved": "📄 Riassunto salvato in: {path}",
     "pipeline.usage": "Uso: python src/pipeline.py <url> [-o file]",
     # --- run.py ---
@@ -1012,6 +1022,7 @@ _ZH = {
         "⏭️ 视频 <code>{video_id}</code> 之前已处理过。如需强制重试,请使用 /retry。"
     ),
     "bot.processing": "⏳ 正在获取字幕并生成摘要…",
+    "bot.long_summary_note": "⏳ 这可能比平时需要多一点时间。",
     "bot.no_transcript": (
         "❌ 无法获取字幕。该视频可能没有字幕,或 YouTube 正在封锁该 IP。\n\n"
         "📌 <b>你可以重新发送链接</b>以自动重试。\n"
@@ -1131,8 +1142,9 @@ _ZH = {
     "pipeline.no_transcript": "❌ 无法获取字幕。",
     "pipeline.transcript_chars": "📏 字幕:{count} 个字符",
     "pipeline.summarizing": "🤖 正在用 Gemini 生成摘要…",
+    "pipeline.long_summary_note": "⏳ 这可能比平时需要多一点时间。",
     "pipeline.error": "❌ {error}",
-    "pipeline.out_of_band": "⚠️ 提示：摘要未达到 1780–1980 个字符的目标区间（{chars} 个字符）；将交付最接近的尝试。",
+    "pipeline.out_of_band": "⚠️ 提示：摘要未达到 1780–1980 个字符的目标区间（{chars} 个字符）；重试后仍无尝试进入区间，不交付任何摘要。",
     "pipeline.saved": "📄 摘要已保存到:{path}",
     "pipeline.usage": "用法:python src/pipeline.py <url> [-o 文件]",
     # --- run.py ---

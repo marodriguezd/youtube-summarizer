@@ -21,9 +21,11 @@ logging.basicConfig(
 log = logging.getLogger("bot")
 
 try:
-    from .decisions import compose_judge
+    from .blocks import HIERARCHICAL_MIN_WORDS, count_words
+    from .decisions import compose_judges
     from .i18n import t
     from .summarizer import (
+        chunk_message,
         clean_result,
         redact_secrets,
         summarize_transcript,
@@ -31,9 +33,11 @@ try:
     )
     from .transcriber import extract_video_id, fetch_transcript, note_login
 except ImportError:
-    from src.decisions import compose_judge
+    from src.blocks import HIERARCHICAL_MIN_WORDS, count_words
+    from src.decisions import compose_judges
     from src.i18n import t
     from src.summarizer import (
+        chunk_message,
         clean_result,
         redact_secrets,
         summarize_transcript,
@@ -223,107 +227,6 @@ def tg_delete(chat_id: int, message_id: int) -> bool:
         return False
 
 
-def chunk_message(text: str, max_len: int = 1980) -> list[str]:
-    """
-    Divide un mensaje en fragmentos donde cada uno es <= max_len (por defecto 1980: 99 % del límite de 2000 de Discord).
-    Prioriza cortes en:
-    1. Encabezados markdown (\\n\\n###  o \\n\\n## )
-    2. Párrafos (\\n\\n)
-    3. Saltos de línea (\\n)
-    4. Fin de oraciones (. , ! , ? )
-    5. Espacios (' ')
-    6. Corte forzado si no hay delimitadores
-    Mantiene balanceados los bloques de código (```) entre fragmentos.
-    """
-    if max_len <= 0:
-        raise ValueError("max_len debe ser positivo")
-    if not text:
-        return [""]
-    if len(text) <= max_len:
-        return [text]
-
-    chunks = []
-    remaining = text
-    in_code_block = False
-
-    while remaining:
-        prefix = "```\n" if in_code_block else ""
-        if len(prefix) + len(remaining) <= max_len:
-            chunks.append(prefix + remaining)
-            break
-
-        reserve_close = 5
-        available = max_len - len(prefix) - reserve_close
-        if available <= 0:
-            available = max_len - len(prefix)
-
-        target_slice = remaining[:available]
-
-        split_idx = -1
-        split_len = 0
-        for pattern in ("\n\n### ", "\n\n## "):
-            pos = target_slice.rfind(pattern)
-            if pos > 0:
-                split_idx = pos
-                split_len = 2
-                break
-
-        if split_idx == -1:
-            pos = target_slice.rfind("\n\n")
-            if pos > 0:
-                split_idx = pos
-                split_len = 2
-
-        if split_idx == -1:
-            pos = target_slice.rfind("\n")
-            if pos > 0:
-                split_idx = pos
-                split_len = 1
-
-        if split_idx == -1:
-            best_p = -1
-            for punct in (". ", "! ", "? "):
-                p = target_slice.rfind(punct)
-                best_p = max(best_p, p)
-            if best_p > 0:
-                split_idx = best_p + 1
-                split_len = 1
-
-        if split_idx == -1:
-            pos = target_slice.rfind(" ")
-            if pos > 0:
-                split_idx = pos
-                split_len = 1
-
-        if split_idx <= 0:
-            split_idx = available
-            split_len = 0
-
-        head = remaining[:split_idx]
-        tail = remaining[split_idx + split_len :]
-
-        code_fence_count = head.count("```")
-        if code_fence_count % 2 == 1:
-            in_code_block = not in_code_block
-
-        chunk = prefix + head
-        if in_code_block:
-            chunk += "\n```"
-
-        chunks.append(chunk)
-        remaining = tail
-
-    verified_chunks = []
-    for c in chunks:
-        if len(c) <= max_len:
-            verified_chunks.append(c)
-        else:
-            for sub in range(0, len(c), max_len):
-                verified_chunks.append(c[sub : sub + max_len])
-
-    return verified_chunks
-
-
 def tg_send_long(chat_id: int, text: str, parse_mode: str | None = None) -> bool:
     """Envía texto dividiéndolo en fragmentos limpios de máximo 1980 caracteres."""
     chunks = chunk_message(text, max_len=1980)
@@ -504,14 +407,19 @@ def main():
 
                     log.info(f"Transcripción: {len(transcript)} chars")
 
+                    if count_words(transcript) >= HIERARCHICAL_MIN_WORDS:
+                        tg_send(chat_id, t("bot.long_summary_note"))
+
                     video_url = f"https://youtu.be/{video_id}"
                     try:
+                        judge, format_judge = compose_judges(GOOGLE_API_KEY)
                         summary = summarize_transcript(
                             transcript,
                             video_url,
                             GOOGLE_API_KEY,
                             os.environ.get("SUMMARY_LANGUAGE", "es"),
-                            judge=compose_judge(GOOGLE_API_KEY),
+                            judge=judge,
+                            format_judge=format_judge,
                         )
                     except RuntimeError as e:
                         log.error(f"Gemini error: {redact_secrets(str(e))}")

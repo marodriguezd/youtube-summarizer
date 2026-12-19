@@ -5,7 +5,8 @@ decisión de Miguel, 14 dic):
 
 - I-P3: presupuesto global de tiempo por vídeo en call_gemini — agotado
   sin ningún intento, error claro y ni una llamada HTTP; agotado a
-  mitad, se devuelve el mejor intento que haya.
+  mitad, sube el error de presupuesto sin entregar el intento (la
+  banda es una puerta dura: nunca se entrega fuera de banda).
 - I-P4: rotación de bot.log al arrancar y lectura de logs acotada
   (_tail_lines no carga el fichero entero).
 """
@@ -69,7 +70,7 @@ class TestSummaryTimeBudget(unittest.TestCase):
             )
         mock_post.assert_not_called()
 
-    def test_deadline_mid_work_returns_best_attempt(self):
+    def test_deadline_mid_work_fails_with_budget_error(self):
         invalid = "resumen corto que no entra en banda"
         fake = _TickingMonotonic(step=1.0)
         with (
@@ -78,11 +79,13 @@ class TestSummaryTimeBudget(unittest.TestCase):
             mock.patch.object(
                 summarizer.requests, "post", return_value=_gemini_response(invalid)
             ) as mock_post,
+            self.assertRaises(RuntimeError) as ctx,
         ):
-            result = summarizer.call_gemini("transcripción", "https://youtu.be/x", "k")
-        # Un solo intento HTTP: al agotarse el presupuesto se entrega ese.
+            summarizer.call_gemini("transcripción", "https://youtu.be/x", "k")
+        # Un solo intento HTTP: al agotarse el presupuesto sube su
+        # error claro; la puerta dura no entrega el intento.
         self.assertEqual(mock_post.call_count, 1)
-        self.assertEqual(result, summarizer.clean_result(invalid))
+        self.assertIn("Tiempo máximo por vídeo agotado", str(ctx.exception))
 
 
 class TestLogRotation(unittest.TestCase):

@@ -7,14 +7,16 @@ import os
 import sys
 
 try:
+    from .blocks import HIERARCHICAL_MIN_WORDS, count_words
     from .config import load_env
-    from .decisions import compose_judge
+    from .decisions import compose_judges
     from .i18n import t
     from .summarizer import redact_secrets, summarize_transcript, verify_summary
     from .transcriber import extract_video_id, fetch_transcript, note_login
 except ImportError:
+    from src.blocks import HIERARCHICAL_MIN_WORDS, count_words
     from src.config import load_env
-    from src.decisions import compose_judge
+    from src.decisions import compose_judges
     from src.i18n import t
     from src.summarizer import redact_secrets, summarize_transcript, verify_summary
     from src.transcriber import extract_video_id, fetch_transcript, note_login
@@ -42,15 +44,19 @@ def run_pipeline(url: str, output: str | None = None):
         sys.exit(1)
 
     print(t("pipeline.transcript_chars", count=len(transcript)), file=sys.stderr)
+    if count_words(transcript) >= HIERARCHICAL_MIN_WORDS:
+        print(t("pipeline.long_summary_note"), file=sys.stderr)
     print(t("pipeline.summarizing"), file=sys.stderr)
 
+    judge, format_judge = compose_judges(api_key)
     try:
         summary = summarize_transcript(
             transcript,
             url,
             api_key,
             os.environ.get("SUMMARY_LANGUAGE", "es"),
-            judge=compose_judge(api_key),
+            judge=judge,
+            format_judge=format_judge,
         )
     except RuntimeError as e:
         print(t("pipeline.error", error=redact_secrets(str(e))), file=sys.stderr)
