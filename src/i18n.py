@@ -62,7 +62,7 @@ _ES = {
         "O usa /retry para gestionar los fallos."
     ),
     "bot.gemini_error": "❌ Error al resumir: {error}\n\nReenvía el enlace para reintentar.",
-    "bot.out_of_band": "⚠️ Este resumen no alcanzó la banda objetivo (1780–1980 caracteres) tras todos los intentos; te entrego el más cercano ({chars} caracteres).",
+    "bot.out_of_band": "⚠️ Este resumen no alcanzó la banda objetivo (1780–1980 caracteres) tras todos los intentos ({chars} caracteres); sin un intento dentro de la banda, no te entrego ningún resumen.",
     # --- comunes ---
     "common.press_enter": "  Presiona Enter...",
     "common.press_enter_continue": "  Presiona Enter para continuar...",
@@ -256,7 +256,7 @@ _EN = {
         "Or use /retry to manage the failures."
     ),
     "bot.gemini_error": "❌ Error while summarizing: {error}\n\nResend the link to retry.",
-    "bot.out_of_band": "⚠️ This summary didn't reach the target band (1780–1980 characters) after all attempts; here is the closest one ({chars} characters).",
+    "bot.out_of_band": "⚠️ This summary didn't reach the target band (1780–1980 characters) after all attempts ({chars} characters); with no attempt within the band, no summary is delivered.",
     # --- common ---
     "common.press_enter": "  Press Enter...",
     "common.press_enter_continue": "  Press Enter to continue...",
@@ -450,7 +450,7 @@ _DE = {
         "Oder verwalte die Fehler mit /retry."
     ),
     "bot.gemini_error": "❌ Fehler beim Zusammenfassen: {error}\n\nSende den Link erneut, um es noch einmal zu versuchen.",
-    "bot.out_of_band": "⚠️ Diese Zusammenfassung hat das Zielband (1780–1980 Zeichen) nach allen Versuchen nicht erreicht; hier ist der nächste Versuch ({chars} Zeichen).",
+    "bot.out_of_band": "⚠️ Diese Zusammenfassung hat das Zielband (1780–1980 Zeichen) nach allen Versuchen nicht erreicht ({chars} Zeichen); ohne einen Versuch innerhalb des Bandes wird keine Zusammenfassung geliefert.",
     # --- Gemeinsames ---
     "common.press_enter": "  Drücke Enter...",
     "common.press_enter_continue": "  Drücke Enter, um fortzufahren...",
@@ -644,7 +644,7 @@ _FR = {
         "Ou utilise /retry pour gérer les échecs."
     ),
     "bot.gemini_error": "❌ Erreur lors du résumé : {error}\n\nRenvoie le lien pour réessayer.",
-    "bot.out_of_band": "⚠️ Ce résumé n'a pas atteint la bande cible (1780–1980 caractères) après tous les essais ; voici la tentative la plus proche ({chars} caractères).",
+    "bot.out_of_band": "⚠️ Ce résumé n'a pas atteint la bande cible (1780–1980 caractères) après tous les essais ({chars} caractères) ; sans tentative dans la bande, aucun résumé n'est livré.",
     # --- communs ---
     "common.press_enter": "  Appuie sur Entrée...",
     "common.press_enter_continue": "  Appuie sur Entrée pour continuer...",
@@ -838,7 +838,7 @@ _IT = {
         "Oppure usa /retry per gestire gli errori."
     ),
     "bot.gemini_error": "❌ Errore durante il riassunto: {error}\n\nReinvia il link per riprovare.",
-    "bot.out_of_band": "⚠️ Questo riassunto non ha raggiunto la banda obiettivo (1780–1980 caratteri) dopo tutti i tentativi; ecco il tentativo più vicino ({chars} caratteri).",
+    "bot.out_of_band": "⚠️ Questo riassunto non ha raggiunto la banda obiettivo (1780–1980 caratteri) dopo tutti i tentativi ({chars} caratteri); senza un tentativo entro la banda, non viene consegnato alcun riassunto.",
     # --- comuni ---
     "common.press_enter": "  Premi Invio...",
     "common.press_enter_continue": "  Premi Invio per continuare...",
@@ -1029,7 +1029,7 @@ _ZH = {
         "或使用 /retry 管理失败记录。"
     ),
     "bot.gemini_error": "❌ 生成摘要时出错:{error}\n\n请重新发送链接以重试。",
-    "bot.out_of_band": "⚠️ 这篇摘要经过所有尝试仍未达到目标区间（1780–1980 个字符）；这是最接近的一次（{chars} 个字符）。",
+    "bot.out_of_band": "⚠️ 这篇摘要经过所有尝试仍未达到目标区间（1780–1980 个字符），最接近的一次为 {chars} 个字符；没有一次进入区间，因此不交付任何摘要。",
     # --- 通用 ---
     "common.press_enter": "  按回车键…",
     "common.press_enter_continue": "  按回车键继续…",
