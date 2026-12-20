@@ -20,6 +20,8 @@
     --color-muted: var(--muted);
     --color-tertiary-foreground: var(--tertiary-foreground);
     --color-tertiary: var(--tertiary);
+    --color-on-tertiary-container: var(--on-tertiary-container);
+    --color-tertiary-container: var(--tertiary-container);
     --color-secondary-foreground: var(--secondary-foreground);
     --color-secondary: var(--secondary);
     --color-primary-foreground: var(--primary-foreground);
@@ -69,6 +71,8 @@
     --secondary-foreground: #ffffff;
     --tertiary: #8a4d12;
     --tertiary-foreground: #ffffff;
+    --tertiary-container: #eacdb0;
+    --on-tertiary-container: #3a2006;
     --muted: #e7ebe0;
     --muted-foreground: #55604c;
     --accent: #c8eab0;
@@ -96,6 +100,8 @@
         --secondary-foreground: #0d2b1d;
         --tertiary: #ffb86a;
         --tertiary-foreground: #4a2c00;
+        --tertiary-container: #503517;
+        --on-tertiary-container: #f0cca5;
         --muted: #1e1f27;
         --muted-foreground: #c4c5d6;
         --accent: #295017;
