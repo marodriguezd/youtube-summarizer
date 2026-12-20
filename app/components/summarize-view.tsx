@@ -5,7 +5,13 @@ import { SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS } from "@/core/verify";
 import { toWhatsAppFormat } from "@/core/whatsapp";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -146,35 +152,37 @@ export function SummarizeView({
   return (
     <>
       <Card>
-        <form onSubmit={onSubmit} className="flex flex-col gap-3">
-          <Label
-            htmlFor="url"
-            className="text-xs font-semibold tracking-widest text-primary uppercase"
-          >
-            {t("ui.urlLabel", lang)}
-          </Label>
-          <div className="flex items-center gap-2">
-            <Input
-              id="url"
-              type="text"
-              inputMode="url"
-              placeholder="https://www.youtube.com/watch?v=…"
-              required
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
-              size="field"
-              className="flex-1"
-            />
-            <Button
-              type="submit"
-              size="action"
-              disabled={working}
-              className="hover:bg-primary disabled:pointer-events-auto disabled:opacity-60"
+        <CardContent>
+          <form onSubmit={onSubmit} className="flex flex-col gap-3">
+            <Label
+              htmlFor="url"
+              className="text-xs font-semibold tracking-widest text-primary uppercase"
             >
-              {t("ui.summarize", lang)}
-            </Button>
-          </div>
-        </form>
+              {t("ui.urlLabel", lang)}
+            </Label>
+            <div className="flex items-center gap-2">
+              <Input
+                id="url"
+                type="text"
+                inputMode="url"
+                placeholder="https://www.youtube.com/watch?v=…"
+                required
+                value={url}
+                onChange={(event) => setUrl(event.target.value)}
+                size="field"
+                className="flex-1"
+              />
+              <Button
+                type="submit"
+                size="action"
+                disabled={working}
+                className="hover:bg-primary disabled:pointer-events-auto disabled:opacity-60"
+              >
+                {t("ui.summarize", lang)}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
       </Card>
 
       {working && longRun && (
@@ -190,80 +198,88 @@ export function SummarizeView({
 
       {result && (
         <Card>
-          <div className="flex items-start gap-3">
-            {thumbVisible && (
-              <img
-                src={`https://i.ytimg.com/vi/${result.videoId}/hqdefault.jpg`}
-                alt=""
-                className="w-32 shrink-0 rounded-lg"
-                onError={() => setThumbVisible(false)}
-              />
-            )}
-            <div className="flex min-w-0 flex-col items-start gap-1.5">
-              <h2 className="text-[1.1rem]">{t("ui.resultTitle", lang)}</h2>
-              <p className="m-0 font-semibold">
-                {summaryTitle(result.summary, result.videoUrl)}
-              </p>
-              <Badge
-                variant={result.inBand ? "default" : "warning"}
-                title={t("ui.charCountTitle", lang)}
-              >
-                {result.inBand ? <Check /> : <TriangleAlert />}
-                {t("ui.charCount", lang, {
-                  count: result.charCount,
-                  min: SUMMARY_MIN_CHARS,
-                  max: SUMMARY_MAX_CHARS,
-                })}
-              </Badge>
+          <CardHeader>
+            <div className="flex items-start gap-3">
+              {thumbVisible && (
+                <img
+                  src={`https://i.ytimg.com/vi/${result.videoId}/hqdefault.jpg`}
+                  alt=""
+                  className="w-32 shrink-0 rounded-lg"
+                  onError={() => setThumbVisible(false)}
+                />
+              )}
+              <div className="flex min-w-0 flex-col items-start gap-1.5">
+                <h2 className="text-[1.1rem]">{t("ui.resultTitle", lang)}</h2>
+                <p className="m-0 font-semibold">
+                  {summaryTitle(result.summary, result.videoUrl)}
+                </p>
+                <Badge
+                  variant={result.inBand ? "default" : "warning"}
+                  title={t("ui.charCountTitle", lang)}
+                >
+                  {result.inBand ? <Check /> : <TriangleAlert />}
+                  {t("ui.charCount", lang, {
+                    count: result.charCount,
+                    min: SUMMARY_MIN_CHARS,
+                    max: SUMMARY_MAX_CHARS,
+                  })}
+                </Badge>
+              </div>
             </div>
-          </div>
-          <pre
-            ref={resultPre}
-            className="m-0 max-h-[50vh] overflow-auto rounded-xl border border-border/50 bg-background p-3 whitespace-pre-wrap break-words"
-          >
-            {result.summary}
-          </pre>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              size="action"
-              className="hover:bg-primary"
-              onClick={() => onCopy(result.summary, "ui.copied")}
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <pre
+              ref={resultPre}
+              className="m-0 max-h-[50vh] overflow-auto rounded-xl border border-border/50 bg-background p-3 whitespace-pre-wrap break-words"
             >
-              <Copy data-icon="inline-start" />
-              {t("ui.copy", lang)}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="action"
-              onClick={() =>
-                onCopy(toWhatsAppFormat(result.summary), "ui.copiedWhatsApp")
-              }
-            >
-              <MessageCircle data-icon="inline-start" />
-              {t("ui.copyWhatsApp", lang)}
-            </Button>
-          </div>
+              {result.summary}
+            </pre>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="action"
+                className="hover:bg-primary"
+                onClick={() => onCopy(result.summary, "ui.copied")}
+              >
+                <Copy data-icon="inline-start" />
+                {t("ui.copy", lang)}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="action"
+                onClick={() =>
+                  onCopy(toWhatsAppFormat(result.summary), "ui.copiedWhatsApp")
+                }
+              >
+                <MessageCircle data-icon="inline-start" />
+                {t("ui.copyWhatsApp", lang)}
+              </Button>
+            </div>
+          </CardContent>
         </Card>
       )}
 
       {!result && latest && (
         <Card>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xs font-semibold tracking-widest text-primary uppercase">
+          <CardHeader className="gap-2">
+            <CardTitle className="text-xs font-semibold tracking-widest text-primary uppercase">
               {t("ui.resultTitle", lang)}
-            </span>
-            <span className="text-sm text-muted-foreground">
-              {new Date(latest.createdAt).toLocaleString(lang)}
-            </span>
-          </div>
-          <p className="m-0 font-semibold">
-            {summaryTitle(latest.summary, latest.url)}
-          </p>
-          <pre className="m-0 max-h-40 overflow-auto rounded-xl border border-border/50 bg-background p-3 whitespace-pre-wrap break-words">
-            {latest.summary}
-          </pre>
+            </CardTitle>
+            <CardAction>
+              <span className="text-sm text-muted-foreground">
+                {new Date(latest.createdAt).toLocaleString(lang)}
+              </span>
+            </CardAction>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <p className="m-0 font-semibold">
+              {summaryTitle(latest.summary, latest.url)}
+            </p>
+            <pre className="m-0 max-h-40 overflow-auto rounded-xl border border-border/50 bg-background p-3 whitespace-pre-wrap break-words">
+              {latest.summary}
+            </pre>
+          </CardContent>
         </Card>
       )}
     </>
