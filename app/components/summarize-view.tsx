@@ -12,11 +12,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   SummarizeError,
   summarizeVideo,
+  type SummarizeErrorKind,
   type SummarizeResult,
   type SummarizeStage,
 } from "@/ui/controller";
@@ -62,6 +63,7 @@ export function SummarizeView({
   const [working, setWorking] = useState(false);
   const [longRun, setLongRun] = useState(false);
   const [error, setError] = useState("");
+  const [errorKind, setErrorKind] = useState<SummarizeErrorKind | null>(null);
   const [result, setResult] = useState<SummarizeResult | null>(null);
   const [thumbVisible, setThumbVisible] = useState(true);
   const resultPre = useRef<HTMLPreElement>(null);
@@ -89,6 +91,7 @@ export function SummarizeView({
 
   const run = async (): Promise<void> => {
     setError("");
+    setErrorKind(null);
     setResult(null);
     setLongRun(false);
     setWorking(true);
@@ -126,6 +129,7 @@ export function SummarizeView({
       });
     } catch (e) {
       onStatus("");
+      setErrorKind(e instanceof SummarizeError ? e.kind : null);
       setError(
         e instanceof SummarizeError
           ? e.message
@@ -149,38 +153,51 @@ export function SummarizeView({
     void copyText(text, statusKey);
   };
 
+  // Solo el error de URL/vídeo marca el campo: es el que el usuario
+  // corrige editando este input (el enlace error↔campo vía
+  // aria-describedby es la pieza wcag B-5, aún no hecha).
+  const urlInvalid = errorKind === "invalid-url";
+
   return (
     <>
       <Card>
         <CardContent>
           <form onSubmit={onSubmit} className="flex flex-col gap-3">
-            <Label
-              htmlFor="url"
-              className="text-xs font-semibold tracking-widest text-primary uppercase"
-            >
-              {t("ui.urlLabel", lang)}
-            </Label>
-            <div className="flex items-center gap-2">
-              <Input
-                id="url"
-                type="text"
-                inputMode="url"
-                placeholder="https://www.youtube.com/watch?v=…"
-                required
-                value={url}
-                onChange={(event) => setUrl(event.target.value)}
-                size="field"
-                className="flex-1"
-              />
-              <Button
-                type="submit"
-                size="action"
-                disabled={working}
-                className="hover:bg-primary disabled:pointer-events-auto disabled:opacity-60"
+            <FieldGroup className="gap-3">
+              <Field
+                className="gap-3"
+                data-invalid={urlInvalid || undefined}
               >
-                {t("ui.summarize", lang)}
-              </Button>
-            </div>
+                <FieldLabel
+                  htmlFor="url"
+                  className="text-xs font-semibold tracking-widest text-primary uppercase"
+                >
+                  {t("ui.urlLabel", lang)}
+                </FieldLabel>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="url"
+                    type="text"
+                    inputMode="url"
+                    placeholder="https://www.youtube.com/watch?v=…"
+                    required
+                    aria-invalid={urlInvalid || undefined}
+                    value={url}
+                    onChange={(event) => setUrl(event.target.value)}
+                    size="field"
+                    className="flex-1"
+                  />
+                  <Button
+                    type="submit"
+                    size="action"
+                    disabled={working}
+                    className="hover:bg-primary disabled:pointer-events-auto disabled:opacity-60"
+                  >
+                    {t("ui.summarize", lang)}
+                  </Button>
+                </div>
+              </Field>
+            </FieldGroup>
           </form>
         </CardContent>
       </Card>

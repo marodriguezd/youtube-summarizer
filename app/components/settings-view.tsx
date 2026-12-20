@@ -2,8 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { LanguageMenu } from "@/components/language-menu";
 import { t } from "@/ui/i18n";
@@ -19,7 +19,9 @@ export interface SettingsViewDeps {
 
 const GROUP_LABEL =
   "text-xs font-semibold tracking-widest text-primary uppercase";
-const FIELD_LABEL = "text-base font-semibold";
+// leading-none fija la métrica que la etiqueta tenía con Label a secas:
+// FieldLabel aporta leading-snug de serie y la receta de la casa manda.
+const FIELD_LABEL = "text-base leading-none font-semibold";
 
 export function SettingsView({
   lang,
@@ -79,47 +81,49 @@ export function SettingsView({
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="ng-email" className={FIELD_LABEL}>
-              {t("ui.ngEmail", lang)}
-            </Label>
-            <Input
-              id="ng-email"
-              type="email"
-              autoComplete="username"
-              value={ngEmail}
-              onChange={(event) => setNgEmail(event.target.value)}
-              size="field"
-            />
-          </div>
-          <Separator className="bg-border/50" />
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="ng-password" className={FIELD_LABEL}>
-              {t("ui.ngPassword", lang)}
-            </Label>
-            <Input
-              id="ng-password"
-              type="password"
-              autoComplete="current-password"
-              value={ngPassword}
-              onChange={(event) => setNgPassword(event.target.value)}
-              size="field"
-            />
-          </div>
-          <Separator className="bg-border/50" />
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="gemini-key" className={FIELD_LABEL}>
-              {t("ui.geminiKey", lang)}
-            </Label>
-            <Input
-              id="gemini-key"
-              type="password"
-              autoComplete="off"
-              value={geminiApiKey}
-              onChange={(event) => setGeminiApiKey(event.target.value)}
-              size="field"
-            />
-          </div>
+          <FieldGroup className="gap-3">
+            <Field className="gap-1.5">
+              <FieldLabel htmlFor="ng-email" className={FIELD_LABEL}>
+                {t("ui.ngEmail", lang)}
+              </FieldLabel>
+              <Input
+                id="ng-email"
+                type="email"
+                autoComplete="username"
+                value={ngEmail}
+                onChange={(event) => setNgEmail(event.target.value)}
+                size="field"
+              />
+            </Field>
+            <Separator className="bg-border/50" />
+            <Field className="gap-1.5">
+              <FieldLabel htmlFor="ng-password" className={FIELD_LABEL}>
+                {t("ui.ngPassword", lang)}
+              </FieldLabel>
+              <Input
+                id="ng-password"
+                type="password"
+                autoComplete="current-password"
+                value={ngPassword}
+                onChange={(event) => setNgPassword(event.target.value)}
+                size="field"
+              />
+            </Field>
+            <Separator className="bg-border/50" />
+            <Field className="gap-1.5">
+              <FieldLabel htmlFor="gemini-key" className={FIELD_LABEL}>
+                {t("ui.geminiKey", lang)}
+              </FieldLabel>
+              <Input
+                id="gemini-key"
+                type="password"
+                autoComplete="off"
+                value={geminiApiKey}
+                onChange={(event) => setGeminiApiKey(event.target.value)}
+                size="field"
+              />
+            </Field>
+          </FieldGroup>
         </CardContent>
       </Card>
 
@@ -130,16 +134,18 @@ export function SettingsView({
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="output-language" className={FIELD_LABEL}>
-              {t("ui.language", lang)}
-            </Label>
-            <LanguageMenu
-              value={language}
-              onSelect={selectLanguage}
-              onToggle={onHaptic}
-            />
-          </div>
+          <FieldGroup className="gap-3">
+            <Field className="gap-1.5">
+              <FieldLabel htmlFor="output-language" className={FIELD_LABEL}>
+                {t("ui.language", lang)}
+              </FieldLabel>
+              <LanguageMenu
+                value={language}
+                onSelect={selectLanguage}
+                onToggle={onHaptic}
+              />
+            </Field>
+          </FieldGroup>
         </CardContent>
       </Card>
 
