@@ -28,3 +28,16 @@ Nada se da por bueno sin su puerta en verde; la CI de cada PR ejecuta esos mismo
 - Fusionar una PR: solo con el OK expreso de Miguel.
 - Credenciales (Google, Telegram, NoteGPT) solo en `.env` local con permisos 600; nunca en git ni en código.
 - El prompt v3 y la banda 1780–1980 son un contrato de producto: cambiarlos es una decisión consciente, en ambos lados a la vez y regenerando las fixtures (`npm --prefix app run gen-fixtures`); el guardarraíl avisa si un lado cambia sin el otro.
+
+## El set de skills del proyecto
+
+El set bajo `skills/` es parte de este proyecto, no un extra externo (procedencia y pins en `skills/PROVENANCE.md`). Se aplica como práctica continua:
+
+- **UI y estilos**: `shadcn` y `tailwindcss` — esta última contrastada con el sistema de la casa, Verdigrís: donde discrepen, manda el sistema de la casa.
+- **Tests y build web**: `vitest` y `vite`.
+- **Cáscaras**: `tauri` y `capacitor-expert`.
+- **Bot Python**: `uv-package-manager`.
+- **Core TypeScript**: `typescript-advanced-types`.
+- **Accesibilidad**: `wcag-audit-patterns`.
+
+El set se actualiza re-vendando desde la fuente y actualizando el pin en `skills/PROVENANCE.md`; nunca se edita una skill vendada in situ. Las adaptaciones propias van en este AGENTS.md o en una skill propia del proyecto, bajo un nombre distinto.
