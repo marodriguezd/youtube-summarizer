@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>YouTube Summarizer — IPC isolation</title>
+  </head>
+  <body>
+    <script>
+      // Página del patrón Isolation (pieza tauri B-4;
+      // skills/tauri/references/concept-ipc-patterns.md). Tauri la carga
+      // en un iframe aislado (sandbox) entre el frontend y el core:
+      // todo mensaje IPC del frontend pasa por aquí antes de llegar a
+      // Rust. Al cargar esta página, Tauri inyecta su propio script,
+      // que —tras pasar el mensaje por el hook de abajo— lo cifra con
+      // AES-GCM (clave de sesión generada en tiempo de ejecución) y lo
+      // entrega al core, que lo descifra. Sin esta página, el patrón
+      // por defecto es Brownfield: el frontend habla con el core sin
+      // intermediario ni cifrado.
+      //
+      // El hook es deliberadamente pass-through: devuelve el payload
+      // intacto, sin filtrar ni reescribir ningún mensaje. El valor de
+      // la pieza es que el canal aislado y cifrado exista y que el
+      // punto de interposición quede en su sitio; validar mensajes
+      // concretos aquí sería una pieza posterior, con su decisión.
+      // Marcador de la página: ys-ipc-isolation.
+      window.__TAURI_ISOLATION_HOOK__ = (payload) => {
+        return payload
+      }
+    </script>
+  </body>
+</html>
