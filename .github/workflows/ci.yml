@@ -58,6 +58,16 @@ jobs:
       - name: Run app gauntlet
         run: ./tool/gauntlet.sh
 
+      # Cobertura con umbrales (skill vitest, features-coverage.md:
+      # provider v8, thresholds, script test:coverage). Como la
+      # auditoría de dependencias, la puerta vive en CI y no en el
+      # guantelete local: la config (provider, include y umbrales
+      # globales fijados ~3,5 puntos bajo lo medido el 2026-12-20)
+      # está en el bloque test.coverage de app/vite.config.ts.
+      - name: Coverage with thresholds
+        run: npm run test:coverage
+        working-directory: app
+
   bot:
     runs-on: ubuntu-latest
     steps:
