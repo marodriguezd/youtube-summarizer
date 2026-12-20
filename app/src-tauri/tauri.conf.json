@@ -24,8 +24,17 @@
       "capabilities": ["default"]
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU2OTI1NUJCQjkyRjRBNjkKUldScFNpKzV1MVdTNXR6aUh2WDJrU0RBeS9uNzl6YmJvZ0lwano1NGdLMWRqQ2tkc3BVQ1pJU1IK",
+      "endpoints": [
+        "https://github.com/marodriguezd/youtube-summarizer/releases/latest/download/latest.json"
+      ]
+    }
+  },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": "all",
     "icon": [
       "icons/32x32.png",

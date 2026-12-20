@@ -36,9 +36,11 @@ import {
 import {
   DEFAULT_SETTINGS,
   createSettingsStore,
+  isTauriRuntime,
   type AppSettings,
   type SettingsStore,
 } from "./settings";
+import { checkForUpdatesOnStartup } from "./updater";
 
 let store: SettingsStore | null = null;
 let settings: AppSettings = { ...DEFAULT_SETTINGS };
@@ -265,6 +267,9 @@ async function init(): Promise<void> {
   settingsView.setSettings(settings);
   applyLanguage();
   showView("summarize");
+  // En la carcasa Tauri, búsqueda de actualizaciones al arrancar
+  // (docs §5); la función nunca rechaza ni bloquea el arranque.
+  if (isTauriRuntime()) void checkForUpdatesOnStartup();
 }
 
 // Si el almacén falla al arrancar, la página lo dice (M-T3): antes
