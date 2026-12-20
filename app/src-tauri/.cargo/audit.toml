@@ -1,0 +1,19 @@
+# Política de excepciones de cargo audit (auditoría de dependencias
+# de la cáscara Tauri; la ejecuta la CI, job «app»).
+#
+# Por defecto NO hay excepciones: cualquier vulnerabilidad RUSTSEC
+# conocida en Cargo.lock bloquea la CI. Los avisos que no son
+# vulnerabilidades (unmaintained, yanked, unsound) aparecen en el log
+# pero no bloquean.
+#
+# Una excepción solo es válida si se cumplen las tres condiciones:
+# la vulnerabilidad no tiene arreglo disponible, no es alcanzable
+# desde la app, y queda registrada aquí con su ID, la justificación
+# y una fecha de revisión. Sin fecha de revisión, no hay excepción.
+#
+# Formato de una excepción (ejemplo, no activo):
+#
+# [advisories]
+# ignore = [
+#     "RUSTSEC-0000-0000", # justificación · revisar antes de AAAA-MM-DD
+# ]
