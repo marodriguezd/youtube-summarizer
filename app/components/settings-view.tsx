@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 import { LanguageMenu } from "@/components/language-menu";
 import { t } from "@/ui/i18n";
 import type { AppSettings } from "@/ui/settings";
@@ -20,7 +21,6 @@ const GROUP_LABEL =
   "text-xs font-semibold tracking-widest text-primary uppercase";
 const FIELD_LABEL = "text-base font-semibold";
 const FIELD_INPUT = "h-auto px-3 py-[0.6rem] text-base";
-const FIELD_DIVIDER = "border-t border-border/50 pt-3";
 
 export function SettingsView({
   lang,
@@ -91,7 +91,8 @@ export function SettingsView({
               className={FIELD_INPUT}
             />
           </div>
-          <div className={`flex flex-col gap-1.5 ${FIELD_DIVIDER}`}>
+          <Separator className="bg-border/50" />
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="ng-password" className={FIELD_LABEL}>
               {t("ui.ngPassword", lang)}
             </Label>
@@ -104,7 +105,8 @@ export function SettingsView({
               className={FIELD_INPUT}
             />
           </div>
-          <div className={`flex flex-col gap-1.5 ${FIELD_DIVIDER}`}>
+          <Separator className="bg-border/50" />
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="gemini-key" className={FIELD_LABEL}>
               {t("ui.geminiKey", lang)}
             </Label>
