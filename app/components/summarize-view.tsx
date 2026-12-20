@@ -286,8 +286,11 @@ export function SummarizeView({
       {!result && latest && (
         <Card>
           <CardHeader className="gap-2">
-            <CardTitle className="text-xs font-semibold tracking-widest text-primary uppercase">
-              {t("ui.resultTitle", lang)}
+            <CardTitle
+              asChild
+              className="text-xs font-semibold tracking-widest text-primary uppercase"
+            >
+              <h2>{t("ui.resultTitle", lang)}</h2>
             </CardTitle>
             <CardAction>
               <span className="text-sm text-muted-foreground">
