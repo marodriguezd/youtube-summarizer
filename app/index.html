@@ -2,6 +2,17 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
+    <!-- CSP de las cáscaras sin política por cabecera (Capacitor y web):
+         espejo de la de Tauri en src-tauri/tauri.conf.json, con dos
+         adaptaciones — img-src suma i.ytimg.com (las miniaturas que las
+         vistas cargan de verdad) y connect-src suma los tres orígenes de
+         la API a los que la build web habla por fetch (en las cáscaras
+         nativas ese tráfico va por el HTTP nativo y nunca sale del
+         WebView; en Tauri su CSP de cabecera se sigue intersectando). -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://notegpt.io https://generativelanguage.googleapis.com https://www.youtube.com"
+    />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
