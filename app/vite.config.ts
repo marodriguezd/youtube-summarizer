@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { fileURLToPath } from "node:url";
 
 import tailwindcss from "@tailwindcss/vite";
@@ -26,5 +27,14 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
+  },
+  // The suite's behaviour is pinned explicitly instead of relying on
+  // Vitest's implicit defaults: node environment, no global APIs (every
+  // test file imports from "vitest"), and the default include pattern,
+  // which collects exactly the files under tests/.
+  test: {
+    environment: "node",
+    globals: false,
+    include: ["**/*.{test,spec}.?(c|m)[jt]s?(x)"],
   },
 });
