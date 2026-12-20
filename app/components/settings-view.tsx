@@ -20,7 +20,6 @@ export interface SettingsViewDeps {
 const GROUP_LABEL =
   "text-xs font-semibold tracking-widest text-primary uppercase";
 const FIELD_LABEL = "text-base font-semibold";
-const FIELD_INPUT = "h-auto px-3 py-[0.6rem] text-base";
 
 export function SettingsView({
   lang,
@@ -73,7 +72,7 @@ export function SettingsView({
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3">
-      <Card className="rounded-2xl">
+      <Card>
         <CardContent className="flex flex-col gap-3">
           <span className={GROUP_LABEL}>
             {t("ui.settingsGroupCredentials", lang)}
@@ -88,7 +87,7 @@ export function SettingsView({
               autoComplete="username"
               value={ngEmail}
               onChange={(event) => setNgEmail(event.target.value)}
-              className={FIELD_INPUT}
+              size="field"
             />
           </div>
           <Separator className="bg-border/50" />
@@ -102,7 +101,7 @@ export function SettingsView({
               autoComplete="current-password"
               value={ngPassword}
               onChange={(event) => setNgPassword(event.target.value)}
-              className={FIELD_INPUT}
+              size="field"
             />
           </div>
           <Separator className="bg-border/50" />
@@ -116,13 +115,13 @@ export function SettingsView({
               autoComplete="off"
               value={geminiApiKey}
               onChange={(event) => setGeminiApiKey(event.target.value)}
-              className={FIELD_INPUT}
+              size="field"
             />
           </div>
         </CardContent>
       </Card>
 
-      <Card className="rounded-2xl">
+      <Card>
         <CardContent className="flex flex-col gap-3">
           <span className={GROUP_LABEL}>
             {t("ui.settingsGroupPreferences", lang)}
@@ -142,7 +141,8 @@ export function SettingsView({
 
       <Button
         type="submit"
-        className="h-auto w-full rounded-full px-[1.1rem] py-[0.6rem] text-base leading-normal font-semibold hover:bg-primary"
+        size="action"
+        className="w-full hover:bg-primary"
       >
         {t("ui.saveSettings", lang)}
       </Button>

@@ -29,9 +29,6 @@ function entryTitle(entry: HistoryEntry): string {
   return first.replace(/\*\*/g, "").trim() || entry.url;
 }
 
-const ACTION_BUTTON =
-  "h-auto rounded-full px-[1.1rem] py-[0.6rem] text-base leading-normal font-semibold";
-
 function HistoryItem({
   entry,
   lang,
@@ -105,13 +102,13 @@ export function HistoryView({
 
   if (open) {
     return (
-      <Card className="rounded-2xl">
+      <Card>
         <CardContent className="flex flex-col gap-3">
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               variant="outline"
-              className={ACTION_BUTTON}
+              size="action"
               onClick={() => {
                 onHaptic();
                 setOpenId(null);
@@ -122,7 +119,8 @@ export function HistoryView({
             </Button>
             <Button
               type="button"
-              className={`${ACTION_BUTTON} hover:bg-primary`}
+              size="action"
+              className="hover:bg-primary"
               onClick={() => {
                 onHaptic();
                 void copyText(open.summary, "ui.copied");
@@ -134,7 +132,7 @@ export function HistoryView({
             <Button
               type="button"
               variant="outline"
-              className={ACTION_BUTTON}
+              size="action"
               onClick={() => {
                 onHaptic();
                 void copyText(toWhatsAppFormat(open.summary), "ui.copiedWhatsApp");
@@ -146,7 +144,7 @@ export function HistoryView({
             <Button
               type="button"
               variant="destructive"
-              className={ACTION_BUTTON}
+              size="action"
               onClick={() => {
                 onHaptic();
                 onRemove(open.id);
@@ -205,7 +203,7 @@ export function HistoryView({
             <Button
               type="button"
               variant="outline"
-              className={ACTION_BUTTON}
+              size="action"
               onClick={() => {
                 onHaptic();
                 if (!window.confirm(t("ui.historyClearConfirm", lang))) return;

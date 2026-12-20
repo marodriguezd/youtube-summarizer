@@ -145,7 +145,7 @@ export function SummarizeView({
 
   return (
     <>
-      <Card className="rounded-2xl">
+      <Card>
         <form onSubmit={onSubmit} className="flex flex-col gap-3">
           <Label
             htmlFor="url"
@@ -162,12 +162,14 @@ export function SummarizeView({
               required
               value={url}
               onChange={(event) => setUrl(event.target.value)}
-              className="h-auto flex-1 px-3 py-[0.6rem] text-base"
+              size="field"
+              className="flex-1"
             />
             <Button
               type="submit"
+              size="action"
               disabled={working}
-              className="h-auto rounded-full px-[1.1rem] py-[0.6rem] text-base leading-normal font-semibold hover:bg-primary disabled:pointer-events-auto disabled:opacity-60"
+              className="hover:bg-primary disabled:pointer-events-auto disabled:opacity-60"
             >
               {t("ui.summarize", lang)}
             </Button>
@@ -187,7 +189,7 @@ export function SummarizeView({
       )}
 
       {result && (
-        <Card className="rounded-2xl">
+        <Card>
           <div className="flex items-start gap-3">
             {thumbVisible && (
               <img
@@ -224,7 +226,8 @@ export function SummarizeView({
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
-              className="h-auto rounded-full px-[1.1rem] py-[0.6rem] text-base leading-normal font-semibold hover:bg-primary"
+              size="action"
+              className="hover:bg-primary"
               onClick={() => onCopy(result.summary, "ui.copied")}
             >
               <Copy data-icon="inline-start" />
@@ -233,7 +236,7 @@ export function SummarizeView({
             <Button
               type="button"
               variant="outline"
-              className="h-auto rounded-full px-[1.1rem] py-[0.6rem] text-base leading-normal font-semibold"
+              size="action"
               onClick={() =>
                 onCopy(toWhatsAppFormat(result.summary), "ui.copiedWhatsApp")
               }
@@ -246,7 +249,7 @@ export function SummarizeView({
       )}
 
       {!result && latest && (
-        <Card className="rounded-2xl">
+        <Card>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-xs font-semibold tracking-widest text-primary uppercase">
               {t("ui.resultTitle", lang)}

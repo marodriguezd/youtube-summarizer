@@ -29,6 +29,17 @@ describe("ui catalog — house theming", () => {
     expect(buttonVariants()).toContain("focus-visible:ring-ring/50");
   });
 
+  it("the house action size carries the pill recipe in one place", () => {
+    const action = buttonVariants({ size: "action" });
+    expect(action).toContain("h-auto");
+    expect(action).toContain("rounded-full");
+    expect(action).toContain("px-[1.1rem]");
+    expect(action).toContain("py-[0.6rem]");
+    expect(action).toContain("text-base");
+    expect(action).toContain("leading-normal");
+    expect(action).toContain("font-semibold");
+  });
+
   it("no factory washes survive in any catalog component", () => {
     for (const name of [
       "button",
