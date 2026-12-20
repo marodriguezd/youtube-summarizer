@@ -39,8 +39,14 @@ pub fn run() {
             keychain_delete
         ])
         .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_store::Builder::default().build())
         .setup(|app| {
+            // El updater es solo de escritorio (docs/app-investigation.md
+            // §5: «Tauri usa su updater»); en móvil no se registra.
+            #[cfg(desktop)]
+            app.handle()
+                .plugin(tauri_plugin_updater::Builder::new().build())?;
             if cfg!(debug_assertions) {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()

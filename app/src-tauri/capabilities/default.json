@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/capabilities.json",
   "identifier": "default",
-  "description": "Ventana principal: core + comandos keychain propios + HTTP nativo (NoteGPT/Gemini) + store de ajustes.",
+  "description": "Ventana principal: core + comandos keychain propios + HTTP nativo (NoteGPT/Gemini) + store de ajustes + updater de escritorio y relanzado.",
   "windows": [
     "main"
   ],
@@ -21,6 +21,8 @@
         }
       ]
     },
-    "store:default"
+    "store:default",
+    "updater:default",
+    "process:default"
   ]
 }
