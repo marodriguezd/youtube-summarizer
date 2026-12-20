@@ -140,8 +140,14 @@
     outline-offset: 2px;
     }
   @media (prefers-reduced-motion: reduce) {
-    button {
-      transition: none;
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+      }
+    button:active {
+      transform: none;
       }
     }
   body {
