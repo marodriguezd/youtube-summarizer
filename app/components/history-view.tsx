@@ -117,7 +117,7 @@ export function HistoryView({
                 setOpenId(null);
               }}
             >
-              <ArrowLeft />
+              <ArrowLeft data-icon="inline-start" />
               {t("ui.back", lang)}
             </Button>
             <Button
@@ -128,7 +128,7 @@ export function HistoryView({
                 void copyText(open.summary, "ui.copied");
               }}
             >
-              <Copy />
+              <Copy data-icon="inline-start" />
               {t("ui.copy", lang)}
             </Button>
             <Button
@@ -140,7 +140,7 @@ export function HistoryView({
                 void copyText(toWhatsAppFormat(open.summary), "ui.copiedWhatsApp");
               }}
             >
-              <MessageCircle />
+              <MessageCircle data-icon="inline-start" />
               {t("ui.copyWhatsApp", lang)}
             </Button>
             <Button
@@ -153,7 +153,7 @@ export function HistoryView({
                 setOpenId(null);
               }}
             >
-              <Trash2 />
+              <Trash2 data-icon="inline-start" />
               {t("ui.historyDelete", lang)}
             </Button>
           </div>
