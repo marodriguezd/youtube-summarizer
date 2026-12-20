@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ExpressiveLoader } from "@/components/expressive-loader";
 import {
   SummarizeError,
   summarizeVideo,
@@ -27,11 +26,10 @@ export interface SummarizeViewDeps {
   onBeforeRun(): void;
   onSaved(entry: HistoryEntry): void;
   onHaptic(): void;
-}
-
-export interface StatusSignal {
-  text: string;
-  seq: number;
+  /** Escribe en la línea de estado de la app (la región role="status" vive fuera de las vistas). */
+  onStatus(text: string): void;
+  /** Avisa de si hay un resumen en curso: la línea de estado pinta el loader junto al texto. */
+  onWorkingChange(working: boolean): void;
 }
 
 /** Primera línea del resumen sin markdown: el título del vídeo, como en el historial. */
@@ -43,36 +41,35 @@ function summaryTitle(summary: string, fallback: string): string {
 export function SummarizeView({
   lang,
   latest,
-  statusSignal,
   getSettings,
   createHttp,
   onBeforeRun,
   onSaved,
   onHaptic,
+  onStatus,
+  onWorkingChange,
 }: {
   lang: string;
   latest: HistoryEntry | null;
-  statusSignal: StatusSignal | null;
 } & SummarizeViewDeps) {
   const [url, setUrl] = useState("");
   const [working, setWorking] = useState(false);
   const [longRun, setLongRun] = useState(false);
-  const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<SummarizeResult | null>(null);
   const [thumbVisible, setThumbVisible] = useState(true);
   const resultPre = useRef<HTMLPreElement>(null);
 
-  // El feedback de copiado del historial llega por esta señal (la
-  // línea de estado vive en esta vista, como en la interfaz vanilla).
+  // La línea de estado vive a nivel de app (components/status-line):
+  // esta vista solo le empuja su texto y su estado de trabajo.
   useEffect(() => {
-    if (statusSignal) setStatus(statusSignal.text);
-  }, [statusSignal]);
+    onWorkingChange(working);
+  }, [working, onWorkingChange]);
 
   const copyText = async (text: string, statusKey: string): Promise<void> => {
     try {
       await navigator.clipboard.writeText(text);
-      setStatus(t(statusKey, lang));
+      onStatus(t(statusKey, lang));
     } catch {
       // WebViews without clipboard permission: fall back to manual selection.
       const range = document.createRange();
@@ -80,7 +77,7 @@ export function SummarizeView({
       const selection = window.getSelection();
       selection?.removeAllRanges();
       selection?.addRange(range);
-      setStatus(t("ui.copyFallback", lang));
+      onStatus(t("ui.copyFallback", lang));
     }
   };
 
@@ -96,7 +93,7 @@ export function SummarizeView({
     try {
       const http = await createHttp();
       const stageText = (stage: SummarizeStage): void =>
-        setStatus(
+        onStatus(
           t(
             stage === "transcript" ? "ui.stageTranscript" : "ui.stageSummary",
             lang,
@@ -113,7 +110,7 @@ export function SummarizeView({
       );
       setResult(value);
       setThumbVisible(true);
-      setStatus(t(value.inBand ? "ui.readyInBand" : "ui.readyOutBand", lang));
+      onStatus(t(value.inBand ? "ui.readyInBand" : "ui.readyOutBand", lang));
       onSaved({
         id: newHistoryId(value.videoId),
         url: value.videoUrl,
@@ -122,7 +119,7 @@ export function SummarizeView({
         summary: value.summary,
       });
     } catch (e) {
-      setStatus("");
+      onStatus("");
       setError(
         e instanceof SummarizeError
           ? e.message
@@ -178,12 +175,6 @@ export function SummarizeView({
         </form>
       </Card>
 
-      <div className="flex min-h-[1.2em] items-center gap-2">
-        {working && <ExpressiveLoader />}
-        <p role="status" aria-live="polite" className="m-0">
-          {status}
-        </p>
-      </div>
       {working && longRun && (
         <p className="m-0 text-sm text-muted-foreground">
           {t("ui.longSummaryNote", lang)}

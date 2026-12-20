@@ -34,6 +34,11 @@
     <main
       class="mx-auto max-w-[44rem] pt-4 pr-[calc(1rem+env(safe-area-inset-right))] pb-[calc(7rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))]"
     >
+      <!-- La línea de estado (role="status") vive aquí, fuera de las
+           secciones conmutables: se ve y se anuncia desde cualquier
+           vista (WCAG 4.1.3). -->
+      <div id="pilot-status" class="mb-3"></div>
+
       <section class="view flex flex-col gap-3" id="view-summarize">
         <div id="pilot-summarize-view" class="contents"></div>
       </section>

@@ -24,10 +24,12 @@ import {
   mountHistory,
   mountPilot,
   mountSettings,
+  mountStatus,
   mountSummarize,
   type HistoryHandle,
   type PilotHandle,
   type SettingsHandle,
+  type StatusHandle,
   type SummarizeHandle,
   type TabView,
 } from "./pilot";
@@ -82,6 +84,12 @@ const settingsView: SettingsHandle = mountSettings(
     },
   },
 );
+// La línea de estado vive a nivel de app (components/status-line,
+// montada por ui/pilot.tsx fuera de las vistas): es la única región
+// role="status" y recibe el feedback de las tres vistas.
+const statusLine: StatusHandle = mountStatus(
+  el<HTMLElement>("pilot-status"),
+);
 // La vista Resumir entera vive en React
 // (components/summarize-view.tsx); main.ts le pasa los ajustes
 // vivos, el transporte HTTP y el guardado en el historial, y le
@@ -91,6 +99,8 @@ const summarize: SummarizeHandle = mountSummarize(
   {
     getSettings: () => settings,
     createHttp: createHttpClient,
+    onStatus: (text) => setStatus(text),
+    onWorkingChange: (working) => statusLine.setWorking(working),
     onBeforeRun: () => {
       // Los ajustes pueden haberse editado sin «Guardar ajustes»:
       // se pliegan, se re-renderiza la interfaz y se persisten,
@@ -198,16 +208,16 @@ function readSettingsForm(): AppSettings {
   };
 }
 
-// La línea de estado vive dentro de la vista Resumir (React): el
-// feedback de copiado del historial y los errores de guardado o de
-// arranque se le empujan por el handle, como antes se escribían en
-// su #status/#error.
+// Todo el feedback de la app — el flujo de Resumir, el copiado del
+// historial y los errores de guardado o de arranque — se escribe en
+// la línea de estado a nivel de app, visible y anunciable esté la
+// vista que esté activa (WCAG 4.1.3).
 function setStatus(text: string): void {
-  summarize.setStatusMessage(text);
+  statusLine.setStatus(text);
 }
 
 function setError(text: string): void {
-  summarize.setStatusMessage(text);
+  statusLine.setStatus(text);
 }
 
 // --- Historial (D2): la vista React pinta la lista y el detalle;
