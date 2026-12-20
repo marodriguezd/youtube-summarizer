@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -72,11 +72,13 @@ export function SettingsView({
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3">
-      <Card>
-        <CardContent className="flex flex-col gap-3">
-          <span className={GROUP_LABEL}>
+      <Card className="gap-3">
+        <CardHeader>
+          <CardTitle className={GROUP_LABEL}>
             {t("ui.settingsGroupCredentials", lang)}
-          </span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="ng-email" className={FIELD_LABEL}>
               {t("ui.ngEmail", lang)}
@@ -121,11 +123,13 @@ export function SettingsView({
         </CardContent>
       </Card>
 
-      <Card>
-        <CardContent className="flex flex-col gap-3">
-          <span className={GROUP_LABEL}>
+      <Card className="gap-3">
+        <CardHeader>
+          <CardTitle className={GROUP_LABEL}>
             {t("ui.settingsGroupPreferences", lang)}
-          </span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="output-language" className={FIELD_LABEL}>
               {t("ui.language", lang)}
