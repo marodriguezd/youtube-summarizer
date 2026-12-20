@@ -25,6 +25,36 @@ jobs:
         run: npm ci
         working-directory: app
 
+      # Auditoría de dependencias (skill tauri, «Security Lifecycle —
+      # Upstream»: cargo audit y npm audit en CI; política de la casa:
+      # sin vulnerabilidades conocidas). Va en CI y no en el guantelete
+      # local porque exige red (registro y base de avisos).
+      # - npm: bloquea con vulnerabilidades high o critical
+      #   (--audit-level=high); moderate/low se ven en el log.
+      # - Cargo: cargo audit bloquea con cualquier vulnerabilidad
+      #   RUSTSEC del Cargo.lock de la cáscara; los avisos que no son
+      #   vulnerabilidad (unmaintained, yanked, unsound) no bloquean.
+      #   Se ejecuta cargo-audit directamente y no vía la acción
+      #   rustsec/audit-check porque esta no falla el job al encontrar
+      #   vulnerabilidades (solo anota un check aparte) y la política
+      #   exige bloqueo.
+      # Excepciones: ninguna viva. Una excepción exige vulnerabilidad
+      # sin arreglo disponible y no alcanzable, con justificación y
+      # fecha de revisión escritas: en
+      # app/src-tauri/.cargo/audit.toml (Cargo) o en este fichero (npm).
+      - name: Audit npm dependencies
+        run: npm audit --audit-level=high
+        working-directory: app
+
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: cargo-audit@0.23.0
+
+      - name: Audit Cargo dependencies (Tauri shell)
+        run: cargo audit
+        working-directory: app/src-tauri
+
       - name: Run app gauntlet
         run: ./tool/gauntlet.sh
 
