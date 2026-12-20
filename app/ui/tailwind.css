@@ -79,8 +79,10 @@
     --accent-foreground: #1e3a06;
     --destructive: #ba1a1a;
     --destructive-foreground: #ffffff;
-    --border: #b9c2b0;
-    --input: #b9c2b0;
+    /* WCAG 1.4.11 (decisión local, 20 dic 2026, solo esta app): --border/--input
+       a ≥3:1 de contraste no-texto contra fondo y tarjeta; no revertir al canon sin re-medir. */
+    --border: #7e8e6e;
+    --input: #7e8e6e;
     --ring: #43691c;
     --bar: #e7ebe0;
     --radius: 0.75rem;
@@ -108,8 +110,10 @@
         --accent-foreground: #c0f0a5;
         --destructive: #ffb4ab;
         --destructive-foreground: #560d16;
-        --border: color-mix(in srgb, #545560 50%, transparent);
-        --input: #33343c;
+        /* WCAG 1.4.11 (decisión local, 20 dic 2026, solo esta app): base aclarada para que
+           el compuesto al 50% y --input alcancen ≥3:1 contra fondo y tarjeta. */
+        --border: color-mix(in srgb, #babac2 50%, transparent);
+        --input: #686a7b;
         --ring: #a5d48b;
         --bar: #24282b;
     }
