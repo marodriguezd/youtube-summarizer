@@ -36,5 +36,31 @@ export default defineConfig({
     environment: "node",
     globals: false,
     include: ["**/*.{test,spec}.?(c|m)[jt]s?(x)"],
+    // Coverage (skill vitest, features-coverage.md): v8 provider over the
+    // app's own source — the recreated core, the UI wiring and the React
+    // components. The gate lives in CI (see .github/workflows/ci.yml),
+    // not in the local gauntlet. Thresholds are global and were set
+    // 2–5 points below the coverage measured on 2026-12-20 (see the
+    // comment at thresholds below), so the gate is born green and bites
+    // on regression.
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "lcov", "json-summary"],
+      include: [
+        "core/**/*.{ts,tsx}",
+        "ui/**/*.{ts,tsx}",
+        "components/**/*.{ts,tsx}",
+      ],
+      exclude: ["**/*.d.ts"],
+      // Measured 2026-12-20 on this suite: statements 66.51,
+      // branches 72.69, functions 50.84, lines 67.49. Thresholds sit
+      // ~3.5 points below the measurement on every metric.
+      thresholds: {
+        statements: 63,
+        branches: 69,
+        functions: 47,
+        lines: 64,
+      },
+    },
   },
 });

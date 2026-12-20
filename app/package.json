@@ -4,6 +4,7 @@
   "description": "Core TypeScript de la app (Tauri + Capacitor): port fiel de la lógica canónica Python de src/ (prompt v3, verify_summary, Gemini, NoteGPT), verificado con fixtures de conformidad compartidas.",
   "scripts": {
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
     "gen-fixtures": "tsx tools/gen_fixtures.ts",
     "dev": "vite",
@@ -24,6 +25,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "axe-core": "^4.14.1",
     "happy-dom": "^21.0.4",
     "tailwindcss": "^4.3.5",
