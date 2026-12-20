@@ -236,7 +236,7 @@ export function SummarizeView({
               className="h-auto rounded-full px-[1.1rem] py-[0.6rem] text-base leading-normal font-semibold hover:bg-primary"
               onClick={() => onCopy(result.summary, "ui.copied")}
             >
-              <Copy />
+              <Copy data-icon="inline-start" />
               {t("ui.copy", lang)}
             </Button>
             <Button
@@ -247,7 +247,7 @@ export function SummarizeView({
                 onCopy(toWhatsAppFormat(result.summary), "ui.copiedWhatsApp")
               }
             >
-              <MessageCircle />
+              <MessageCircle data-icon="inline-start" />
               {t("ui.copyWhatsApp", lang)}
             </Button>
           </div>
