@@ -52,7 +52,9 @@ describe("status line — the single app-level live region", () => {
       expect(source(view), view).not.toContain('<p role="status"');
     }
     const summarize = source("components/summarize-view.tsx");
-    expect(summarize).toContain('role="alert"');
+    expect(summarize).toContain("<Alert");
+    expect(summarize).toContain("AlertDescription");
+    expect(source("components/ui/alert.tsx")).toContain('role="alert"');
     expect(summarize).toContain("ui.longSummaryNote");
     expect(summarize).toContain("onStatus");
     expect(summarize).toContain("onWorkingChange");

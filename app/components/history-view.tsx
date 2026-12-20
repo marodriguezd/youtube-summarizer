@@ -12,6 +12,12 @@ import { toWhatsAppFormat } from "@/core/whatsapp";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Empty,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import type { HistoryEntry } from "@/ui/history";
 import { t } from "@/ui/i18n";
 
@@ -181,9 +187,14 @@ export function HistoryView({
         </Badge>
       </div>
       {entries.length === 0 ? (
-        <p className="m-0 text-sm text-muted-foreground">
-          {t("ui.historyEmpty", lang)}
-        </p>
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <History />
+            </EmptyMedia>
+            <EmptyTitle>{t("ui.historyEmpty", lang)}</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
