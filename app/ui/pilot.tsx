@@ -16,9 +16,9 @@ import {
   SettingsView,
   type SettingsViewDeps,
 } from "@/components/settings-view";
+import { StatusLine } from "@/components/status-line";
 import {
   SummarizeView,
-  type StatusSignal,
   type SummarizeViewDeps,
 } from "@/components/summarize-view";
 import { FleetNavBar } from "@/components/nav/FleetNavBar";
@@ -201,10 +201,37 @@ export function mountHistory(
   };
 }
 
+export interface StatusHandle {
+  setStatus(text: string): void;
+  setWorking(working: boolean): void;
+}
+
+// La línea de estado se monta una sola vez, fuera de las vistas
+// (index.html la aloja en <main>, antes de las secciones): existe
+// vacía desde el arranque y recibe el feedback de las tres vistas.
+export function mountStatus(root: HTMLElement): StatusHandle {
+  let text = "";
+  let working = false;
+  const react = createRoot(root);
+  const render = (): void => {
+    react.render(<StatusLine text={text} working={working} />);
+  };
+  render();
+  return {
+    setStatus(next: string): void {
+      text = next;
+      render();
+    },
+    setWorking(next: boolean): void {
+      working = next;
+      render();
+    },
+  };
+}
+
 export interface SummarizeHandle {
   setLanguage(lang: string): void;
   setLatest(entry: HistoryEntry | null): void;
-  setStatusMessage(text: string): void;
 }
 
 export function mountSummarize(
@@ -213,16 +240,10 @@ export function mountSummarize(
 ): SummarizeHandle {
   let lang: string = DEFAULT_UI_LANGUAGE;
   let latest: HistoryEntry | null = null;
-  let statusSignal: StatusSignal | null = null;
   const react = createRoot(root);
   const render = (): void => {
     react.render(
-      <SummarizeView
-        lang={lang}
-        latest={latest}
-        statusSignal={statusSignal}
-        {...deps}
-      />,
+      <SummarizeView lang={lang} latest={latest} {...deps} />,
     );
   };
   render();
@@ -233,10 +254,6 @@ export function mountSummarize(
     },
     setLatest(entry: HistoryEntry | null): void {
       latest = entry;
-      render();
-    },
-    setStatusMessage(text: string): void {
-      statusSignal = { text, seq: (statusSignal?.seq ?? 0) + 1 };
       render();
     },
   };
