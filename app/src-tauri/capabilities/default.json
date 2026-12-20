@@ -1,12 +1,15 @@
 {
   "$schema": "../gen/schemas/capabilities.json",
   "identifier": "default",
-  "description": "Ventana principal: core + HTTP nativo (NoteGPT/Gemini) + store de ajustes.",
+  "description": "Ventana principal: core + comandos keychain propios + HTTP nativo (NoteGPT/Gemini) + store de ajustes.",
   "windows": [
     "main"
   ],
   "permissions": [
     "core:default",
+    "allow-keychain-get",
+    "allow-keychain-set",
+    "allow-keychain-delete",
     {
       "identifier": "http:default",
       "allow": [
