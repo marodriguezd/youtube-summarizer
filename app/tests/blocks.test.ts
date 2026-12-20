@@ -16,11 +16,9 @@ describe("countWords", () => {
     ["puntuación pegada a la palabra", "3.5 millones.", 2],
     ["frase ordinaria", "El zorro marrón salta muy alto.", 6],
   ];
-  for (const [name, input, expected] of cases) {
-    it(name, () => {
-      expect(countWords(input)).toBe(expected);
-    });
-  }
+  it.for(cases)("$0", ([, input, expected]) => {
+    expect(countWords(input)).toBe(expected);
+  });
 });
 
 describe("splitIntoBlocks: casos fijados", () => {
@@ -110,11 +108,9 @@ describe("splitIntoBlocks: casos fijados", () => {
     },
   ];
 
-  for (const c of cases) {
-    it(c.name, () => {
-      expect(splitIntoBlocks(c.input, c.target, c.stretch)).toEqual(c.expected);
-    });
-  }
+  it.for(cases)("$name", (c) => {
+    expect(splitIntoBlocks(c.input, c.target, c.stretch)).toEqual(c.expected);
+  });
 });
 
 describe("splitIntoBlocks: invariantes", () => {

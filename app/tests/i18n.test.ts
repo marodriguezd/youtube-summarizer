@@ -27,21 +27,17 @@ describe("core LANGUAGE_NAMES closed set", () => {
 });
 
 describe("UI catalogs parity", () => {
-  it("all six languages have exactly the same keys", () => {
-    for (const lang of CLOSED_SET) {
-      expect(Object.keys(UI_CATALOGS[lang as keyof typeof UI_CATALOGS]).sort()).toEqual(
-        Object.keys(UI_CATALOGS.es).sort(),
-      );
-    }
+  it.for(CLOSED_SET)("all six languages have exactly the same keys (%s)", (lang) => {
+    expect(Object.keys(UI_CATALOGS[lang as keyof typeof UI_CATALOGS]).sort()).toEqual(
+      Object.keys(UI_CATALOGS.es).sort(),
+    );
   });
 
-  it("no empty strings in any language", () => {
-    for (const lang of CLOSED_SET) {
-      for (const [key, value] of Object.entries(
-        UI_CATALOGS[lang as keyof typeof UI_CATALOGS],
-      )) {
-        expect(value.trim(), `${lang}:${key}`).not.toBe("");
-      }
+  it.for(CLOSED_SET)("no empty strings in any language (%s)", (lang) => {
+    for (const [key, value] of Object.entries(
+      UI_CATALOGS[lang as keyof typeof UI_CATALOGS],
+    )) {
+      expect(value.trim(), `${lang}:${key}`).not.toBe("");
     }
   });
 
