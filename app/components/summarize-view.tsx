@@ -154,9 +154,11 @@ export function SummarizeView({
     void copyText(text, statusKey);
   };
 
-  // Solo el error de URL/vídeo marca el campo: es el que el usuario
-  // corrige editando este input (el enlace error↔campo vía
-  // aria-describedby es la pieza wcag B-5, aún no hecha).
+  // Solo el error de URL/vídeo marca el campo y se vincula a él
+  // (aria-describedby → el Alert, WCAG 3.3.1): es el que el usuario
+  // corrige editando este input. Los errores de sistema (credenciales,
+  // transcripción, Gemini) no son de este campo: viven solo en el
+  // Alert genérico y el input no los referencia.
   const urlInvalid = errorKind === "invalid-url";
 
   return (
@@ -183,6 +185,7 @@ export function SummarizeView({
                     placeholder="https://www.youtube.com/watch?v=…"
                     required
                     aria-invalid={urlInvalid || undefined}
+                    aria-describedby={urlInvalid ? "summarize-error" : undefined}
                     value={url}
                     onChange={(event) => setUrl(event.target.value)}
                     size="field"
