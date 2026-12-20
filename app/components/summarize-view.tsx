@@ -3,6 +3,7 @@ import { Check, Copy, MessageCircle, TriangleAlert } from "lucide-react";
 
 import { SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS } from "@/core/verify";
 import { toWhatsAppFormat } from "@/core/whatsapp";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -208,9 +209,11 @@ export function SummarizeView({
         </p>
       )}
       {error !== "" && (
-        <p role="alert" className="m-0 whitespace-pre-wrap text-destructive">
-          {error}
-        </p>
+        <Alert variant="destructive" id="summarize-error">
+          <AlertDescription className="whitespace-pre-wrap">
+            {error}
+          </AlertDescription>
+        </Alert>
       )}
 
       {result && (
