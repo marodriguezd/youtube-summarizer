@@ -111,6 +111,7 @@ export function LanguageMenu({
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button
+          id="output-language"
           type="button"
           variant="outline"
           onClick={onToggle}

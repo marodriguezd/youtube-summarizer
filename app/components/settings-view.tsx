@@ -128,7 +128,9 @@ export function SettingsView({
             {t("ui.settingsGroupPreferences", lang)}
           </span>
           <div className="flex flex-col gap-1.5">
-            <Label className={FIELD_LABEL}>{t("ui.language", lang)}</Label>
+            <Label htmlFor="output-language" className={FIELD_LABEL}>
+              {t("ui.language", lang)}
+            </Label>
             <LanguageMenu
               value={language}
               onSelect={selectLanguage}
