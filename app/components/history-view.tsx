@@ -178,9 +178,9 @@ export function HistoryView({
   return (
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold tracking-widest text-primary uppercase">
+        <h2 className="text-xs font-semibold tracking-widest text-primary uppercase">
           {t("ui.navHistory", lang).replace(/^[^\p{L}]+/u, "")}
-        </span>
+        </h2>
         <Badge>
           <History />
           {entries.length}

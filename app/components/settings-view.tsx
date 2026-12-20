@@ -76,8 +76,8 @@ export function SettingsView({
     <form onSubmit={onSubmit} className="flex flex-col gap-3">
       <Card className="gap-3">
         <CardHeader>
-          <CardTitle className={GROUP_LABEL}>
-            {t("ui.settingsGroupCredentials", lang)}
+          <CardTitle asChild className={GROUP_LABEL}>
+            <h2>{t("ui.settingsGroupCredentials", lang)}</h2>
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
@@ -129,8 +129,8 @@ export function SettingsView({
 
       <Card className="gap-3">
         <CardHeader>
-          <CardTitle className={GROUP_LABEL}>
-            {t("ui.settingsGroupPreferences", lang)}
+          <CardTitle asChild className={GROUP_LABEL}>
+            <h2>{t("ui.settingsGroupPreferences", lang)}</h2>
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
