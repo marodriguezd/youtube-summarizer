@@ -33,16 +33,14 @@ describe("verify/clean contra la fixture", () => {
   it("el corpus no es trivial", () => {
     expect(verifyDoc.cases.length).toBeGreaterThanOrEqual(30);
   });
-  for (const c of verifyDoc.cases) {
-    it(c.name, () => {
-      const [ok, errors] = verifySummary(c.input);
-      expect(ok).toBe(c.expected.ok);
-      expect(errors).toEqual(c.expected.errors);
-      const cleaned = cleanResult(c.input);
-      expect(cleaned).toBe(c.expected.cleaned);
-      expect(pyLen(cleaned)).toBe(c.expected.cleaned_length);
-    });
-  }
+  it.for(verifyDoc.cases)("$name", (c) => {
+    const [ok, errors] = verifySummary(c.input);
+    expect(ok).toBe(c.expected.ok);
+    expect(errors).toEqual(c.expected.errors);
+    const cleaned = cleanResult(c.input);
+    expect(cleaned).toBe(c.expected.cleaned);
+    expect(pyLen(cleaned)).toBe(c.expected.cleaned_length);
+  });
 });
 
 describe("prompt contra la fixture", () => {
