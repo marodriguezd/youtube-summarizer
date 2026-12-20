@@ -30,3 +30,13 @@ tauri-plugin-log = "2"
 # Keychain del SO para los secretos de los ajustes. Sin features de
 # plataforma, keyring usaría su almacén mock: hay que pedirlas.
 keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native-sync-persistent", "crypto-rust"] }
+
+# Perfil de release de tamaño (skill tauri, concept-size.md), con los
+# tradeoffs re-medidos en la pieza B-2: ver la PR. Sin catch_unwind en
+# el crate, así que panic = "abort" no cambia el comportamiento.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
