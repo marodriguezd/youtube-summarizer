@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { mountPilot } from "@/ui/pilot";
 import { t } from "@/ui/i18n";
@@ -57,7 +58,10 @@ const settingsDeps: SettingsViewDeps = {
 /** El marco con una pantalla real debajo (Ajustes): al hacer
  *  scroll, el contenido pasa bajo la cabecera esmerilada — así se
  *  verifica que la banda se lee como vidrio y que nada queda
- *  atrapado ni choca bajo ella. */
+ *  atrapado ni choca bajo ella. La escena conduce el piloto
+ *  montado hasta la pestaña Ajustes (ver el play de la story):
+ *  es el único camino que la app real tiene para enseñar esta
+ *  pantalla, así que la barra marca Ajustes, como en la app. */
 function AppFrameScroll() {
   return (
     <>
@@ -86,7 +90,21 @@ type Story = StoryObj<typeof meta>;
  *  común de las tres pantallas. */
 export const CabeceraYBarra: Story = {};
 
-/** La cabecera sobre el contenido de Ajustes al hacer scroll. */
+/** La cabecera sobre el contenido de Ajustes al hacer scroll.
+ *  El piloto nace con «Resumir» activa (el arranque real) y la
+ *  escena monta Ajustes debajo: sin conducirlo, la barra
+ *  enseñaría un estado que la app no puede producir (contenido
+ *  de Ajustes con Resumir activa). El play pulsa la pestaña
+ *  Ajustes de la barra montada — el mismo gesto que en la app
+ *  lleva a esta pantalla — y la barra queda marcando Ajustes. */
 export const CabeceraAlHacerScroll: StoryObj<typeof AppFrameScroll> = {
   render: () => <AppFrameScroll />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const tab = await canvas.findByRole("button", { name: "Ajustes" });
+    await userEvent.click(tab);
+    await waitFor(() =>
+      expect(tab.getAttribute("aria-current")).toBe("page"),
+    );
+  },
 };
