@@ -28,6 +28,7 @@ import axe, { type Result } from "axe-core";
 import { Clapperboard, History, Settings } from "lucide-react";
 
 import { FleetNavBar } from "../components/nav/FleetNavBar";
+import { FleetNavRail } from "../components/nav/FleetNavRail";
 import { HistoryView } from "../components/history-view";
 import { SettingsView } from "../components/settings-view";
 import { SummarizeView } from "../components/summarize-view";
@@ -85,14 +86,31 @@ const renderSettings = (): string =>
     }),
   );
 
+const NAV_ITEMS = [
+  { id: "summarize", label: "Resumir", icon: Clapperboard },
+  { id: "history", label: "Historial", icon: History },
+  { id: "settings", label: "Ajustes", icon: Settings },
+];
+
 const renderBar = (): string =>
   renderToStaticMarkup(
     createElement(FleetNavBar, {
-      items: [
-        { id: "summarize", label: "Resumir", icon: Clapperboard },
-        { id: "history", label: "Historial", icon: History },
-        { id: "settings", label: "Ajustes", icon: Settings },
-      ],
+      items: NAV_ITEMS,
+      activeId: "summarize",
+      onSelect: noop,
+      ariaLabel: "Navegación principal",
+    }),
+  );
+
+// The desktop rail is audited on its own markup, like the bar:
+// in the live app the two presentations never expose two nav
+// landmarks at once (responsive display:none), so there is no
+// combined-DOM audit to run — each presentation must be clean
+// by itself.
+const renderRail = (): string =>
+  renderToStaticMarkup(
+    createElement(FleetNavRail, {
+      items: NAV_ITEMS,
       activeId: "summarize",
       onSelect: noop,
       ariaLabel: "Navegación principal",
@@ -161,5 +179,9 @@ describe("axe-core — rendered markup of views and bar (wcag2a / wcag2aa)", () 
 
   it("fleet navigation bar", async () => {
     await expectAccessible(renderBar());
+  });
+
+  it("fleet navigation rail (desktop presentation)", async () => {
+    await expectAccessible(renderRail());
   });
 });

@@ -1,5 +1,6 @@
 import type { Preview } from "@storybook/react-vite";
 import type { ReactNode } from "react";
+import { INITIAL_VIEWPORTS } from "storybook/viewport";
 
 import "../ui/tailwind.css";
 
@@ -27,6 +28,22 @@ const preview: Preview = {
   ],
   parameters: {
     layout: "fullscreen",
+    // Los viewports de serie son dispositivos; la app tiene dos
+    // formatos propios (móvil con barra flotante, escritorio con
+    // rail desde el breakpoint md de Tailwind, 768px), así que se
+    // añade el de escritorio que las escenas del marco fijan con
+    // globals.viewport. Sin viewport fijado, la story se abre al
+    // ancho del lienzo, como hasta ahora.
+    viewport: {
+      options: {
+        ...INITIAL_VIEWPORTS,
+        escritorio: {
+          name: "Escritorio",
+          type: "desktop",
+          styles: { width: "1280px", height: "800px" },
+        },
+      },
+    },
     a11y: {
       // El panel de accesibilidad corre en la UI de desarrollo; la
       // puerta automática de la app sigue siendo su suite axe.
