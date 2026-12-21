@@ -29,10 +29,14 @@
     <!-- Cabecera fija y esmerilada (toque frosted de la casa, 21 dic
          2026): al hacer scroll el contenido pasa bajo ella y el
          cristal se lee — mismo lenguaje que los menús desplegables
-         (superficie --bar al 82 % + blur 16px + saturate 1.4), el de
-         la barra flotante. -->
+         (superficie --bar + saturate 1.4), el de la barra flotante.
+         Corrección del mismo día tras ver las capturas: la banda
+         gana delimitación propia (borde inferior --border y sombra
+         suave) y un cristal más cerrado (--bar al 90 % + blur 24px)
+         para que lo que pasa se intuya desenfocado tras su borde,
+         no cortado ni legible bajo la barra. -->
     <header
-      class="sticky top-0 z-40 bg-[color-mix(in_srgb,var(--bar)_82%,transparent)] px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 backdrop-blur-[16px] backdrop-saturate-[1.4]"
+      class="sticky top-0 z-40 border-b border-border bg-[color-mix(in_srgb,var(--bar)_90%,transparent)] px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 shadow-[0_0.5rem_1.5rem_rgb(0_0_0/0.08)] backdrop-blur-[24px] backdrop-saturate-[1.4]"
     >
       <div id="pilot-header" class="contents"></div>
     </header>
