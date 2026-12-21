@@ -57,10 +57,3 @@ export const HistorialActivo: Story = {
 export const AjustesActivo: Story = {
   args: { activeId: "settings" },
 };
-
-/** Variante del módulo `hideFromMd` (la usa Zen, que tiene su
- *  propia navegación de escritorio; esta app no la activa): la
- *  barra se oculta desde el breakpoint md. */
-export const OcultaEnEscritorio: Story = {
-  args: { activeId: "summarize", hideFromMd: true },
-};
