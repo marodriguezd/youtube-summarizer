@@ -85,6 +85,20 @@
     --input: #7e8e6e;
     --ring: #43691c;
     --bar: #e7ebe0;
+    /* Cristal del rail de escritorio — la receta MEDIDA de Project
+       Mountain (skills/mountain-frosted-glass/references/glass-parameters.md
+       y lib/core/theme/frosted_glass_theme.dart de su repo): tinte =
+       superficie mezclada con el primario (0,04 en claro, 0,08 en
+       oscuro) a opacidad 0,76 claro / 0,60 oscuro, borde especular
+       en degradado (claro: blanco 0,85 → contorno 0,34) y ruido al
+       0,014. El blur vive en el componente: sigma 32, su
+       blurSigmaHigh (desviación declarada ahí). Vive aquí, por
+       esquema, porque la receta cambia con el esquema; el piloto
+       ya no la inyecta. */
+    --fleetnav-rail-surface: color-mix(in srgb, color-mix(in srgb, var(--primary) 4%, var(--card)) 76%, transparent);
+    --glass-border-start: rgb(255 255 255 / 0.85);
+    --glass-border-end: color-mix(in srgb, var(--border) 34%, transparent);
+    --glass-noise-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0.028 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
     --radius: 0.75rem;
 }
 
@@ -116,6 +130,14 @@
         --input: #686a7b;
         --ring: #a5d48b;
         --bar: #24282b;
+        /* Cristal del rail, esquema oscuro: la receta medida de
+           Mountain (ver el bloque claro): tinte = superficie con el
+           primario al 0,08, opacidad 0,60, borde especular blanco
+           0,22 → contorno 0,08 y ruido al 0,03. */
+        --fleetnav-rail-surface: color-mix(in srgb, color-mix(in srgb, var(--primary) 8%, var(--card)) 60%, transparent);
+        --glass-border-start: rgb(255 255 255 / 0.22);
+        --glass-border-end: rgb(186 186 194 / 0.08);
+        --glass-noise-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
     }
 }
 
