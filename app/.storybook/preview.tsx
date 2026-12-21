@@ -52,6 +52,17 @@ const preview: Preview = {
           type: "desktop",
           styles: { width: "800px", height: "800px" },
         },
+        // El formato escritorio en ventana baja (800×600): al
+        // rodar la vista Resumir corrida hasta el final, su fila
+        // de acciones — el botón primario verde incluido —
+        // cruza la zona del rail, que en la ventana alta queda
+        // fuera del recorrido posible. Es la escena de contraste
+        // del cristal del rail (MarcoEscritorioResumir).
+        escritorioBajo: {
+          name: "Escritorio bajo",
+          type: "desktop",
+          styles: { width: "800px", height: "600px" },
+        },
       },
     },
     a11y: {

@@ -6,7 +6,19 @@ import { mountPilot } from "@/ui/pilot";
 import { t } from "@/ui/i18n";
 import { AppMain } from "../.storybook/preview";
 import { SettingsView, type SettingsViewDeps } from "./settings-view";
-import { LANG, noop, settingsFilled } from "./storybook/fixtures";
+import {
+  SummarizeView,
+  type SummarizeViewDeps,
+} from "./summarize-view";
+import {
+  LANG,
+  SUMMARY_IN_BAND,
+  VIDEO_URL,
+  noop,
+  settingsFilled,
+  settingsGeminiOnly,
+  summarizeHttp,
+} from "./storybook/fixtures";
 
 // El marco de la app tal como lo monta ui/pilot.tsx en index.html:
 // cabecera (h1 + pista) y la navegación — barra flotante en móvil,
@@ -55,6 +67,37 @@ const settingsDeps: SettingsViewDeps = {
   onLanguageSelect: noop,
   onHaptic: noop,
 };
+
+const summarizeDeps: SummarizeViewDeps = {
+  getSettings: () => settingsGeminiOnly,
+  createHttp: async () => summarizeHttp(SUMMARY_IN_BAND),
+  onBeforeRun: noop,
+  onSaved: noop,
+  onHaptic: noop,
+  onStatus: noop,
+  onWorkingChange: noop,
+};
+
+/** El marco con la pantalla Resumir ya corrida debajo: el
+ *  piloto nace en Resumir (el arranque real), así que la escena
+ *  es coherente sin conducirlo — el play corre la vista por su
+ *  camino real (teclear la URL y enviar) y rueda hasta el
+ *  final. Es la escena de CONTRASTE del cristal del rail: la de
+ *  Ajustes (MarcoEscritorioEstrecho) es de tonos planos y ahí
+ *  hasta el cristal de Mountain se lee casi sólido; aquí el
+ *  botón primario verde y el texto del resultado pasan tras la
+ *  losa y tienen que vislumbrarse como manchas sin que se lea
+ *  una sola letra. */
+function AppFrameSummarize() {
+  return (
+    <>
+      <AppFrame />
+      <AppMain>
+        <SummarizeView lang={LANG} latest={null} {...summarizeDeps} />
+      </AppMain>
+    </>
+  );
+}
 
 /** El marco con una pantalla real debajo (Ajustes): al hacer
  *  scroll, el contenido pasa bajo la cabecera esmerilada — así se
@@ -170,5 +213,57 @@ export const MarcoEscritorioEstrecho: StoryObj<typeof AppFrameDesktop> = {
     await waitFor(() =>
       expect(doc.defaultView?.scrollY).toBeGreaterThan(0),
     );
+  },
+};
+
+/** La verificación del cristal del rail con contraste de
+ *  verdad (viewport 800×600, ventana baja): la vista Resumir
+ *  corrida por su camino real y la página rodada hasta que la
+ *  tarjeta del resultado cruza la losa — su cabecera con la
+ *  insignia verde y el bloque de texto del resumen tras el
+ *  cristal. (Medido: los botones de acción empiezan a la
+ *  derecha del borde del rail y nunca pasan tras él; lo que
+ *  cruza de verdad es la tarjeta, como en la app.) El play no
+ *  da la escena por buena: rueda por geometría (el borde
+ *  superior de la tarjeta a la altura del rail) y comprueba
+ *  que el bloque del resumen cruza la losa en ambos ejes con
+ *  recorrido de sobra. A través del cristal, el verde de la
+ *  insignia y el texto se vislumbran como manchas; ninguna
+ *  letra se lee. */
+export const MarcoEscritorioResumir: StoryObj<typeof AppFrameSummarize> = {
+  render: () => <AppFrameSummarize />,
+  globals: { viewport: { value: "escritorioBajo" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const main = within(canvasElement.querySelector("main")!);
+    await userEvent.type(
+      canvas.getByPlaceholderText("https://www.youtube.com/watch?v=…"),
+      VIDEO_URL,
+    );
+    await userEvent.click(
+      main.getByRole("button", { name: "Resumir" }),
+    );
+    await main.findByRole(
+      "button",
+      { name: "Copiar para Discord" },
+      { timeout: 10000 },
+    );
+    const rail = canvas.getByRole("navigation");
+    const pre = canvasElement.querySelector("main pre")!;
+    const doc = canvasElement.ownerDocument;
+    const win = doc.defaultView!;
+    const railTop = rail.getBoundingClientRect().top;
+    const card = pre.closest("div[data-slot='card']") ?? pre;
+    win.scrollTo(
+      0,
+      win.scrollY + card.getBoundingClientRect().top - railTop + 10,
+    );
+    await waitFor(() => {
+      const r = rail.getBoundingClientRect();
+      const b = pre.getBoundingClientRect();
+      expect(b.left).toBeLessThan(r.right);
+      expect(b.right).toBeGreaterThan(r.left);
+      expect(Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top)).toBeGreaterThan(60);
+    });
   },
 };

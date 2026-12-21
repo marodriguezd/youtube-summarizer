@@ -88,7 +88,7 @@ describe("FleetNavRail — the desktop presentation", () => {
     expect(nav).not.toContain("top-[calc(0.75rem");
     expect(nav).toContain("flex-col");
     expect(nav).toContain("rounded-[1.5rem]");
-    expect(nav).toContain("backdrop-blur-xl");
+    expect(nav).toContain("backdrop-blur-[32px]");
     // Only from md up: below md the floating bar is the navigation.
     expect(nav).toContain("hidden");
     expect(nav).toContain("md:flex");
@@ -99,22 +99,54 @@ describe("FleetNavRail — the desktop presentation", () => {
     }
   });
 
-  it("the glass is the house Frosted Glass, more open than the bar's", () => {
-    // Corrección de Miguel (21 dic 2026): el rail no hereda la
-    // superficie casi sólida de la barra (--bar al 82 %, pensada
-    // para fondo plano) — lleva la suya, abierta (--bar al 55 %),
-    // con la saturación de la cabecera y los menús, para que lo
-    // que pasa detrás se vislumbre sin diferenciarse.
+  it("the glass is Mountain's measured recipe, not an imitation", () => {
+    // Corrección de Miguel (21 dic 2026): la primera receta
+    // (--bar al 55 %, blur 24, saturate 1.4) se leía sólida —
+    // «no se ve la transparencia». La que manda es la MEDIDA de
+    // Project Mountain (su skill mountain-frosted-glass,
+    // references/glass-parameters.md, y su
+    // lib/core/theme/frosted_glass_theme.dart): tinte =
+    // superficie + primario (0,08 oscuro / 0,04 claro) a
+    // opacidad 0,60/0,76, borde especular en degradado y
+    // ruido sobre el tinte. El blur es sigma 32
+    // (blurSigmaHigh): la única desviación, declarada en el
+    // componente — con el 20 de su rail el esmerilado no se
+    // leía en la escena de contraste de esta app.
     const html = renderRail();
     const nav = html.slice(0, html.indexOf("<button"));
+    // Las capas, en el estilo del componente: ruido y tinte en
+    // padding-box, degradado especular en border-box.
+    expect(nav).toContain("var(--glass-noise-image) padding-box");
     expect(nav).toContain(
-      "background-color:var(--fleetnav-rail-surface, rgb(36 40 43 / 0.55))",
+      "var(--fleetnav-rail-surface, rgb(37 42 43 / 0.6))",
     );
-    expect(nav).toContain("backdrop-saturate-[1.4]");
+    expect(nav).toContain(
+      "linear-gradient(to bottom right, var(--glass-border-start, rgb(255 255 255 / 0.22)), var(--glass-border-end, rgb(186 186 194 / 0.08))) border-box",
+    );
+    expect(nav).toContain("border:1px solid transparent");
+    // Blur sigma 32 (blurSigmaHigh de Mountain) y sin
+    // saturación (su receta no la lleva; el 1.4 de la cabecera
+    // era la desviación).
+    expect(nav).toContain("backdrop-blur-[32px]");
+    expect(nav).not.toContain("backdrop-saturate");
+    // La receta por esquema vive en tailwind.css, no en el
+    // piloto: oscuro 8 %/0,60 y borde 0,22 → 0,08; claro
+    // 4 %/0,76 y borde 0,85 → 0,34.
+    const css = source("ui/tailwind.css");
+    expect(css).toContain(
+      "color-mix(in srgb, color-mix(in srgb, var(--primary) 8%, var(--card)) 60%, transparent)",
+    );
+    expect(css).toContain(
+      "color-mix(in srgb, color-mix(in srgb, var(--primary) 4%, var(--card)) 76%, transparent)",
+    );
+    expect(css).toContain("--glass-border-start: rgb(255 255 255 / 0.22)");
+    expect(css).toContain("--glass-border-end: rgb(186 186 194 / 0.08)");
+    expect(css).toContain("--glass-border-start: rgb(255 255 255 / 0.85)");
+    expect(css).toContain(
+      "--glass-border-end: color-mix(in srgb, var(--border) 34%, transparent)",
+    );
     const pilot = source("ui/pilot.tsx");
-    expect(pilot).toContain(
-      '"--fleetnav-rail-surface":\n    "color-mix(in srgb, var(--bar) 55%, transparent)"',
-    );
+    expect(pilot).not.toContain('"--fleetnav-rail-surface":');
   });
 
   it("focus ring is the house --ring token, not the selection color", () => {
