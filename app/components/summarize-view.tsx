@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Check, Copy, MessageCircle, TriangleAlert } from "lucide-react";
+import { Check, Copy, MessageCircle, Send, TriangleAlert } from "lucide-react";
 
 import { SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS } from "@/core/verify";
 import { toWhatsAppFormat } from "@/core/whatsapp";
+import { toTelegramFormat } from "@/core/telegram";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -277,6 +278,17 @@ export function SummarizeView({
               >
                 <MessageCircle data-icon="inline-start" />
                 {t("ui.copyWhatsApp", lang)}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="action"
+                onClick={() =>
+                  onCopy(toTelegramFormat(result.summary), "ui.copiedTelegram")
+                }
+              >
+                <Send data-icon="inline-start" />
+                {t("ui.copyTelegram", lang)}
               </Button>
             </div>
           </CardContent>

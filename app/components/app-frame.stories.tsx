@@ -37,7 +37,7 @@ function AppFrame() {
 
   return (
     <>
-      <header className="px-4 pt-3 pb-3">
+      <header className="sticky top-0 z-40 bg-[color-mix(in_srgb,var(--bar)_82%,transparent)] px-4 pt-3 pb-3 backdrop-blur-[16px] backdrop-saturate-[1.4]">
         <div ref={headerRef} className="contents" />
       </header>
       <div ref={navRef} className="contents" />

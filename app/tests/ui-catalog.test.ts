@@ -29,10 +29,14 @@ describe("ui catalog — house theming", () => {
     expect(buttonVariants()).toContain("focus-visible:ring-ring/50");
   });
 
-  it("the house action size carries the pill recipe in one place", () => {
+  it("the house action size carries the squircle recipe in one place", () => {
+    // La pastilla quedó atrás por feedback de Miguel (21 dic 2026):
+    // el tamaño action es squircle de la casa (0,875rem, ≈⅓ de su
+    // altura), como el resto de clicables — rounded-full no vuelve.
     const action = buttonVariants({ size: "action" });
     expect(action).toContain("h-auto");
-    expect(action).toContain("rounded-full");
+    expect(action).toContain("rounded-[0.875rem]");
+    expect(action).not.toContain("rounded-full");
     expect(action).toContain("px-[1.1rem]");
     expect(action).toContain("py-[0.6rem]");
     expect(action).toContain("text-base");
