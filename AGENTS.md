@@ -16,6 +16,7 @@ Nada se da por bueno sin su puerta en verde; la CI de cada PR ejecuta esos mismo
 
 - Todo el estilo es Tailwind 4 + el tema Verdigrís en `@theme` (`app/ui/tailwind.css`); no existe CSS vanilla (`style.css` se retiró en P7.1) ni DOM de vistas fuera de React.
 - `app/index.html` es una cáscara mínima y `app/ui/main.ts` + `app/ui/pilot.tsx` el bootstrap: montan la cabecera, las tres vistas y la barra flotante, y gobiernan navegación e idioma. Las vistas y componentes viven en `app/components/`.
+- Prototipos (@preview de flota): Storybook cataloga **todas** las pantallas/estados y todo `app/components/ui/` como renders reales (`*.stories.tsx` junto a cada componente; registro de adopción en `app/README.md`). La CI verifica la build del catálogo; una pantalla o variante nueva nace con su story.
 
 ## Reglas mecanizadas (mecanismos, no prosa)
 

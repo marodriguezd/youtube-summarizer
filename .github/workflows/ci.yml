@@ -58,6 +58,14 @@ jobs:
       - name: Run app gauntlet
         run: ./tool/gauntlet.sh
 
+      # Storybook (@preview de flota, 21 dic 2026): la build del
+      # catálogo de renders reales debe compilar — una story rota
+      # es un prototipo roto. Como la cobertura y la auditoría, la
+      # puerta vive en CI y no en el guantelete local.
+      - name: Build Storybook catalog
+        run: npm run build-storybook
+        working-directory: app
+
       # Cobertura con umbrales (skill vitest, features-coverage.md:
       # provider v8, thresholds, script test:coverage). Como la
       # auditoría de dependencias, la puerta vive en CI y no en el

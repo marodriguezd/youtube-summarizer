@@ -1,0 +1,47 @@
+import type { Preview } from "@storybook/react-vite";
+import type { ReactNode } from "react";
+
+import "../ui/tailwind.css";
+
+// Esquema de color: la app NO tiene conmutador de tema — ni en
+// producción ni aquí. ui/tailwind.css define la variante `dark`
+// sobre `@media (prefers-color-scheme: dark)` y los tokens oscuros
+// viven bajo esa misma media, así que las stories se ven en el
+// esquema que tenga el navegador de quien las abre, exactamente
+// como la app. No hay decorador que lo fuerce: ningún mecanismo
+// dentro de la página (ni `color-scheme`, ni la meta homónima)
+// puede voltear prefers-color-scheme en Chrome — solo la
+// preferencia del sistema/navegador, que es justo la fuente real.
+// Duplicar los tokens oscuros bajo una clase para simularlo sería
+// un sucedáneo condenado a derivar: se descarta a propósito. Las
+// capturas de evidencia de la pieza se tomaron con la emulación de
+// navegador (CDP Emulation.setEmulatedMedia), que actúa en ese
+// mismo nivel del sistema.
+const preview: Preview = {
+  decorators: [
+    (Story) => (
+      <div className="min-h-screen bg-background text-foreground">
+        <Story />
+      </div>
+    ),
+  ],
+  parameters: {
+    layout: "fullscreen",
+    a11y: {
+      // El panel de accesibilidad corre en la UI de desarrollo; la
+      // puerta automática de la app sigue siendo su suite axe.
+      test: "todo",
+    },
+  },
+};
+
+export default preview;
+
+/** Columna <main> de index.html, para las stories de pantalla. */
+export function AppMain({ children }: { children: ReactNode }) {
+  return (
+    <main className="mx-auto flex w-full max-w-[44rem] flex-col gap-3 px-4 pt-4 pb-28">
+      {children}
+    </main>
+  );
+}

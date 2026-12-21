@@ -27,6 +27,8 @@
     "verbatimModuleSyntax": true
   },
   "include": [
+    ".storybook/**/*.ts",
+    ".storybook/**/*.tsx",
     "core/**/*.ts",
     "ui/**/*.ts",
     "ui/**/*.tsx",
