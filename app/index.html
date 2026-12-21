@@ -21,17 +21,30 @@
     <link rel="icon" type="image/png" sizes="180x180" href="/favicon.png" />
     <title>YouTube Summarizer</title>
   </head>
-  <body class="md:pl-[7.5rem]">
+  <body class="md:max-[879px]:pl-[7.5rem]">
     <!-- Los textos visibles los pone ui/main.ts desde el catálogo i18n
          (applyLanguage): el HTML no duplica cadenas en ningún idioma.
          Todo lo visible lo renderiza React (ui/pilot.tsx monta la
          cabecera, las tres vistas y la navegación).
-         El desplazamiento md:pl del cuerpo reserva la franja del
-         rail de escritorio (fijo: 0,75rem de margen + 5,75rem de
-         ancho, borde a 6,5rem; la clase deja 1rem de aire): desde
-         md, la banda de la cabecera y el contenido nacen a la
-         derecha del rail y nada pasa por debajo de él. En móvil no
-         hay desplazamiento: la barra flotante manda. -->
+         El rail de escritorio es una losa flotante y compacta
+         (fija: 0,75rem de margen + 5,75rem de ancho, borde derecho
+         a 6,5rem, centrada en vertical) y el contenido NO reserva
+         su franja por defecto: la columna de 44rem va centrada y
+         se aparta sola del rail desde ~912px de ventana. La
+         reserva (md:pl 7,5rem, la franja entera + 1rem de aire)
+         solo vive por debajo de 880px, donde la columna centrada
+         sí alcanzaría la losa: ahí el texto suelto de la columna
+         (a 1rem de su borde) quedaría bajo el cristal en reposo,
+         y eso no pasa. Entre 880 y ~912px la caja de la columna
+         llega hasta el filo de la losa y las tarjetas pasan al
+         hacer scroll a 8px del cristal — lo más cerca que el
+         contenido llega nunca a estar de él — sin pasar bajo la
+         losa: el texto de tarjeta va 2rem dentro del borde de la
+         columna (siempre ≥1rem fuera del rail) y el suelto, como
+         pronto, justo al filo. El esmerilado se lee contra el
+         fondo y ese roce cercano, no sobre contenido atrapado:
+         es la misma doctrina que la de la cabecera. En móvil no
+         hay desplazamiento ni rail: la barra flotante manda. -->
     <!-- Cabecera fija y esmerilada (toque frosted de la casa, 21 dic
          2026): al hacer scroll el contenido pasa bajo ella y el
          cristal se lee — mismo lenguaje que los menús desplegables

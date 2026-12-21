@@ -53,6 +53,11 @@ const TABS: { view: TabView; Icon: LucideIcon }[] = [
 // el árbol de accesibilidad en cada ancho.
 const fleetNavTheme = {
   "--fleetnav-surface": "color-mix(in srgb, var(--bar) 82%, transparent)",
+  // El rail lleva su propia superficie, más abierta (55 %): su
+  // cristal es el Frosted Glass de la casa sobre contenido que
+  // pasa, no la losa casi sólida de la barra sobre fondo plano.
+  "--fleetnav-rail-surface":
+    "color-mix(in srgb, var(--bar) 55%, transparent)",
   "--fleetnav-border": "var(--border)",
   "--fleetnav-selected-bg": "var(--accent)",
   "--fleetnav-selected-fg": "var(--accent-foreground)",

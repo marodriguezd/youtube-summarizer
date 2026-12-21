@@ -6,14 +6,18 @@ import { FleetNavRail } from "./FleetNavRail";
 import { noop } from "../storybook/fixtures";
 
 // El rail de escritorio de esta app: la misma botonera que la
-// barra flotante, como columna lateral izquierda desde md
-// (ui/pilot.tsx monta ambos sobre los mismos destinos y tokens
-// --fleetnav-*). El rail es `fixed` y solo visible desde md: las
-// stories fijan el viewport de escritorio y le dan un lienzo alto
-// para verlo flotando como en la app.
+// barra flotante, como losa lateral izquierda compacta y centrada
+// en vertical desde md (ui/pilot.tsx monta ambos sobre los mismos
+// destinos y tokens --fleetnav-*). El rail es `fixed` y solo
+// visible desde md: las stories fijan el viewport de escritorio y
+// le dan un lienzo alto para verlo flotando como en la app. Su
+// superficie es la propia del rail (--fleetnav-rail-surface, la
+// del piloto): el cristal abierto del Frosted Glass de la casa.
 
 const fleetNavTheme = {
   "--fleetnav-surface": "color-mix(in srgb, var(--bar) 82%, transparent)",
+  "--fleetnav-rail-surface":
+    "color-mix(in srgb, var(--bar) 55%, transparent)",
   "--fleetnav-border": "var(--border)",
   "--fleetnav-selected-bg": "var(--accent)",
   "--fleetnav-selected-fg": "var(--accent-foreground)",

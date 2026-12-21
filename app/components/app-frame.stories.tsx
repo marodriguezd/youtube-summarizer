@@ -80,13 +80,16 @@ function AppFrameScroll() {
 }
 
 /** El marco en formato escritorio: el envoltorio reproduce la
- *  clase del <body> de index.html (md:pl-[7.5rem]) que reserva la
- *  franja del rail — la cabecera y el contenido nacen a su derecha
- *  y la barra flotante no existe en este ancho (hideFromMd); quien
- *  manda es el rail lateral del piloto, con los mismos destinos. */
+ *  clase del <body> de index.html (md:max-[879px]:pl-[7.5rem]):
+ *  la franja del rail solo se reserva en ventana estrecha, donde
+ *  la columna centrada alcanzaría la losa; desde 880px la columna
+ *  se aparta sola y la cabecera y el contenido conviven con el
+ *  rail flotante. La barra flotante no existe en este ancho
+ *  (hideFromMd); quien manda es el rail lateral del piloto, con
+ *  los mismos destinos. */
 function AppFrameDesktop() {
   return (
-    <div className="md:pl-[7.5rem]">
+    <div className="md:max-[879px]:pl-[7.5rem]">
       <AppFrameScroll />
     </div>
   );
@@ -133,6 +136,29 @@ export const CabeceraAlHacerScroll: StoryObj<typeof AppFrameScroll> = {
 export const MarcoEscritorio: StoryObj<typeof AppFrameDesktop> = {
   render: () => <AppFrameDesktop />,
   globals: { viewport: { value: "escritorio" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const tab = await canvas.findByRole("button", { name: "Ajustes" });
+    await userEvent.click(tab);
+    await waitFor(() =>
+      expect(tab.getAttribute("aria-current")).toBe("page"),
+    );
+  },
+};
+
+/** El marco en escritorio estrecho (viewport 896×800): la misma
+ *  escena real en una ventana donde la columna centrada llega
+ *  hasta el filo del rail — sin reserva (la clase del body solo
+ *  la aplica por debajo de 880px), las tarjetas de Ajustes pasan
+ *  al hacer scroll a 8px del cristal, lo más cerca que el
+ *  contenido llega nunca a estar de la losa, y el esmerilado se
+ *  lee contra el fondo y ese roce: ningún texto queda bajo la
+ *  losa. Es la verificación
+ *  permanente del Frosted Glass del rail, como
+ *  CabeceraAlHacerScroll lo es del de la cabecera. */
+export const MarcoEscritorioEstrecho: StoryObj<typeof AppFrameDesktop> = {
+  render: () => <AppFrameDesktop />,
+  globals: { viewport: { value: "escritorioEstrecho" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const tab = await canvas.findByRole("button", { name: "Ajustes" });
