@@ -135,6 +135,36 @@ La app se instala, se verifica y arranca **solo con Node**: nada de uv ni
 de Python en ninguna fase. Su puerta es `../tool/gauntlet.sh` (typecheck +
 suite + guardarraíles + frescura de fixtures), idéntica en local y en CI.
 
+### Prototipos: Storybook (@preview)
+
+Estándar de flota (21 dic 2026): los prototipos visuales son **renders
+reales del código**, nunca imágenes generadas — en web, Storybook.
+
+```bash
+npm run storybook        # catálogo en http://localhost:6006
+npm run build-storybook  # build estática en storybook-static/ (la verifica la CI)
+```
+
+Cada pantalla y cada estado distinguible de la app tiene su story con el
+componente de producción y datos de ejemplo (`components/*.stories.tsx`,
+`components/ui/*.stories.tsx`); los estados asíncronos de Resumir se
+alcanzan conduciendo la vista con transportes HTTP falsos tipados
+(`components/storybook/fixtures.ts`). El esquema claro/oscuro es el del
+sistema, como en la app (que no tiene conmutador de tema): las stories
+heredan el `prefers-color-scheme` del navegador de quien las abre —
+ningún mecanismo dentro de la página puede voltear esa media en Chrome,
+y duplicar los tokens bajo una clase sería un sucedáneo.
+
+**Registro de adopción** (21 dic 2026): Storybook **11.0.7**
+(`storybook`, `@storybook/react-vite`, `@storybook/addon-docs`,
+`@storybook/addon-a11y` — este último por la línea WCAG de la app; el
+resto de esenciales ya vive en el núcleo). Licencia **MIT**, verificada
+en el `LICENSE` del repo `storybookjs/storybook` y en el `license` de
+los paquetes instalados. Sin vulnerabilidades conocidas: contraste
+OSV/GHSA sobre el árbol completo del lock (591 paquetes únicos) sin
+hallazgos el día de la adopción; la CI corre además el `npm audit
+--audit-level=high` real en cada PR.
+
 ### Tauri (escritorio)
 
 ```bash

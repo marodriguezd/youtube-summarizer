@@ -51,7 +51,11 @@ export default defineConfig({
         "ui/**/*.{ts,tsx}",
         "components/**/*.{ts,tsx}",
       ],
-      exclude: ["**/*.d.ts"],
+      // Stories excluded (2026-12-21): they are prototype/catalog
+      // infrastructure rendered by Storybook, not production code —
+      // the same principle as the .d.ts exclusion. Without this they
+      // sat at 0% and dragged every global below threshold.
+      exclude: ["**/*.d.ts", "**/*.stories.tsx"],
       // Measured 2026-12-20 on this suite: statements 66.51,
       // branches 72.69, functions 50.84, lines 67.49. Thresholds sit
       // ~3.5 points below the measurement on every metric.
