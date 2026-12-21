@@ -21,11 +21,17 @@
     <link rel="icon" type="image/png" sizes="180x180" href="/favicon.png" />
     <title>YouTube Summarizer</title>
   </head>
-  <body>
+  <body class="md:pl-[7.5rem]">
     <!-- Los textos visibles los pone ui/main.ts desde el catálogo i18n
          (applyLanguage): el HTML no duplica cadenas en ningún idioma.
          Todo lo visible lo renderiza React (ui/pilot.tsx monta la
-         cabecera, las tres vistas y la barra). -->
+         cabecera, las tres vistas y la navegación).
+         El desplazamiento md:pl del cuerpo reserva la franja del
+         rail de escritorio (fijo: 0,75rem de margen + 5,75rem de
+         ancho, borde a 6,5rem; la clase deja 1rem de aire): desde
+         md, la banda de la cabecera y el contenido nacen a la
+         derecha del rail y nada pasa por debajo de él. En móvil no
+         hay desplazamiento: la barra flotante manda. -->
     <!-- Cabecera fija y esmerilada (toque frosted de la casa, 21 dic
          2026): al hacer scroll el contenido pasa bajo ella y el
          cristal se lee — mismo lenguaje que los menús desplegables

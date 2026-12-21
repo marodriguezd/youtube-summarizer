@@ -2,9 +2,11 @@
 // navigation module, copied verbatim from Zen into
 // components/nav/FleetNavBar.tsx, and ui/pilot.tsx is its thin
 // adapter — our three destinations, our Verdigrís tokens handed over
-// through the module's --fleetnav-* variables, and never hideFromMd
-// (this bar is the app's only navigation at every width). The old
-// house TabBar (Radix Tabs + travelling pill) is gone.
+// through the module's --fleetnav-* variables. Since the responsive
+// adoption (21 dic 2026) the pilot passes hideFromMd: from md the
+// bar yields to the app's own desktop rail (FleetNavRail, tested in
+// fleet-nav-rail.test.ts), the canonical pattern Zen already used.
+// The old house TabBar (Radix Tabs + travelling pill) is gone.
 
 import { existsSync, readFileSync } from "node:fs";
 import { createElement } from "react";
@@ -102,7 +104,9 @@ describe("FleetNavBar — the pilot adapter", () => {
       pilot.indexOf("<FleetNavBar"),
       pilot.indexOf("/>", pilot.indexOf("<FleetNavBar")),
     );
-    expect(jsx).not.toContain("hideFromMd");
+    // Responsive adoption: from md the bar hides and the app's
+    // rail takes over (fleet-nav-rail.test.ts covers the rail).
+    expect(jsx).toContain("hideFromMd");
   });
 
   it("hands the module our theme tokens through the --fleetnav-* vars", () => {

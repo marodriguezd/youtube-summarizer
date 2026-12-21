@@ -22,6 +22,7 @@ import {
   type SummarizeViewDeps,
 } from "@/components/summarize-view";
 import { FleetNavBar } from "@/components/nav/FleetNavBar";
+import { FleetNavRail } from "@/components/nav/FleetNavRail";
 import type { HistoryEntry } from "@/ui/history";
 import { DEFAULT_UI_LANGUAGE } from "@/ui/i18n";
 import { DEFAULT_SETTINGS, type AppSettings } from "@/ui/settings";
@@ -38,8 +39,18 @@ const TABS: { view: TabView; Icon: LucideIcon }[] = [
 // (components/nav/FleetNavBar: la geometría y el estándar viven ahí).
 // Este fichero solo conoce esta app: sus tres destinos y sus tokens
 // Verdigrís, que entrega al módulo por sus variables --fleetnav-*
-// (cada var() se resuelve por esquema desde el @theme). La barra es la
-// única navegación a todo ancho de la app: no se le pasa hideFromMd.
+// (cada var() se resuelve por esquema desde el @theme).
+//
+// Navegación responsive canónica (decisión de Miguel, 21 dic 2026,
+// como en Zen): en móvil manda la barra flotante; desde md la barra
+// se oculta (hideFromMd, la prop que el módulo ofrece para esto) y
+// la misma botonera vive como rail lateral izquierdo
+// (components/nav/FleetNavRail, composición de esta app, no del
+// módulo). Las dos presentaciones comparten destinos, etiquetas,
+// tokens y camino de navegación (el onSelect de abajo), y el mismo
+// nombre accesible: son una sola navegación, y el CSS responsive
+// (md:hidden / hidden md:flex) hace que solo una esté expuesta en
+// el árbol de accesibilidad en cada ancho.
 const fleetNavTheme = {
   "--fleetnav-surface": "color-mix(in srgb, var(--bar) 82%, transparent)",
   "--fleetnav-border": "var(--border)",
@@ -94,21 +105,30 @@ export function mountPilot(
     );
   };
   const renderNav = (): void => {
+    const items = TABS.map(({ view, Icon }) => ({
+      id: view,
+      icon: Icon,
+      label: nav.labels[view],
+    }));
+    const onSelect = (id: string): void => {
+      const view = id as TabView;
+      nav = { ...nav, view };
+      renderNav();
+      onNavigate(view);
+    };
     navReact.render(
       <div style={fleetNavTheme}>
         <FleetNavBar
-          items={TABS.map(({ view, Icon }) => ({
-            id: view,
-            icon: Icon,
-            label: nav.labels[view],
-          }))}
+          items={items}
           activeId={nav.view}
-          onSelect={(id) => {
-            const view = id as TabView;
-            nav = { ...nav, view };
-            renderNav();
-            onNavigate(view);
-          }}
+          onSelect={onSelect}
+          ariaLabel={nav.ariaLabel}
+          hideFromMd
+        />
+        <FleetNavRail
+          items={items}
+          activeId={nav.view}
+          onSelect={onSelect}
           ariaLabel={nav.ariaLabel}
         />
       </div>,

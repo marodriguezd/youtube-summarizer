@@ -9,11 +9,12 @@ import { SettingsView, type SettingsViewDeps } from "./settings-view";
 import { LANG, noop, settingsFilled } from "./storybook/fixtures";
 
 // El marco de la app tal como lo monta ui/pilot.tsx en index.html:
-// cabecera (h1 + pista) y barra flotante, con los textos del
-// catálogo i18n sin el emoji heredado — el mismo plainText que
-// aplica ui/main.ts. mountPilot monta raíces React propias sobre
-// los dos contenedores; no expone desmontaje, así que la story lo
-// monta una sola vez por iframe (guardia por ref).
+// cabecera (h1 + pista) y la navegación — barra flotante en móvil,
+// rail lateral desde md —, con los textos del catálogo i18n sin el
+// emoji heredado — el mismo plainText que aplica ui/main.ts.
+// mountPilot monta raíces React propias sobre los dos contenedores;
+// no expone desmontaje, así que la story lo monta una sola vez por
+// iframe (guardia por ref).
 
 function plainText(key: string): string {
   return t(key, "es").replace(/^[^\p{L}]+/u, "");
@@ -78,6 +79,19 @@ function AppFrameScroll() {
   );
 }
 
+/** El marco en formato escritorio: el envoltorio reproduce la
+ *  clase del <body> de index.html (md:pl-[7.5rem]) que reserva la
+ *  franja del rail — la cabecera y el contenido nacen a su derecha
+ *  y la barra flotante no existe en este ancho (hideFromMd); quien
+ *  manda es el rail lateral del piloto, con los mismos destinos. */
+function AppFrameDesktop() {
+  return (
+    <div className="md:pl-[7.5rem]">
+      <AppFrameScroll />
+    </div>
+  );
+}
+
 const meta = {
   title: "Pantallas/Marco de la app",
   component: AppFrame,
@@ -99,6 +113,26 @@ export const CabeceraYBarra: Story = {};
  *  lleva a esta pantalla — y la barra queda marcando Ajustes. */
 export const CabeceraAlHacerScroll: StoryObj<typeof AppFrameScroll> = {
   render: () => <AppFrameScroll />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const tab = await canvas.findByRole("button", { name: "Ajustes" });
+    await userEvent.click(tab);
+    await waitFor(() =>
+      expect(tab.getAttribute("aria-current")).toBe("page"),
+    );
+  },
+};
+
+/** El marco en escritorio (viewport 1280×800): el rail lateral
+ *  con la pantalla de Ajustes, la escena real de la app en este
+ *  formato — la barra flotante está oculta por hideFromMd porque
+ *  hay rail, no como variante suelta del módulo. El play pulsa
+ *  «Ajustes» en la navegación visible (el rail; la barra está en
+ *  display:none y fuera del árbol accesible) y el rail queda
+ *  marcando la pantalla que se ve, como en la app. */
+export const MarcoEscritorio: StoryObj<typeof AppFrameDesktop> = {
+  render: () => <AppFrameDesktop />,
+  globals: { viewport: { value: "escritorio" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const tab = await canvas.findByRole("button", { name: "Ajustes" });
