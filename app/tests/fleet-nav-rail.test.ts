@@ -145,17 +145,18 @@ describe("FleetNavRail — the pilot adapter", () => {
     expect(railJsx).toContain("ariaLabel={nav.ariaLabel}");
   });
 
-  it("the layout reserves the rail's strip only where the column would reach it", () => {
+  it("the layout reserves nothing: the column slides under the glass", () => {
     const html = source("index.html");
-    // Rail right edge: 0.75rem margin + 5.75rem width = 6.5rem.
-    // The centered 44rem column clears the rail by itself from
-    // ~912px up, and below 880px it would slide under the slab —
-    // so the full reservation (7.5rem) lives only under 880px.
-    // Between 880 and ~912px the column box reaches the slab's
-    // edge and the cards pass 8px from the glass when scrolling
-    // — the closest content ever gets — without sliding under
-    // it; no text ever reaches it: card text sits 2rem inside
-    // the column edge, always ≥1rem clear of the rail.
-    expect(html).toContain('class="md:max-[879px]:pl-[7.5rem]"');
+    // Efecto Mountain completo (decisión de Miguel, 21 dic 2026):
+    // la reserva desaparece en todos los anchos — el <body> no
+    // lleva clase de desplazamiento y la columna centrada ocupa
+    // su ancho natural en todo el escritorio, deslizándose bajo
+    // la losa al hacer scroll (la cabecera, igual). El precio
+    // aceptado va declarado en el comentario de index.html:
+    // texto tras el vidrio mientras se mueve, nunca legible a
+    // través del esmerilado.
+    expect(html).toContain("<body>");
+    expect(html).not.toContain("pl-[7.5rem]");
+    expect(html).not.toContain("max-[879px]");
   });
 });

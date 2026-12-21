@@ -79,20 +79,15 @@ function AppFrameScroll() {
   );
 }
 
-/** El marco en formato escritorio: el envoltorio reproduce la
- *  clase del <body> de index.html (md:max-[879px]:pl-[7.5rem]):
- *  la franja del rail solo se reserva en ventana estrecha, donde
- *  la columna centrada alcanzaría la losa; desde 880px la columna
- *  se aparta sola y la cabecera y el contenido conviven con el
- *  rail flotante. La barra flotante no existe en este ancho
- *  (hideFromMd); quien manda es el rail lateral del piloto, con
- *  los mismos destinos. */
+/** El marco en formato escritorio: sin envoltorio ni
+ *  desplazamiento — el <body> de index.html ya no reserva la
+ *  franja del rail en ningún ancho (efecto Mountain completo,
+ *  decisión de Miguel del 21 dic 2026), así que la escena es el
+ *  marco tal cual, con la columna a su ancho natural. La barra
+ *  flotante no existe en este ancho (hideFromMd); quien manda es
+ *  el rail lateral del piloto, con los mismos destinos. */
 function AppFrameDesktop() {
-  return (
-    <div className="md:max-[879px]:pl-[7.5rem]">
-      <AppFrameScroll />
-    </div>
-  );
+  return <AppFrameScroll />;
 }
 
 const meta = {
@@ -146,16 +141,20 @@ export const MarcoEscritorio: StoryObj<typeof AppFrameDesktop> = {
   },
 };
 
-/** El marco en escritorio estrecho (viewport 896×800): la misma
- *  escena real en una ventana donde la columna centrada llega
- *  hasta el filo del rail — sin reserva (la clase del body solo
- *  la aplica por debajo de 880px), las tarjetas de Ajustes pasan
- *  al hacer scroll a 8px del cristal, lo más cerca que el
- *  contenido llega nunca a estar de la losa, y el esmerilado se
- *  lee contra el fondo y ese roce: ningún texto queda bajo la
- *  losa. Es la verificación
- *  permanente del Frosted Glass del rail, como
- *  CabeceraAlHacerScroll lo es del de la cabecera. */
+/** El marco en escritorio estrecho (viewport 800×800): la misma
+ *  escena real en una ventana donde la columna centrada alcanza
+ *  la zona del rail — sin reserva en ningún ancho (efecto
+ *  Mountain completo, decisión de Miguel del 21 dic 2026), el
+ *  borde izquierdo de las tarjetas de Ajustes se desliza bajo el
+ *  cristal y su texto pasa tras la losa. El play conduce el
+ *  piloto a Ajustes, como la escena ancha, y rueda la página
+ *  hasta el final (en esta ventana la vista apenas sobrepasa el
+ *  alto, así que el recorrido es el que la app da: la tarjeta
+ *  tras el rail es la misma en cualquier punto del scroll): lo
+ *  que queda tras la losa se lee a través del esmerilado solo
+ *  como mancha indiferenciada, ningún texto legible bajo el
+ *  vidrio. Es la verificación permanente del Frosted Glass del
+ *  rail, como CabeceraAlHacerScroll lo es del de la cabecera. */
 export const MarcoEscritorioEstrecho: StoryObj<typeof AppFrameDesktop> = {
   render: () => <AppFrameDesktop />,
   globals: { viewport: { value: "escritorioEstrecho" } },
@@ -165,6 +164,11 @@ export const MarcoEscritorioEstrecho: StoryObj<typeof AppFrameDesktop> = {
     await userEvent.click(tab);
     await waitFor(() =>
       expect(tab.getAttribute("aria-current")).toBe("page"),
+    );
+    const doc = canvasElement.ownerDocument;
+    doc.defaultView?.scrollTo(0, doc.documentElement.scrollHeight);
+    await waitFor(() =>
+      expect(doc.defaultView?.scrollY).toBeGreaterThan(0),
     );
   },
 };
