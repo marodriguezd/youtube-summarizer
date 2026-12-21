@@ -20,6 +20,7 @@ describe("history view — new stack", () => {
       "ui.historyDelete",
       "ui.copy",
       "ui.copyWhatsApp",
+      "ui.copyTelegram",
       "ui.back",
     ]) {
       expect(view, `history-view.tsx: ${key}`).toContain(`t("${key}"`);

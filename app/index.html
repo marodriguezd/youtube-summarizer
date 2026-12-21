@@ -26,8 +26,13 @@
          (applyLanguage): el HTML no duplica cadenas en ningún idioma.
          Todo lo visible lo renderiza React (ui/pilot.tsx monta la
          cabecera, las tres vistas y la barra). -->
+    <!-- Cabecera fija y esmerilada (toque frosted de la casa, 21 dic
+         2026): al hacer scroll el contenido pasa bajo ella y el
+         cristal se lee — mismo lenguaje que los menús desplegables
+         (superficie --bar al 82 % + blur 16px + saturate 1.4), el de
+         la barra flotante. -->
     <header
-      class="px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3"
+      class="sticky top-0 z-40 bg-[color-mix(in_srgb,var(--bar)_82%,transparent)] px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 backdrop-blur-[16px] backdrop-saturate-[1.4]"
     >
       <div id="pilot-header" class="contents"></div>
     </header>

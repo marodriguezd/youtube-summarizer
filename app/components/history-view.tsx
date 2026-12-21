@@ -4,11 +4,13 @@ import {
   Copy,
   History,
   MessageCircle,
+  Send,
   Trash2,
 } from "lucide-react";
 
 import { pyLen } from "@/core/verify";
 import { toWhatsAppFormat } from "@/core/whatsapp";
+import { toTelegramFormat } from "@/core/telegram";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -146,6 +148,18 @@ export function HistoryView({
             >
               <MessageCircle data-icon="inline-start" />
               {t("ui.copyWhatsApp", lang)}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="action"
+              onClick={() => {
+                onHaptic();
+                void copyText(toTelegramFormat(open.summary), "ui.copiedTelegram");
+              }}
+            >
+              <Send data-icon="inline-start" />
+              {t("ui.copyTelegram", lang)}
             </Button>
             <Button
               type="button"

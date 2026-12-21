@@ -8,3 +8,4 @@ export * from "./decisions";
 export * from "./notegpt";
 export * from "./transcript";
 export * from "./whatsapp";
+export * from "./telegram";

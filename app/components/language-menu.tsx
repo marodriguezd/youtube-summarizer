@@ -115,7 +115,7 @@ export function LanguageMenu({
           type="button"
           variant="outline"
           onClick={onToggle}
-          className="h-auto w-full justify-start rounded-lg border-input px-3 py-[0.6rem] text-base font-normal hover:bg-card aria-expanded:bg-card"
+          className="h-auto w-full justify-start rounded-[0.875rem] border-input px-3 py-[0.6rem] text-base font-normal hover:bg-card aria-expanded:bg-card"
         >
           {LANGUAGE_NAMES[value] ?? value}
         </Button>
