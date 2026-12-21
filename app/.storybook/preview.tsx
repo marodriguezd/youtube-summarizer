@@ -43,13 +43,14 @@ const preview: Preview = {
           styles: { width: "1280px", height: "800px" },
         },
         // El mismo formato escritorio en ventana estrecha
-        // (896px): la columna centrada llega hasta el filo del
-        // rail y las tarjetas pasan al hacer scroll a 8px de su
-        // cristal — la escena que verifica el esmerilado.
+        // (800px): la columna centrada se desliza bajo el
+        // cristal del rail y el texto de las tarjetas pasa tras
+        // el vidrio al hacer scroll — la escena que verifica el
+        // esmerilado (efecto Mountain completo).
         escritorioEstrecho: {
           name: "Escritorio estrecho",
           type: "desktop",
-          styles: { width: "896px", height: "800px" },
+          styles: { width: "800px", height: "800px" },
         },
       },
     },

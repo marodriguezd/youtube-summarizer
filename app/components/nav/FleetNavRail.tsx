@@ -18,18 +18,17 @@ import type { FleetNavItem } from "./FleetNavBar";
 // etiqueta, igual que en la barra.
 //
 // El cristal es el Frosted Glass de la casa en serio, no la
-// superficie de la barra: el rail flota donde puede pasar
-// contenido (la barra, sobre el fondo casi plano de la franja que
-// el layout le reserva abajo), así que lleva su propia superficie,
+// superficie de la barra: el rail flota SOBRE el contenido — la
+// columna no reserva su franja en ningún ancho (la geometría
+// vive en index.html) y su borde izquierdo se desliza bajo la
+// losa al hacer scroll —, así que lleva su propia superficie,
 // más abierta (--fleetnav-rail-surface: --bar al 55 %), con el
 // blur (24px) y la saturación (1.4) de la cabecera esmerilada y
 // los menús. Lo que pasa detrás se vislumbra como manchas de
-// color sin diferenciarse — esa es la gracia del esmerilado. La
-// geometría del layout (index.html) deja que la columna roce la
-// losa al hacer scroll en la banda estrecha de escritorio (las
-// tarjetas pasan a 8px del cristal) sin que ningún texto quede
-// nunca bajo ella: vidrio sobre el fondo y el roce del contenido,
-// no contenido atrapado.
+// color sin diferenciarse — esa es la gracia del esmerilado: el
+// efecto Mountain completo que Miguel decidió el 21 dic 2026,
+// con su precio aceptado y declarado (texto tras el vidrio
+// mientras se mueve, nunca legible a través de la losa).
 //
 // Accesibilidad: barra y rail son LA MISMA navegación con dos
 // presentaciones; por eso comparten el nombre accesible (el
