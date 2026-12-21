@@ -73,15 +73,19 @@ describe("FleetNavRail — the desktop presentation", () => {
     ).toHaveLength(1);
   });
 
-  it("is a full-height left glass slab, hidden below md", () => {
+  it("is a compact left glass slab, vertically centered, hidden below md", () => {
     const html = renderRail();
     const nav = html.slice(0, html.indexOf("<button"));
-    // The bar's glass, transposed: fixed at the left, detached from
-    // the top/bottom/left edges, same radius, border and frost.
+    // The bar transposed, not a sidebar: fixed at the left with the
+    // bar's 0.75rem detachment, vertically centered like the bar is
+    // horizontally (mx-auto), and only as tall as its destinations —
+    // no top/bottom anchoring stretching it full-height.
     expect(nav).toContain("fixed");
     expect(nav).toContain("left-[calc(0.75rem");
-    expect(nav).toContain("top-[calc(0.75rem");
-    expect(nav).toContain("bottom-[calc(0.75rem");
+    expect(nav).toContain("top-1/2");
+    expect(nav).toContain("-translate-y-1/2");
+    expect(nav).not.toContain("bottom-[calc(0.75rem");
+    expect(nav).not.toContain("top-[calc(0.75rem");
     expect(nav).toContain("flex-col");
     expect(nav).toContain("rounded-[1.5rem]");
     expect(nav).toContain("backdrop-blur-xl");
@@ -93,6 +97,24 @@ describe("FleetNavRail — the desktop presentation", () => {
       expect(chunk).toContain("w-full");
       expect(chunk).toContain("rounded-[1rem]");
     }
+  });
+
+  it("the glass is the house Frosted Glass, more open than the bar's", () => {
+    // Corrección de Miguel (21 dic 2026): el rail no hereda la
+    // superficie casi sólida de la barra (--bar al 82 %, pensada
+    // para fondo plano) — lleva la suya, abierta (--bar al 55 %),
+    // con la saturación de la cabecera y los menús, para que lo
+    // que pasa detrás se vislumbre sin diferenciarse.
+    const html = renderRail();
+    const nav = html.slice(0, html.indexOf("<button"));
+    expect(nav).toContain(
+      "background-color:var(--fleetnav-rail-surface, rgb(36 40 43 / 0.55))",
+    );
+    expect(nav).toContain("backdrop-saturate-[1.4]");
+    const pilot = source("ui/pilot.tsx");
+    expect(pilot).toContain(
+      '"--fleetnav-rail-surface":\n    "color-mix(in srgb, var(--bar) 55%, transparent)"',
+    );
   });
 
   it("focus ring is the house --ring token, not the selection color", () => {
@@ -123,11 +145,17 @@ describe("FleetNavRail — the pilot adapter", () => {
     expect(railJsx).toContain("ariaLabel={nav.ariaLabel}");
   });
 
-  it("the layout reserves the rail's strip from md in index.html", () => {
+  it("the layout reserves the rail's strip only where the column would reach it", () => {
     const html = source("index.html");
-    // Rail right edge: 0.75rem margin + 5.75rem width = 6.5rem;
-    // the body offset leaves 1rem of air (7.5rem) so neither the
-    // header band nor the content ever passes under the rail.
-    expect(html).toContain('class="md:pl-[7.5rem]"');
+    // Rail right edge: 0.75rem margin + 5.75rem width = 6.5rem.
+    // The centered 44rem column clears the rail by itself from
+    // ~912px up, and below 880px it would slide under the slab —
+    // so the full reservation (7.5rem) lives only under 880px.
+    // Between 880 and ~912px the column box reaches the slab's
+    // edge and the cards pass 8px from the glass when scrolling
+    // — the closest content ever gets — without sliding under
+    // it; no text ever reaches it: card text sits 2rem inside
+    // the column edge, always ≥1rem clear of the rail.
+    expect(html).toContain('class="md:max-[879px]:pl-[7.5rem]"');
   });
 });

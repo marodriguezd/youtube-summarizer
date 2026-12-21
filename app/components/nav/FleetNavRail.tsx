@@ -8,13 +8,28 @@ import type { FleetNavItem } from "./FleetNavBar";
 // en el lado de la app, y el módulo se limita a ofrecer `hideFromMd`
 // para que la barra ceda el sitio desde md.
 //
-// Mismo lenguaje visual que la barra, girado 90°: una losa de
-// cristal flotante despegada de los bordes (aquí, de arriba, abajo
-// y la izquierda), radio moderado (1.5rem, nunca óvalo), la misma
-// superficie y borde por las variables --fleetnav-* que el piloto
-// inyecta, y cada destino como bloque squircle (radio 1rem) que
-// llena su segmento — en el rail, el ancho de la columna — con el
-// icono sobre la etiqueta, igual que en la barra.
+// La barra transpuesta tal cual, no una barra lateral: una losa de
+// cristal flotante y COMPACTA — solo tan alta como sus destinos
+// piden — despegada del borde izquierdo (0,75rem, como la barra de
+// sus bordes) y centrada en vertical, como la barra lo está en
+// horizontal (mx-auto). Radio moderado (1.5rem, nunca óvalo) y cada
+// destino como bloque squircle (radio 1rem) que llena su segmento —
+// en el rail, el ancho de la columna — con el icono sobre la
+// etiqueta, igual que en la barra.
+//
+// El cristal es el Frosted Glass de la casa en serio, no la
+// superficie de la barra: el rail flota donde puede pasar
+// contenido (la barra, sobre el fondo casi plano de la franja que
+// el layout le reserva abajo), así que lleva su propia superficie,
+// más abierta (--fleetnav-rail-surface: --bar al 55 %), con el
+// blur (24px) y la saturación (1.4) de la cabecera esmerilada y
+// los menús. Lo que pasa detrás se vislumbra como manchas de
+// color sin diferenciarse — esa es la gracia del esmerilado. La
+// geometría del layout (index.html) deja que la columna roce la
+// losa al hacer scroll en la banda estrecha de escritorio (las
+// tarjetas pasan a 8px del cristal) sin que ningún texto quede
+// nunca bajo ella: vidrio sobre el fondo y el roce del contenido,
+// no contenido atrapado.
 //
 // Accesibilidad: barra y rail son LA MISMA navegación con dos
 // presentaciones; por eso comparten el nombre accesible (el
@@ -45,9 +60,10 @@ export function FleetNavRail({
 }: FleetNavRailProps) {
   return (
     <nav
-      className="fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] left-[calc(0.75rem+env(safe-area-inset-left,0px))] z-[1000] hidden w-[5.75rem] flex-col items-stretch gap-1 rounded-[1.5rem] border p-1 shadow-[0_12px_36px_rgba(0,0,0,0.5)] backdrop-blur-xl md:flex"
+      className="fixed top-1/2 left-[calc(0.75rem+env(safe-area-inset-left,0px))] z-[1000] hidden w-[5.75rem] -translate-y-1/2 flex-col items-stretch gap-1 rounded-[1.5rem] border p-1 shadow-[0_12px_36px_rgba(0,0,0,0.5)] backdrop-blur-xl backdrop-saturate-[1.4] md:flex"
       style={{
-        backgroundColor: "var(--fleetnav-surface, rgb(36 40 43 / 0.8))",
+        backgroundColor:
+          "var(--fleetnav-rail-surface, rgb(36 40 43 / 0.55))",
         borderColor: "var(--fleetnav-border, #33343D)",
       }}
       aria-label={ariaLabel}

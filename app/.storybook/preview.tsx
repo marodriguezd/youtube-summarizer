@@ -42,6 +42,15 @@ const preview: Preview = {
           type: "desktop",
           styles: { width: "1280px", height: "800px" },
         },
+        // El mismo formato escritorio en ventana estrecha
+        // (896px): la columna centrada llega hasta el filo del
+        // rail y las tarjetas pasan al hacer scroll a 8px de su
+        // cristal — la escena que verifica el esmerilado.
+        escritorioEstrecho: {
+          name: "Escritorio estrecho",
+          type: "desktop",
+          styles: { width: "896px", height: "800px" },
+        },
       },
     },
     a11y: {
