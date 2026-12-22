@@ -14,6 +14,7 @@
 // the log.
 
 import { HIERARCHICAL_MIN_WORDS, countWords } from "../core/blocks";
+import { DeadlineExceededError, withDeadline } from "../core/deadline";
 import {
   TokenPacer,
   createBlockJudge,
@@ -48,7 +49,38 @@ export class SummarizeError extends Error {
   }
 }
 
-export type SummarizeStage = "transcript" | "summary";
+/**
+ * Sub-pasos reales de la operación, tal y como los anuncia la vista:
+ * la etiqueta dice qué proveedor está corriendo de verdad, no una
+ * etapa gruesa. Sin credenciales de NoteGPT nunca se anuncia NoteGPT.
+ */
+export type SummarizeStage =
+  | "transcript-notegpt"
+  | "transcript-captions"
+  | "summary";
+
+/**
+ * Techo de la cadena de transcripción completa: la suma exacta de
+ * los peores casos de sus dos patas — NoteGPT, 2 intentos × (login
+ * 15 s + transcripción 30 s) = 90 s, y el fallback de subtítulos con
+ * su presupuesto propio de 90 s (CAPTIONS_BUDGET_MS). Nunca corta
+ * una pata que se comporta dentro de sus cotas; solo corta el
+ * desbordamiento patológico (una promesa que nunca se resuelve, un
+ * recorrido de pistas sin fin ya imposible dentro del proveedor).
+ */
+export const TRANSCRIPT_CHAIN_TIMEOUT_MS = 180_000;
+
+/**
+ * Techo de la operación total de resumir: el techo de la cadena
+ * (180 s) más 720 s para la etapa de Gemini — una pasada completa
+ * de callGemini por los 4 modelos a su peor caso acotado de
+ * reintentos HTTP (3 intentos × 45 s + esperas 10+20 s = 165 s por
+ * modelo; 4 × 165 = 660 s) con margen. Es un techo de seguridad
+ * contra el cuelgue silencioso, no el presupuesto esperado: la vía
+ * jerárquica legítima, con su ritmo de 15 RPM y sus jueces, vive muy
+ * por debajo.
+ */
+export const OPERATION_TIMEOUT_MS = 900_000;
 
 export interface SummarizeResult {
   summary: string;
@@ -64,6 +96,10 @@ export interface SummarizeDeps {
   http: HttpClient;
   settings: AppSettings;
   onStage?: (stage: SummarizeStage) => void;
+  /** Techo de la cadena de transcripción (inyectable para tests). */
+  transcriptTimeoutMs?: number;
+  /** Techo de la operación total (inyectable para tests). */
+  operationTimeoutMs?: number;
   /**
    * La transcripción entró en la vía larga (el mismo disparo que
    * distingue la vía jerárquica en el core): el trabajo puede
@@ -90,6 +126,7 @@ function noteGptClientFor(
   http: HttpClient,
   email: string,
   password: string,
+  log: (message: string) => void,
 ): NoteGptClient {
   if (
     !cachedNoteGpt ||
@@ -101,7 +138,10 @@ function noteGptClientFor(
       http,
       email,
       password,
-      client: new NoteGptClient(http, email, password),
+      // El cliente recibe el mismo callback de log que los jueces:
+      // sus sub-pasos (login, sesión expirada, sin transcripción) se
+      // ven en consola en vez de caer en el no-op por defecto.
+      client: new NoteGptClient(http, email, password, log),
     };
   }
   return cachedNoteGpt.client;
@@ -113,74 +153,131 @@ export async function summarizeVideo(
 ): Promise<SummarizeResult> {
   const { http, settings } = deps;
   const lang = settings.outputLanguage || "es";
+  const transcriptTimeoutMs =
+    deps.transcriptTimeoutMs ?? TRANSCRIPT_CHAIN_TIMEOUT_MS;
+  const operationTimeoutMs = deps.operationTimeoutMs ?? OPERATION_TIMEOUT_MS;
+  // Un solo callback de log para todo el pipeline (jueces, core y
+  // cliente NoteGPT): cada sub-paso deja rastro en consola.
+  const coreLog = (message: string): void => console.info(message);
+  // Fase en curso, para traducir un corte del techo total al error
+  // visible que le corresponde (transcripción o Gemini).
+  let phase: "transcript" | "summary" = "transcript";
 
-  const videoId = extractVideoId(urlText.trim());
-  if (!videoId) {
-    throw new SummarizeError("invalid-url", t("ui.error.invalidUrl", lang));
-  }
-  if (!settings.geminiApiKey.trim()) {
-    throw new SummarizeError("credentials", t("ui.error.missingGeminiKey", lang));
-  }
-  const apiKey = settings.geminiApiKey.trim();
-  const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+  const work = (async (): Promise<SummarizeResult> => {
+    const videoId = extractVideoId(urlText.trim());
+    if (!videoId) {
+      throw new SummarizeError("invalid-url", t("ui.error.invalidUrl", lang));
+    }
+    if (!settings.geminiApiKey.trim()) {
+      throw new SummarizeError("credentials", t("ui.error.missingGeminiKey", lang));
+    }
+    const apiKey = settings.geminiApiKey.trim();
+    const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
-  deps.onStage?.("transcript");
-  // Cadena de transcripción, como en Python: NoteGPT primero (solo si
-  // hay credenciales; sin ellas se va directo al fallback) y subtítulos
-  // de YouTube después. Un proveedor que falla cede el turno al
-  // siguiente; el error visible es el de «sin transcripción».
-  const providers: TranscriptProvider[] = [];
-  if (settings.ngEmail.trim() && settings.ngPassword) {
-    const noteGpt = noteGptClientFor(
-      http,
-      settings.ngEmail.trim(),
-      settings.ngPassword,
-    );
-    providers.push(new NoteGptTranscriptProvider(noteGpt));
-  }
-  providers.push(new YouTubeCaptionsProvider(http));
-  let transcript: string | null = null;
-  for (const provider of providers) {
-    transcript = await provider.fetchTranscript(videoId).catch(() => null);
-    if (transcript) break;
-  }
-  if (!transcript) {
-    throw new SummarizeError("transcript", t("ui.error.noTranscript", lang));
-  }
-
-  deps.onStage?.("summary");
-  if (countWords(transcript) >= HIERARCHICAL_MIN_WORDS) {
-    deps.onLongTranscript?.();
-  }
-  let summary: string;
-  try {
-    const decisionsPacer = new TokenPacer(
-      (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-      Date.now,
-    );
-    const judgeLog = (message: string): void => console.info(message);
-    summary = await summarizeTranscript(http, transcript, videoUrl, apiKey, {
-      outputLanguage: lang,
-      judgeBlock: createBlockJudge(http, apiKey, { log: judgeLog, pacer: decisionsPacer }),
-      judgeOutput: createOutputJudge(http, apiKey, { log: judgeLog, pacer: decisionsPacer }),
-      judgeFormat: createFormatJudge(http, apiKey, { log: judgeLog, pacer: decisionsPacer }),
-      log: (message) => console.info(message),
+    // Cadena de transcripción, como en Python: NoteGPT primero (solo
+    // si hay credenciales; sin ellas se va directo al fallback) y
+    // subtítulos de YouTube después. Cada paso anuncia su etiqueta
+    // real al entrar, y un proveedor que falla cede el turno al
+    // siguiente; el error visible es el de «sin transcripción». La
+    // cadena entera corre bajo su techo: si se agota, se trata como
+    // un proveedor más que no produjo transcripción.
+    const steps: { stage: SummarizeStage; provider: TranscriptProvider }[] = [];
+    if (settings.ngEmail.trim() && settings.ngPassword) {
+      const noteGpt = noteGptClientFor(
+        http,
+        settings.ngEmail.trim(),
+        settings.ngPassword,
+        coreLog,
+      );
+      steps.push({
+        stage: "transcript-notegpt",
+        provider: new NoteGptTranscriptProvider(noteGpt),
+      });
+    }
+    steps.push({
+      stage: "transcript-captions",
+      provider: new YouTubeCaptionsProvider(http),
     });
-  } catch (e) {
-    throw new SummarizeError(
-      "gemini",
-      t("ui.error.geminiFailed", lang, {
-        message: e instanceof Error ? e.message : String(e),
-      }),
-    );
-  }
+    const chain = (async (): Promise<string | null> => {
+      for (const step of steps) {
+        deps.onStage?.(step.stage);
+        const found = await step.provider
+          .fetchTranscript(videoId)
+          .catch(() => null);
+        if (found) return found;
+      }
+      return null;
+    })();
+    const transcript = await withDeadline(
+      chain,
+      transcriptTimeoutMs,
+      "la cadena de transcripción",
+    ).catch((e: unknown) => {
+      if (e instanceof DeadlineExceededError) {
+        coreLog(
+          `Techo de la cadena de transcripción agotado (${Math.round(transcriptTimeoutMs / 1000)} s); se abandona la cadena`,
+        );
+        return null;
+      }
+      throw e;
+    });
+    if (!transcript) {
+      throw new SummarizeError("transcript", t("ui.error.noTranscript", lang));
+    }
 
-  const charCount = pyLen(summary);
-  return {
-    summary,
-    charCount,
-    inBand: SUMMARY_MIN_CHARS <= charCount && charCount <= SUMMARY_MAX_CHARS,
-    videoId,
-    videoUrl,
-  };
+    phase = "summary";
+    deps.onStage?.("summary");
+    if (countWords(transcript) >= HIERARCHICAL_MIN_WORDS) {
+      deps.onLongTranscript?.();
+    }
+    let summary: string;
+    try {
+      const decisionsPacer = new TokenPacer(
+        (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        Date.now,
+      );
+      summary = await summarizeTranscript(http, transcript, videoUrl, apiKey, {
+        outputLanguage: lang,
+        judgeBlock: createBlockJudge(http, apiKey, { log: coreLog, pacer: decisionsPacer }),
+        judgeOutput: createOutputJudge(http, apiKey, { log: coreLog, pacer: decisionsPacer }),
+        judgeFormat: createFormatJudge(http, apiKey, { log: coreLog, pacer: decisionsPacer }),
+        log: coreLog,
+      });
+    } catch (e) {
+      throw new SummarizeError(
+        "gemini",
+        t("ui.error.geminiFailed", lang, {
+          message: e instanceof Error ? e.message : String(e),
+        }),
+      );
+    }
+
+    const charCount = pyLen(summary);
+    return {
+      summary,
+      charCount,
+      inBand: SUMMARY_MIN_CHARS <= charCount && charCount <= SUMMARY_MAX_CHARS,
+      videoId,
+      videoUrl,
+    };
+  })();
+
+  // Techo de la operación total: corta aunque una promesa interna
+  // nunca se resuelva, y el corte se traduce al error visible de la
+  // fase en curso — la vista pinta su Alert y libera el botón, como
+  // con cualquier otro fallo.
+  try {
+    return await withDeadline(work, operationTimeoutMs, "la operación de resumen");
+  } catch (e) {
+    if (e instanceof DeadlineExceededError) {
+      if (phase === "transcript") {
+        throw new SummarizeError("transcript", t("ui.error.noTranscript", lang));
+      }
+      throw new SummarizeError(
+        "gemini",
+        t("ui.error.geminiFailed", lang, { message: e.message }),
+      );
+    }
+    throw e;
+  }
 }

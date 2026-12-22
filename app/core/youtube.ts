@@ -12,6 +12,29 @@ const PLAYER_URL =
   "https://www.youtube.com/youtubei/v1/player?key=AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8&prettyPrint=false";
 const TIMEOUT_MS = 30_000;
 
+/**
+ * Presupuesto total del fallback: el player (30 s) más dos descargas
+ * de pista completas (2 × 30 s). Si las dos primeras pistas en orden
+ * de prioridad no dan texto, el resto son duplicados automáticos en
+ * otros idiomas: seguir probándolas no rescata la transcripción, solo
+ * estira la etapa (un vídeo puede listar más de cien pistas).
+ */
+export const CAPTIONS_BUDGET_MS = 90_000;
+
+/**
+ * Tope de pistas intentadas aunque fallen rápido (vacías o error):
+ * seis, los idiomas de la prioridad compartida (es > es-ES > es-419
+ * > en > en-US > en-GB). Más allá no hay candidato razonable.
+ */
+export const CAPTIONS_MAX_TRACK_ATTEMPTS = 6;
+
+export interface YouTubeCaptionsOptions {
+  budgetMs?: number;
+  maxTrackAttempts?: number;
+  /** Reloj inyectable para fijar el presupuesto con tests. */
+  now?: () => number;
+}
+
 const LANG_PRIORITY: readonly string[] = [
   "es",
   "es-ES",
@@ -54,12 +77,20 @@ function isOk(status: number): boolean {
 
 export class YouTubeCaptionsProvider implements TranscriptProvider {
   private readonly http: HttpClient;
+  private readonly budgetMs: number;
+  private readonly maxTrackAttempts: number;
+  private readonly now: () => number;
 
-  constructor(http: HttpClient) {
+  constructor(http: HttpClient, options: YouTubeCaptionsOptions = {}) {
     this.http = http;
+    this.budgetMs = options.budgetMs ?? CAPTIONS_BUDGET_MS;
+    this.maxTrackAttempts = options.maxTrackAttempts ?? CAPTIONS_MAX_TRACK_ATTEMPTS;
+    this.now = options.now ?? Date.now;
   }
 
   async fetchTranscript(videoId: string): Promise<string | null> {
+    const startedAt = this.now();
+    const budgetLeft = (): boolean => this.now() - startedAt < this.budgetMs;
     try {
       const resp = await this.http.postJson(
         PLAYER_URL,
@@ -77,7 +108,10 @@ export class YouTubeCaptionsProvider implements TranscriptProvider {
       if (!data || data.playabilityStatus?.status !== "OK") return null;
       const tracks =
         data.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
+      let attempts = 0;
       for (const track of orderTracks(tracks)) {
+        if (attempts >= this.maxTrackAttempts || !budgetLeft()) break;
+        attempts++;
         const text = await this.fetchTrack(track);
         if (text) return text;
       }

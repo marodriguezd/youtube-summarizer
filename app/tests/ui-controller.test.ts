@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DECISIONS_URL } from "../core/decisions";
 import type { HttpClient, HttpResponse } from "../core/http";
 import {
@@ -180,7 +180,7 @@ describe("summarizeVideo", () => {
       },
       VIDEO_URL,
     );
-    expect(stages).toEqual(["transcript", "summary"]);
+    expect(stages).toEqual(["transcript-notegpt", "summary"]);
     expect(result.videoId).toBe("dQw4w9WgXcQ");
     expect(result.summary).toContain(VIDEO_URL);
     expect(result.inBand).toBe(true);
@@ -298,5 +298,170 @@ describe("summarizeVideo", () => {
         VIDEO_URL,
       ),
     ).rejects.toMatchObject({ kind: "transcript" });
+  });
+});
+
+/** Fake con subtítulos de YouTube operativos y Gemini en banda. */
+function captionsHttp(opts: { noteGptCode?: number } = {}): HttpClient {
+  return {
+    async postJson(url) {
+      if (url === LOGIN_URL) {
+        return jsonResponse({ code: 100000, data: { access_token: "token" } });
+      }
+      if (url === DECISIONS_URL) {
+        return decisionsApproved();
+      }
+      if (url.startsWith("https://www.youtube.com/youtubei/v1/player")) {
+        return jsonResponse({
+          playabilityStatus: { status: "OK" },
+          captions: {
+            playerCaptionsTracklistRenderer: {
+              captionTracks: [
+                {
+                  baseUrl: "https://www.youtube.com/api/timedtext?v=x&lang=es",
+                  languageCode: "es",
+                },
+              ],
+            },
+          },
+        });
+      }
+      if (url.startsWith("https://generativelanguage.googleapis.com/")) {
+        return jsonResponse({
+          candidates: [{ content: { parts: [{ text: validSummary() }] } }],
+        });
+      }
+      throw new Error(`URL inesperada en el fake: ${url}`);
+    },
+    async getJson(url) {
+      if (url === TRANSCRIPT_URL) {
+        return jsonResponse({ code: opts.noteGptCode ?? 999 });
+      }
+      if (url.includes("fmt=json3")) {
+        return jsonResponse({
+          events: [{ segs: [{ utf8: "Transcripción de YouTube." }] }],
+        });
+      }
+      throw new Error(`URL inesperada en el fake: ${url}`);
+    },
+  };
+}
+
+describe("summarizeVideo: etiquetas por sub-paso real", () => {
+  it("sin credenciales de NoteGPT solo se anuncia el sub-paso de subtítulos", async () => {
+    const stages: SummarizeStage[] = [];
+    const result = await summarizeVideo(
+      {
+        http: captionsHttp(),
+        settings: { ...FULL_SETTINGS, ngEmail: "", ngPassword: "" },
+        onStage: (s) => stages.push(s),
+      },
+      VIDEO_URL,
+    );
+    expect(result.inBand).toBe(true);
+    expect(stages).toEqual(["transcript-captions", "summary"]);
+  });
+
+  it("NoteGPT falla -> la etiqueta pasa a subtítulos antes de Gemini", async () => {
+    const stages: SummarizeStage[] = [];
+    const result = await summarizeVideo(
+      {
+        http: captionsHttp({ noteGptCode: 999 }),
+        settings: FULL_SETTINGS,
+        onStage: (s) => stages.push(s),
+      },
+      VIDEO_URL,
+    );
+    expect(result.inBand).toBe(true);
+    expect(stages).toEqual([
+      "transcript-notegpt",
+      "transcript-captions",
+      "summary",
+    ]);
+  });
+});
+
+describe("summarizeVideo: techos globales", () => {
+  it("la cadena se corta si un proveedor nunca resuelve (error transcript)", async () => {
+    const http: HttpClient = {
+      async postJson(url) {
+        if (url === LOGIN_URL) {
+          return jsonResponse({ code: 100000, data: { access_token: "token" } });
+        }
+        throw new Error(`URL inesperada en el fake: ${url}`);
+      },
+      async getJson(url) {
+        if (url === TRANSCRIPT_URL) {
+          // El espécimen vivo: la promesa jamás se resuelve.
+          return new Promise<HttpResponse>(() => undefined);
+        }
+        throw new Error(`URL inesperada en el fake: ${url}`);
+      },
+    };
+    await expect(
+      summarizeVideo(
+        {
+          http,
+          settings: FULL_SETTINGS,
+          transcriptTimeoutMs: 40,
+          operationTimeoutMs: 5_000,
+        },
+        VIDEO_URL,
+      ),
+    ).rejects.toMatchObject({ kind: "transcript" });
+  });
+
+  it("la operación total se corta si Gemini nunca resuelve (error gemini)", async () => {
+    const base = fakeHttp();
+    const http: HttpClient = {
+      async postJson(url, body, headers, timeoutMs) {
+        if (url.startsWith("https://generativelanguage.googleapis.com/")) {
+          return new Promise<HttpResponse>(() => undefined);
+        }
+        return base.postJson(url, body, headers, timeoutMs);
+      },
+      async getJson(url, params, headers, timeoutMs) {
+        return base.getJson(url, params, headers, timeoutMs);
+      },
+    };
+    await expect(
+      summarizeVideo(
+        {
+          http,
+          settings: FULL_SETTINGS,
+          transcriptTimeoutMs: 5_000,
+          operationTimeoutMs: 40,
+        },
+        VIDEO_URL,
+      ),
+    ).rejects.toMatchObject({ kind: "gemini" });
+  });
+
+  it("el log del cliente NoteGPT llega a consola (no cae en el no-op)", async () => {
+    const spy = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    try {
+      const http: HttpClient = {
+        async postJson(url) {
+          if (url === LOGIN_URL) {
+            // Login rechazado: el cliente lo anota en su log.
+            return jsonResponse({ code: 999 });
+          }
+          if (url.startsWith("https://www.youtube.com/youtubei/v1/player")) {
+            return jsonResponse({});
+          }
+          throw new Error(`URL inesperada en el fake: ${url}`);
+        },
+        async getJson() {
+          throw new Error("sin red en el fake");
+        },
+      };
+      await expect(
+        summarizeVideo({ http, settings: FULL_SETTINGS }, VIDEO_URL),
+      ).rejects.toMatchObject({ kind: "transcript" });
+      const lines = spy.mock.calls.map((call) => String(call[0]));
+      expect(lines.some((line) => line.includes("NoteGPT"))).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

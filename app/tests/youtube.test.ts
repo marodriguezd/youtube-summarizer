@@ -3,7 +3,10 @@
 
 import { describe, expect, it } from "vitest";
 import type { HttpClient, HttpResponse } from "../core/http";
-import { YouTubeCaptionsProvider } from "../core/youtube";
+import {
+  CAPTIONS_MAX_TRACK_ATTEMPTS,
+  YouTubeCaptionsProvider,
+} from "../core/youtube";
 
 function jsonResponse(data: unknown, status = 200): HttpResponse {
   return { status, json: async () => data };
@@ -96,5 +99,59 @@ describe("YouTubeCaptionsProvider", () => {
     };
     const provider = new YouTubeCaptionsProvider(http);
     expect(await provider.fetchTranscript("dQw4w9WgXcQ")).toBeNull();
+  });
+
+  it("tope de intentos: con muchas pistas vacías no las recorre todas", async () => {
+    const tracks = Array.from({ length: 12 }, (_, i) => ({
+      baseUrl: `https://www.youtube.com/api/timedtext?lang=x${i}`,
+      languageCode: `x${i}`,
+    }));
+    let trackCalls = 0;
+    const http: HttpClient = {
+      async postJson(url) {
+        if (url.startsWith("https://www.youtube.com/youtubei/v1/player")) {
+          return jsonResponse(playerWithTracks(tracks));
+        }
+        throw new Error(`URL inesperada: ${url}`);
+      },
+      async getJson() {
+        trackCalls++;
+        return jsonResponse({ events: [] });
+      },
+    };
+    const provider = new YouTubeCaptionsProvider(http);
+    expect(await provider.fetchTranscript("dQw4w9WgXcQ")).toBeNull();
+    expect(trackCalls).toBe(CAPTIONS_MAX_TRACK_ATTEMPTS);
+  });
+
+  it("presupuesto: si el reloj agota el presupuesto, deja de probar pistas", async () => {
+    const tracks = Array.from({ length: 5 }, (_, i) => ({
+      baseUrl: `https://www.youtube.com/api/timedtext?lang=y${i}`,
+      languageCode: `y${i}`,
+    }));
+    let trackCalls = 0;
+    let nowValue = 0;
+    const http: HttpClient = {
+      async postJson(url) {
+        if (url.startsWith("https://www.youtube.com/youtubei/v1/player")) {
+          nowValue += 600;
+          return jsonResponse(playerWithTracks(tracks));
+        }
+        throw new Error(`URL inesperada: ${url}`);
+      },
+      async getJson() {
+        trackCalls++;
+        nowValue += 600;
+        return jsonResponse({ events: [] });
+      },
+    };
+    // Presupuesto de 1.000 ms: player (600) + una pista (600) lo agotan;
+    // la segunda pista ya no se intenta.
+    const provider = new YouTubeCaptionsProvider(http, {
+      budgetMs: 1_000,
+      now: () => nowValue,
+    });
+    expect(await provider.fetchTranscript("dQw4w9WgXcQ")).toBeNull();
+    expect(trackCalls).toBe(1);
   });
 });
