@@ -43,6 +43,37 @@ describe("guardrails", () => {
     expect(caps).toContain("https://generativelanguage.googleapis.com/**");
   });
 
+  it("meta CSP never restricts frames (Tauri isolation pattern must load)", () => {
+    // Regression (desktop persistence bug, Dec 2026): the Isolation
+    // pattern serves its iframe from a per-build random scheme
+    // (isolation-<uuid>://localhost) that no static policy can
+    // whitelist. A default-src/frame-src/child-src in the index.html
+    // meta CSP intersects with the Tauri header CSP and blocks that
+    // navigation under WebKitGTK: the iframe never loads, the
+    // __TAURI_ISOLATION_READY__ message never arrives and EVERY IPC
+    // invoke queues forever — init() hangs at the first plugin-store
+    // load and settings silently never persist. The meta therefore
+    // lists only the directives it must govern off-Tauri; frame policy
+    // is left to the Tauri header CSP there, and the isolation pattern
+    // itself stays enabled.
+    const html = readFileSync(new URL("../index.html", import.meta.url), "utf-8");
+    const meta = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/);
+    expect(meta).toBeTruthy();
+    const directives = (meta?.[1] ?? "")
+      .split(";")
+      .map((d) => d.trim().split(/\s+/)[0])
+      .filter(Boolean);
+    expect(directives).toContain("script-src");
+    expect(directives).not.toContain("default-src");
+    expect(directives).not.toContain("frame-src");
+    expect(directives).not.toContain("child-src");
+
+    const conf = JSON.parse(
+      readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf-8"),
+    ) as { app: { security: { pattern: { use: string } } } };
+    expect(conf.app.security.pattern.use).toBe("isolation");
+  });
+
   it("CI runs the gauntlet", () => {
     const ci = readFileSync(
       new URL("../../.github/workflows/ci.yml", import.meta.url),
