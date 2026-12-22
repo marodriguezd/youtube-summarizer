@@ -103,13 +103,15 @@ export function SummarizeView({
     const settings = getSettings();
     try {
       const http = await createHttp();
+      // Cada sub-paso anuncia su etiqueta propia: la vista dice qué
+      // proveedor está corriendo de verdad en cada momento.
+      const STAGE_KEYS: Record<SummarizeStage, string> = {
+        "transcript-notegpt": "ui.stageNoteGpt",
+        "transcript-captions": "ui.stageCaptions",
+        summary: "ui.stageSummary",
+      };
       const stageText = (stage: SummarizeStage): void =>
-        onStatus(
-          t(
-            stage === "transcript" ? "ui.stageTranscript" : "ui.stageSummary",
-            lang,
-          ),
-        );
+        onStatus(t(STAGE_KEYS[stage], lang));
       const value = await summarizeVideo(
         {
           http,
