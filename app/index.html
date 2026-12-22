@@ -8,10 +8,21 @@
          vistas cargan de verdad) y connect-src suma los tres orígenes de
          la API a los que la build web habla por fetch (en las cáscaras
          nativas ese tráfico va por el HTTP nativo y nunca sale del
-         WebView; en Tauri su CSP de cabecera se sigue intersectando). -->
+         WebView; en Tauri su CSP de cabecera se sigue intersectando).
+         SIN default-src NI frame-src/child-src, a propósito: el patrón
+         Isolation de Tauri carga su iframe desde un esquema aleatorio
+         por build (isolation-<uuid>://localhost) que ninguna política
+         estática puede enumerar; cualquier directiva de marcos en esta
+         meta lo bloquea en WebKitGTK, el iframe nunca carga y TODO el
+         puente IPC queda encolado para siempre (init() colgado en el
+         primer load del plugin-store: los ajustes no persistían —
+         regresión fijada por el guardarraíl de guardrails.test.ts).
+         La política de marcos la gobierna la CSP de cabecera de Tauri;
+         fuera de Tauri la app no incrusta marcos. object-src 'none'
+         queda explícito al caer el default-src. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://notegpt.io https://generativelanguage.googleapis.com https://www.youtube.com"
+      content="script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://notegpt.io https://generativelanguage.googleapis.com https://www.youtube.com; object-src 'none'"
     />
     <meta
       name="viewport"
