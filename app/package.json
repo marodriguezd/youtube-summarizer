@@ -59,5 +59,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "shadcn": "^4.24.1"
+  },
+  "overrides": {
+    "plist": "^5.0.1"
   }
 }
