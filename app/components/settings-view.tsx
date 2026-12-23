@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { GROUP_LABEL } from "@/components/group-label";
 import { LanguageMenu } from "@/components/language-menu";
 import { t } from "@/ui/i18n";
 import type { AppSettings } from "@/ui/settings";
@@ -17,8 +18,6 @@ export interface SettingsViewDeps {
   onHaptic(): void;
 }
 
-const GROUP_LABEL =
-  "text-xs font-semibold tracking-widest text-primary uppercase";
 // leading-none fija la métrica que la etiqueta tenía con Label a secas:
 // FieldLabel aporta leading-snug de serie y la receta de la casa manda.
 const FIELD_LABEL = "text-base leading-none font-semibold";
