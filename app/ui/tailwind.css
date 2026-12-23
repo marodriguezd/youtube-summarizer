@@ -146,6 +146,20 @@
     @apply border-border outline-ring/50;
     -webkit-tap-highlight-color: transparent;
     }
+  /* Capa de botón de la casa, PORTANTE (auditoría de finura §4.4,
+     23 dic 2026 — no es un resto vanilla): el borde transparente lo
+     necesitan los ítems del módulo canónico FleetNavBar, que no
+     declaran borde y cuya altura computada lo incluye (el módulo no
+     se edita aquí), y los botones planos sin primitivo; el cursor
+     suple el `cursor: default` que el preflight de Tailwind 4 pone a
+     los botones y que el Button del sistema no declara; y la pareja
+     transición + escala al pulsar es el feedback de presión de toda
+     la app, que se compone con las transiciones propias de cada
+     componente (transform/translate/scale son propiedades
+     independientes). Los márgenes de label/input y la receta de
+     fuente de pre, en cambio, sí salieron de esta capa: viven en el
+     primitivo Label, en el primitivo Input y en el bloque de resumen,
+     que son quienes los poseen. */
   button {
     border: 1px solid transparent;
     cursor: pointer;
@@ -153,12 +167,6 @@
     }
   button:active {
     transform: scale(0.97);
-    }
-  label {
-    margin-top: 0.5rem;
-    }
-  input {
-    margin-top: 0.25rem;
     }
   input:focus-visible,
   button:focus-visible {
@@ -185,10 +193,5 @@
   h1,
   h2 {
     font-weight: 700;
-    }
-  pre {
-    font-family: monospace;
-    font-size: 13px;
-    margin: 1em 0;
     }
 }

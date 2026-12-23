@@ -256,7 +256,7 @@ export function SummarizeView({
           <CardContent className="flex flex-col gap-4">
             <pre
               ref={resultPre}
-              className="m-0 max-h-[50vh] overflow-auto rounded-xl border border-border/50 bg-background p-3 whitespace-pre-wrap break-words"
+              className="m-0 max-h-[50vh] overflow-auto rounded-xl border border-border/50 bg-background p-3 text-[13px] whitespace-pre-wrap break-words [font-family:monospace]"
             >
               {result.summary}
             </pre>
@@ -316,7 +316,7 @@ export function SummarizeView({
             <p className="m-0 font-semibold">
               {summaryTitle(latest.summary, latest.url)}
             </p>
-            <pre className="m-0 max-h-40 overflow-auto rounded-xl border border-border/50 bg-background p-3 whitespace-pre-wrap break-words">
+            <pre className="m-0 max-h-40 overflow-auto rounded-xl border border-border/50 bg-background p-3 text-[13px] whitespace-pre-wrap break-words [font-family:monospace]">
               {latest.summary}
             </pre>
           </CardContent>

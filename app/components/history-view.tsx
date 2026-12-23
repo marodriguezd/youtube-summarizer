@@ -180,7 +180,7 @@ export function HistoryView({
           </p>
           <pre
             ref={detailPre}
-            className="m-0 max-h-[50vh] overflow-auto rounded-xl border border-border/50 bg-background p-3 whitespace-pre-wrap break-words"
+            className="m-0 max-h-[50vh] overflow-auto rounded-xl border border-border/50 bg-background p-3 text-[13px] whitespace-pre-wrap break-words [font-family:monospace]"
           >
             {open.summary}
           </pre>
