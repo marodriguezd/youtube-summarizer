@@ -66,7 +66,7 @@ describe("ui catalog — house theming", () => {
     expect(uiSource("input")).toContain("bg-card");
     const menu = uiSource("dropdown-menu");
     expect(menu).toContain("border-border");
-    expect(menu).toContain("backdrop-blur-[16px]");
+    expect(menu).toContain("backdrop-blur-[24px]");
   });
 
   it("the alert dialog rests on the popover surface and composes the house Button", () => {
