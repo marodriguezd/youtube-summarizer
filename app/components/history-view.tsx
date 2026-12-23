@@ -49,10 +49,20 @@ function HistoryItem({
   const [thumbVisible, setThumbVisible] = useState(true);
   return (
     <li>
-      <button
+      {/* La entrada es UN control (abre el detalle) con superficie de
+          tarjeta: se compone con el Button del sistema en su variante
+          outline — la que vive sobre bg-card — suprimiendo su borde
+          (border-transparent: la tarjeta de la casa no lleva borde, y
+          el botón desnudo anterior tampoco) y neutralizando la
+          cromática de botón (altura fija, centrado, nowrap, text-sm
+          font-medium) con las métricas exactas de la entrada. A cambio
+          gana los estados del sistema: hover:bg-muted y el anillo de
+          foco --ring de focus-visible. */}
+      <Button
         type="button"
+        variant="outline"
         onClick={onOpen}
-        className="flex w-full cursor-pointer items-start gap-3 rounded-2xl bg-card px-4 py-3 text-left whitespace-normal text-card-foreground"
+        className="h-auto w-full items-start justify-start gap-3 rounded-2xl border-transparent px-4 py-3 text-left text-base font-normal whitespace-normal text-card-foreground"
       >
         {thumbVisible && (
           <img
@@ -73,7 +83,7 @@ function HistoryItem({
             </Badge>
           </span>
         </span>
-      </button>
+      </Button>
     </li>
   );
 }
