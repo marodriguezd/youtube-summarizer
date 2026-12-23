@@ -52,6 +52,7 @@ describe("ui catalog — house theming", () => {
       "card",
       "separator",
       "dropdown-menu",
+      "alert-dialog",
     ]) {
       const src = uiSource(name);
       expect(src, name).not.toContain("ring-foreground");
@@ -66,5 +67,15 @@ describe("ui catalog — house theming", () => {
     const menu = uiSource("dropdown-menu");
     expect(menu).toContain("border-border");
     expect(menu).toContain("backdrop-blur-[16px]");
+  });
+
+  it("the alert dialog rests on the popover surface and composes the house Button", () => {
+    // Primitivo nº 11 (D1, 23 dic 2026): la confirmación es del
+    // sistema — superficie popover de Verdigrís y acciones con el
+    // Button de la casa, no estilos propios duplicados.
+    const dialog = uiSource("alert-dialog");
+    expect(dialog).toContain("bg-popover");
+    expect(dialog).toContain("border-border");
+    expect(dialog).toContain('from "@/components/ui/button"');
   });
 });

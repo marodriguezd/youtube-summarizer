@@ -11,6 +11,17 @@ import {
 import { pyLen } from "@/core/verify";
 import { toWhatsAppFormat } from "@/core/whatsapp";
 import { toTelegramFormat } from "@/core/telegram";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -235,18 +246,43 @@ export function HistoryView({
             ))}
           </ul>
           <div>
-            <Button
-              type="button"
-              variant="outline"
-              size="action"
-              onClick={() => {
-                onHaptic();
-                if (!window.confirm(t("ui.historyClearConfirm", lang))) return;
-                onClear();
-              }}
-            >
-              {t("ui.historyClear", lang)}
-            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="action"
+                  onClick={onHaptic}
+                >
+                  {t("ui.historyClear", lang)}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>
+                    {t("ui.historyClear", lang)}
+                  </AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {t("ui.historyClearConfirm", lang)}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel size="action" onClick={onHaptic}>
+                    {t("ui.cancel", lang)}
+                  </AlertDialogCancel>
+                  <AlertDialogAction
+                    variant="destructive"
+                    size="action"
+                    onClick={() => {
+                      onHaptic();
+                      onClear();
+                    }}
+                  >
+                    {t("ui.historyClear", lang)}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         </>
       )}
