@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { GROUP_LABEL } from "@/components/group-label";
+import { SummaryText } from "@/components/summary-text";
 import {
   SummarizeError,
   summarizeVideo,
@@ -174,10 +176,7 @@ export function SummarizeView({
                 className="gap-3"
                 data-invalid={urlInvalid || undefined}
               >
-                <FieldLabel
-                  htmlFor="url"
-                  className="text-xs font-semibold tracking-widest text-primary uppercase"
-                >
+                <FieldLabel htmlFor="url" className={GROUP_LABEL}>
                   {t("ui.urlLabel", lang)}
                 </FieldLabel>
                 <div className="flex items-center gap-2">
@@ -254,12 +253,9 @@ export function SummarizeView({
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <pre
-              ref={resultPre}
-              className="m-0 max-h-[50vh] overflow-auto rounded-xl border border-border/50 bg-background p-3 whitespace-pre-wrap break-words"
-            >
+            <SummaryText ref={resultPre} className="max-h-[50vh]">
               {result.summary}
-            </pre>
+            </SummaryText>
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
@@ -300,10 +296,7 @@ export function SummarizeView({
       {!result && latest && (
         <Card>
           <CardHeader className="gap-2">
-            <CardTitle
-              asChild
-              className="text-xs font-semibold tracking-widest text-primary uppercase"
-            >
+            <CardTitle asChild className={GROUP_LABEL}>
               <h2>{t("ui.resultTitle", lang)}</h2>
             </CardTitle>
             <CardAction>
@@ -316,9 +309,9 @@ export function SummarizeView({
             <p className="m-0 font-semibold">
               {summaryTitle(latest.summary, latest.url)}
             </p>
-            <pre className="m-0 max-h-40 overflow-auto rounded-xl border border-border/50 bg-background p-3 whitespace-pre-wrap break-words">
+            <SummaryText className="max-h-40">
               {latest.summary}
-            </pre>
+            </SummaryText>
           </CardContent>
         </Card>
       )}
