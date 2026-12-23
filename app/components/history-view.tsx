@@ -31,6 +31,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { GROUP_LABEL } from "@/components/group-label";
+import { SummaryText } from "@/components/summary-text";
 import type { HistoryEntry } from "@/ui/history";
 import { t } from "@/ui/i18n";
 
@@ -199,12 +201,9 @@ export function HistoryView({
           <p className="m-0 text-sm text-muted-foreground">
             {new Date(open.createdAt).toLocaleString(lang)} · {open.url}
           </p>
-          <pre
-            ref={detailPre}
-            className="m-0 max-h-[50vh] overflow-auto rounded-xl border border-border/50 bg-background p-3 whitespace-pre-wrap break-words"
-          >
+          <SummaryText ref={detailPre} className="max-h-[50vh]">
             {open.summary}
-          </pre>
+          </SummaryText>
         </CardContent>
       </Card>
     );
@@ -213,7 +212,7 @@ export function HistoryView({
   return (
     <>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold tracking-widest text-primary uppercase">
+        <h2 className={GROUP_LABEL}>
           {t("ui.navHistory", lang).replace(/^[^\p{L}]+/u, "")}
         </h2>
         <Badge>
