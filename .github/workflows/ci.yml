@@ -76,6 +76,18 @@ jobs:
         run: npm run test:coverage
         working-directory: app
 
+      # El log de fases del guantelete de la app (tool/gauntlet.log):
+      # se sube siempre, también cuando la pasada falla — es la
+      # prueba de vida de la pasada y dice en qué fase se paró
+      # (estándar de flota, 24 dic 2026).
+      - name: Upload gauntlet phase log (app)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gauntlet-log-app
+          path: tool/gauntlet.log
+          if-no-files-found: ignore
+
   bot:
     runs-on: ubuntu-latest
     steps:
@@ -91,3 +103,15 @@ jobs:
 
       - name: Run bot gauntlet
         run: ./tool/gauntlet-bot.sh
+
+      # El log de fases del guantelete del bot (tool/gauntlet-bot.log):
+      # se sube siempre, también cuando la pasada falla — es la
+      # prueba de vida de la pasada y dice en qué fase se paró
+      # (estándar de flota, 24 dic 2026).
+      - name: Upload gauntlet phase log (bot)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gauntlet-log-bot
+          path: tool/gauntlet-bot.log
+          if-no-files-found: ignore
