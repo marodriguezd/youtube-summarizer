@@ -15,21 +15,36 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Logging con marcas de tiempo (estándar de flota, 24 dic 2026): cada
+# fase deja su línea con fecha/hora en tool/gauntlet-bot.log — en local
+# queda en el worktree y en CI se sube como artefacto siempre, también
+# cuando el guantelete falla. La línea de fin (trap EXIT) registra el
+# código de salida: el log dice en qué fase se paró la pasada.
+LOG_FILE="tool/gauntlet-bot.log"
+: >"$LOG_FILE"
+phase() {
+  local line="[$(date '+%Y-%m-%d %H:%M:%S')] $1"
+  echo "$line"
+  echo "$line" >>"$LOG_FILE"
+}
+trap 'echo "[$(date "+%Y-%m-%d %H:%M:%S")] == fin: gauntlet-bot.sh (exit $?)" >>"$LOG_FILE"' EXIT
+phase '== inicio: gauntlet-bot.sh (bot Python) =='
+
 if ! command -v uv >/dev/null 2>&1; then
   echo "uv no encontrado en el PATH. Instálalo una vez: https://docs.astral.sh/uv/"
   exit 1
 fi
 
-echo '== 1/4 ruff format (Python) =='
+phase '== 1/4 ruff format (Python) =='
 uv run ruff format --check src tests run.py
 
-echo '== 2/4 ruff check (avisos = errores) =='
+phase '== 2/4 ruff check (avisos = errores) =='
 uv run ruff check src tests run.py
 
-echo '== 3/4 Python: suite completa =='
+phase '== 3/4 Python: suite completa =='
 uv run python -m unittest discover -s tests
 
-echo '== 4/4 guardarraíles Python (explícitos) =='
+phase '== 4/4 guardarraíles Python (explícitos) =='
 uv run python -m unittest tests.test_guardrails -v
 
 echo 'GAUNTLET OK'

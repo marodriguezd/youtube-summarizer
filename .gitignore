@@ -8,3 +8,7 @@ venv/
 .omg/
 .opencode/
 .agents/
+
+# Logs de fases de los guanteletes (estándar de flota, 24 dic 2026)
+tool/gauntlet.log
+tool/gauntlet-bot.log
