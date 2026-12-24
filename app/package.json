@@ -1,6 +1,6 @@
 {
   "name": "youtube-summarizer-core",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Core TypeScript de la app (Tauri + Capacitor): port fiel de la lógica canónica Python de src/ (prompt v3, verify_summary, Gemini, NoteGPT), verificado con fixtures de conformidad compartidas.",
   "scripts": {
     "test": "vitest run",
