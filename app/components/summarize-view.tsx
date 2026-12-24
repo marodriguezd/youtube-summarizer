@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type RefObject,
+} from "react";
 import { Check, Copy, MessageCircle, Send, TriangleAlert } from "lucide-react";
 
 import { SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS } from "@/core/verify";
@@ -49,6 +55,56 @@ function summaryTitle(summary: string, fallback: string): string {
   return first.replace(/\*\*/g, "").trim() || fallback;
 }
 
+/**
+ * La fila de copia de un resumen: el texto tal cual (listo para
+ * Discord) y las dos conversiones de plataforma. La comparten la
+ * tarjeta del resultado fresco y la del último resumen — la del
+ * último la ganó en la v0.6.1, para poder recuperar el resumen
+ * anterior antes de pedir uno nuevo que lo reemplace en la tarjeta
+ * (el anterior se queda en el Historial, como siempre).
+ */
+function CopyActions({
+  summary,
+  lang,
+  onCopy,
+}: {
+  summary: string;
+  lang: string;
+  onCopy: (text: string, statusKey: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button
+        type="button"
+        size="action"
+        className="hover:bg-primary"
+        onClick={() => onCopy(summary, "ui.copied")}
+      >
+        <Copy data-icon="inline-start" />
+        {t("ui.copy", lang)}
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="action"
+        onClick={() => onCopy(toWhatsAppFormat(summary), "ui.copiedWhatsApp")}
+      >
+        <MessageCircle data-icon="inline-start" />
+        {t("ui.copyWhatsApp", lang)}
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="action"
+        onClick={() => onCopy(toTelegramFormat(summary), "ui.copiedTelegram")}
+      >
+        <Send data-icon="inline-start" />
+        {t("ui.copyTelegram", lang)}
+      </Button>
+    </div>
+  );
+}
+
 export function SummarizeView({
   lang,
   latest,
@@ -71,6 +127,7 @@ export function SummarizeView({
   const [result, setResult] = useState<SummarizeResult | null>(null);
   const [thumbVisible, setThumbVisible] = useState(true);
   const resultPre = useRef<HTMLPreElement>(null);
+  const latestPre = useRef<HTMLPreElement>(null);
 
   // La línea de estado vive a nivel de app (components/status-line):
   // esta vista solo le empuja su texto y su estado de trabajo.
@@ -78,14 +135,18 @@ export function SummarizeView({
     onWorkingChange(working);
   }, [working, onWorkingChange]);
 
-  const copyText = async (text: string, statusKey: string): Promise<void> => {
+  const copyText = async (
+    text: string,
+    statusKey: string,
+    pre: RefObject<HTMLPreElement | null> = resultPre,
+  ): Promise<void> => {
     try {
       await navigator.clipboard.writeText(text);
       onStatus(t(statusKey, lang));
     } catch {
       // WebViews without clipboard permission: fall back to manual selection.
       const range = document.createRange();
-      if (resultPre.current) range.selectNodeContents(resultPre.current);
+      if (pre.current) range.selectNodeContents(pre.current);
       const selection = window.getSelection();
       selection?.removeAllRanges();
       selection?.addRange(range);
@@ -154,9 +215,13 @@ export function SummarizeView({
     void run();
   };
 
-  const onCopy = (text: string, statusKey: string): void => {
+  const onCopy = (
+    text: string,
+    statusKey: string,
+    pre?: RefObject<HTMLPreElement | null>,
+  ): void => {
     onHaptic();
-    void copyText(text, statusKey);
+    void copyText(text, statusKey, pre);
   };
 
   // Solo el error de URL/vídeo marca el campo y se vincula a él
@@ -258,39 +323,11 @@ export function SummarizeView({
             <SummaryText ref={resultPre} className="max-h-[50vh]">
               {result.summary}
             </SummaryText>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="action"
-                className="hover:bg-primary"
-                onClick={() => onCopy(result.summary, "ui.copied")}
-              >
-                <Copy data-icon="inline-start" />
-                {t("ui.copy", lang)}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="action"
-                onClick={() =>
-                  onCopy(toWhatsAppFormat(result.summary), "ui.copiedWhatsApp")
-                }
-              >
-                <MessageCircle data-icon="inline-start" />
-                {t("ui.copyWhatsApp", lang)}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="action"
-                onClick={() =>
-                  onCopy(toTelegramFormat(result.summary), "ui.copiedTelegram")
-                }
-              >
-                <Send data-icon="inline-start" />
-                {t("ui.copyTelegram", lang)}
-              </Button>
-            </div>
+            <CopyActions
+              summary={result.summary}
+              lang={lang}
+              onCopy={onCopy}
+            />
           </CardContent>
         </Card>
       )}
@@ -311,9 +348,14 @@ export function SummarizeView({
             <p className="m-0 font-semibold">
               {summaryTitle(latest.summary, latest.url)}
             </p>
-            <SummaryText className="max-h-40">
+            <SummaryText ref={latestPre} className="max-h-40">
               {latest.summary}
             </SummaryText>
+            <CopyActions
+              summary={latest.summary}
+              lang={lang}
+              onCopy={(text, statusKey) => onCopy(text, statusKey, latestPre)}
+            />
           </CardContent>
         </Card>
       )}
