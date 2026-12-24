@@ -1,0 +1,83 @@
+name: Release macOS (añadir a una release existente)
+
+# Pieza puntual (24 dic 2026, orden de Miguel): construir macOS
+# DESPUÉS del corte, desde el tag ya publicado, y AÑADIR sus
+# artefactos a la release existente de ese tag — sin recrearla, sin
+# tocar los artefactos ya publicados y sin versión nueva. Por eso es
+# un workflow aparte y solo manual: el pipeline de release normal
+# (release.yml) sigue cortando Linux + Windows + Android como
+# siempre; este job construye el binario universal de macOS
+# (Apple Silicon + Intel) sin firmar (no hay cuenta de desarrollador
+# de Apple: Gatekeeper pedirá la apertura manual, documentado en las
+# notas de la release) y sube el DMG y el paquete del actualizador
+# (.app.tar.gz + .sig, firmados con la clave del updater del
+# proyecto). El latest.json lo actualiza quien lanza la pieza,
+# añadiendo la entrada darwin-universal y conservando las demás.
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Tag ya publicado al que añadir los artefactos de macOS (p. ej. v0.6.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release-macos:
+    name: macOS universal para una release existente
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag_name }}
+
+      - name: Set up Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Set up Rust (ambas arquitecturas de macOS)
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: app/src-tauri
+
+      - name: Install app dependencies
+        run: npm ci
+        working-directory: app
+
+      - name: Build universal macOS bundles
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: npm run tauri -- build --target universal-apple-darwin
+        working-directory: app
+
+      - name: Upload macOS artifacts to the existing release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.tag_name }}"
+          VERSION="${TAG#v}"
+          BUNDLE="app/src-tauri/target/universal-apple-darwin/release/bundle"
+          mkdir -p mac_assets
+          # Nombres con puntos, la convención de nombres de asset de
+          # esta release (los ficheros del bundle llevan espacios).
+          cp "$BUNDLE/dmg/YouTube Summarizer_${VERSION}_universal.dmg" \
+             "mac_assets/YouTube.Summarizer_${VERSION}_universal.dmg"
+          cp "$BUNDLE/macos/YouTube Summarizer.app.tar.gz" \
+             "mac_assets/YouTube.Summarizer.app.tar.gz"
+          cp "$BUNDLE/macos/YouTube Summarizer.app.tar.gz.sig" \
+             "mac_assets/YouTube.Summarizer.app.tar.gz.sig"
+          ls -la mac_assets
+          gh release upload "$TAG" mac_assets/* 
