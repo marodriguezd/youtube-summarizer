@@ -1,0 +1,65 @@
+name: Updater JSON (añadir la plataforma macOS)
+
+# Compañero de release-macos.yml (pieza del 24 dic 2026): cuando los
+# artefactos de macOS se añaden a una release ya publicada, el
+# latest.json del actualizador necesita la entrada de la plataforma
+# nueva conservando intactas las demás. Este job descarga el
+# latest.json y la firma del paquete de macOS desde la propia
+# release, añade las claves darwin-universal y darwin-universal-app
+# (la misma convención de claves por paquete que escribe
+# tauri-action para Linux y Windows) y vuelve a subir el JSON.
+# Solo manual, contra un tag ya publicado.
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Tag publicado cuya latest.json recibe la entrada de macOS (p. ej. v0.6.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  updater-json:
+    name: Añadir darwin-universal al latest.json
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Patch and re-upload latest.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p upd && cd upd
+          gh release download "$TAG" --repo "$REPO" \
+            --pattern 'latest.json' \
+            --pattern 'YouTube.Summarizer.app.tar.gz.sig'
+          ASSET_ID="$(gh api "repos/$REPO/releases/tags/$TAG" \
+            --jq '.assets[] | select(.name == "YouTube.Summarizer.app.tar.gz") | .id')"
+          if [ -z "$ASSET_ID" ]; then
+            echo "::error::La release no tiene el paquete de macOS; corre antes release-macos."
+            exit 1
+          fi
+          python3 - "$ASSET_ID" <<'PYEOF'
+          import json, sys
+          asset_id = sys.argv[1]
+          with open("latest.json", encoding="utf-8") as fh:
+              data = json.load(fh)
+          with open("YouTube.Summarizer.app.tar.gz.sig", encoding="utf-8") as fh:
+              signature = fh.read().strip()
+          entry = {
+              "signature": signature,
+              "url": f"https://api.github.com/repos/marodriguezd/youtube-summarizer/releases/assets/{asset_id}",
+          }
+          platforms = data.setdefault("platforms", {})
+          platforms["darwin-universal"] = entry
+          platforms["darwin-universal-app"] = entry
+          with open("latest.json", "w", encoding="utf-8") as fh:
+              json.dump(data, fh, indent=2)
+          print("plataformas:", ", ".join(sorted(platforms)))
+          PYEOF
+          gh release delete-asset "$TAG" latest.json --repo "$REPO" --yes
+          gh release upload "$TAG" latest.json --repo "$REPO"
