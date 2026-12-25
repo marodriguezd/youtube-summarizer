@@ -16,6 +16,7 @@ try:
         validate_creds,
     )
     from .i18n import t
+    from .setup_flow import partition_results
 except ImportError:
     from src.config import (
         FIELDS,
@@ -26,6 +27,7 @@ except ImportError:
         validate_creds,
     )
     from src.i18n import t
+    from src.setup_flow import partition_results
 
 
 def _c():
@@ -221,8 +223,7 @@ def _validate():
     _clear()
     _header(t("tui.validate.title"))
     validation = validate_creds()
-    missing = [k for k, v in validation.items() if v is False]
-    optional = [k for k, v in validation.items() if v is None]
+    missing, optional = partition_results(validation)
     if not missing:
         print(_green(t("tui.validate.ok")))
         if optional:

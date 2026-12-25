@@ -26,7 +26,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src import config, daemon, gui, pipeline, transcriber, tui
+from src import config, daemon, gui, pipeline, setup_flow, transcriber, tui
 
 
 class TestConfigSmoke(unittest.TestCase):
@@ -250,6 +250,34 @@ class TestTuiSmoke(unittest.TestCase):
         ):
             tui.run_tui_setup()  # debe volver, no colgarse
         self.assertIn("Configuración", out.getvalue())
+
+
+class TestSetupFlowSmoke(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.env_path = Path(self._tmp.name) / ".env"
+        patcher = mock.patch.object(config, "ENV_PATH", self.env_path)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_partition_results(self):
+        results = {"A": True, "B": False, "C": None, "D": False}
+        missing, optional = setup_flow.partition_results(results)
+        self.assertEqual(missing, ["B", "D"])
+        self.assertEqual(optional, ["C"])
+
+    def test_attempt_save_rejects_missing_and_saves_valid(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            missing = setup_flow.attempt_save({"GOOGLE_API_KEY": "AIza-larga"}, {})
+            self.assertEqual(missing, ["TELEGRAM_BOT_TOKEN"])
+            self.assertFalse(self.env_path.exists())
+            saved = setup_flow.attempt_save(
+                {"GOOGLE_API_KEY": "AIza-larga", "TELEGRAM_BOT_TOKEN": "123:abc"},
+                {},
+            )
+            self.assertEqual(saved, [])
+            self.assertEqual(config.get_creds()["TELEGRAM_BOT_TOKEN"], "123:abc")
 
 
 class TestGuiSmoke(unittest.TestCase):
