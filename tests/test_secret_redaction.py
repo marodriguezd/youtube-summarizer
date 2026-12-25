@@ -22,8 +22,8 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import requests
 
-from src import summarizer
-from src.summarizer import call_gemini, redact_secrets
+from src import gemini
+from src.gemini import call_gemini, redact_secrets
 
 SENTINEL = "SECRETKEY_ABC123"
 OLD_STYLE_URL = (
@@ -78,9 +78,9 @@ class TestGeminiKeyNeverLeaks(unittest.TestCase):
         logger.addHandler(handler)
         try:
             with (
-                mock.patch.object(summarizer.requests, "post", post),
-                mock.patch.object(summarizer.time, "sleep", lambda *_: None),
-                mock.patch.object(summarizer, "MODELS_TO_TRY", ["test-model"]),
+                mock.patch.object(gemini.requests, "post", post),
+                mock.patch.object(gemini.time, "sleep", lambda *_: None),
+                mock.patch.object(gemini, "MODELS_TO_TRY", ["test-model"]),
                 self.assertRaises(RuntimeError) as ctx,
             ):
                 call_gemini("transcripción", "https://youtu.be/x", SENTINEL)

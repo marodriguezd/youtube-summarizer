@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 tests/test_hierarchical.py — Espejo de app/tests/summarize.test.ts:
-la orquestación de doble vía (src/summarizer.py) contra los mismos
+la orquestación de doble vía (src/summarize.py) contra los mismos
 casos que fija el core TS — vía corta intacta, vía larga entera con
 pacing y conteo, 429 absorbido, juez de bloque con un reintento —
 más la jerarquía completa del juez (decisión de Miguel, 17 dic):
@@ -23,14 +23,11 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import requests
 
-from src.summarizer import (
-    BLOCK_PROMPT,
-    JudgeVerdict,
-    Pacer,
-    build_block_prompt,
-    clean_result,
-    summarize_transcript,
-)
+from src.decisions import JudgeVerdict
+from src.gemini import Pacer
+from src.prompt import BLOCK_PROMPT, build_block_prompt
+from src.summarize import summarize_transcript
+from src.verify import clean_result
 
 FIXTURES_DIR = PROJECT_ROOT / "app" / "core" / "fixtures"
 VIDEO_URL = "https://youtu.be/test"

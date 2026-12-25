@@ -5,7 +5,7 @@ rompen, es que algo cambió sin querer en un contrato del repo. Los hace
 cumplir el guantelete (tool/gauntlet.sh) en local y en CI.
 
 - El prompt canónico SUMMARIZER_PROMPT v3 debe ser byte-idéntico entre
-  Python (src/summarizer.py) y TypeScript (app/core/prompt.ts).
+  Python (src/prompt.py) y TypeScript (app/core/prompt.ts).
 - La banda de longitud del resumen (1780-1980) debe coincidir en ambos
   lados, y el troceado de Discord (chunk_message) debe usar el mismo tope.
 - La CI debe correr el guantelete, no una suite paralela.
@@ -22,7 +22,8 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.bot import chunk_message
-from src.summarizer import SUMMARIZER_PROMPT, SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS
+from src.prompt import SUMMARIZER_PROMPT
+from src.verify import SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS
 
 PROMPT_BYTE_LENGTH = 2841
 

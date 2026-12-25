@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import patch
 
 from src.i18n import CATALOGS, SUPPORTED_LANGUAGES, normalize_language, t
-from src.summarizer import LANGUAGE_NAMES, language_name
+from src.prompt import LANGUAGE_NAMES, language_name
 
 CLOSED_SET = {"es", "en", "de", "fr", "it", "zh"}
 

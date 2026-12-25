@@ -48,7 +48,7 @@ from src.decisions import (
     create_detailed_judge,
     create_format_judge,
 )
-from src.summarizer import summarize_transcript
+from src.summarize import summarize_transcript
 
 PIPELINE_URL = "https://youtu.be/xyz12345678"
 OWNER_CHAT_ID = 15788549

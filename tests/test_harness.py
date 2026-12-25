@@ -13,7 +13,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.summarizer import call_gemini, clean_result, verify_summary
+from src.gemini import call_gemini
+from src.verify import clean_result, verify_summary
 
 
 def _pad_to_band(summary: str) -> str:
@@ -371,10 +372,10 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
         self.assertTrue(is_valid)
         self.assertTrue(1780 <= len(clean_result(result)) <= 1980)
 
-    @patch("src.summarizer.MODELS_TO_TRY", ["gemini-3.5-flash-lite"])
+    @patch("src.gemini.MODELS_TO_TRY", ["gemini-3.5-flash-lite"])
     @patch("requests.post")
     def test_all_attempts_invalid_raises_without_delivering(self, mock_post):
-        from src.summarizer import MAX_SUMMARY_ATTEMPTS
+        from src.gemini import MAX_SUMMARY_ATTEMPTS
 
         # Puerta dura de banda (precisión de Miguel, 19 dic): siempre
         # devuelve un resumen que no supera la verificación y, agotados
@@ -397,12 +398,12 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
         self.assertIn("Todos los modelos Gemini fallaron", str(ctx.exception))
 
     @patch(
-        "src.summarizer.MODELS_TO_TRY",
+        "src.gemini.MODELS_TO_TRY",
         ["gemini-3.5-flash-lite", "gemini-3.5-flash"],
     )
     @patch("requests.post")
     def test_model_exhausting_verification_relays_to_next_model(self, mock_post):
-        from src.summarizer import MAX_SUMMARY_ATTEMPTS
+        from src.gemini import MAX_SUMMARY_ATTEMPTS
 
         # El primer modelo agota sus intentos sin entrar en banda y el
         # relevo entrega el resumen válido del segundo: 10 + 1 llamadas.
@@ -444,10 +445,8 @@ class TestGeminiAutoRetryEngine(unittest.TestCase):
             result, valid_summary.replace("link_placeholder", "https://youtu.be/test")
         )
 
-    @patch(
-        "src.summarizer.MODELS_TO_TRY", ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
-    )
-    @patch("src.summarizer._call_gemini_single_model")
+    @patch("src.gemini.MODELS_TO_TRY", ["gemini-3.5-flash-lite", "gemini-3.5-flash"])
+    @patch("src.gemini._call_gemini_single_model")
     def test_call_gemini_falls_back_to_secondary_model(self, mock_single):
         primary = "gemini-3.5-flash-lite"
         secondary = "gemini-3.5-flash"
@@ -776,7 +775,7 @@ class TestModelConfigAndPromptPreservation(unittest.TestCase):
     """Pruebas de configuración de modelo Gemini (R2) y preservación del prompt."""
 
     def test_gemini_model_configuration(self):
-        from src.summarizer import DEFAULT_GEMINI_MODEL, MODELS_TO_TRY
+        from src.gemini import DEFAULT_GEMINI_MODEL, MODELS_TO_TRY
 
         # Propiedades, no la lista exacta (M-P16): actualizar la cadena
         # de modelos no debe romper el test; su coherencia interna, sí.
@@ -786,7 +785,7 @@ class TestModelConfigAndPromptPreservation(unittest.TestCase):
         self.assertTrue(all(isinstance(m, str) and m for m in MODELS_TO_TRY))
 
     def test_prompt_preserves_tuned_structure(self):
-        from src.summarizer import SUMMARIZER_PROMPT
+        from src.prompt import SUMMARIZER_PROMPT
 
         self.assertIn("Act as expert_summarizer", SUMMARIZER_PROMPT)
         self.assertIn("📊 **Descriptive title**", SUMMARIZER_PROMPT)
@@ -799,7 +798,7 @@ class TestModelConfigAndPromptPreservation(unittest.TestCase):
         self.assertIn("{output_language}", SUMMARIZER_PROMPT)
 
     def test_language_name_mapping(self):
-        from src.summarizer import language_name
+        from src.prompt import language_name
 
         self.assertEqual(language_name("es"), "Spanish")
         self.assertEqual(language_name("EN"), "English")

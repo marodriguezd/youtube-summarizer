@@ -31,15 +31,47 @@ import math
 import threading
 import time
 from collections.abc import Callable
+from typing import NamedTuple
 
 import requests
 
-try:
-    from .summarizer import BlockJudge, DetailedJudge, FormatJudge, JudgeVerdict
-except ImportError:
-    from src.summarizer import BlockJudge, DetailedJudge, FormatJudge, JudgeVerdict
-
 log = logging.getLogger("decisions")
+
+# Juez de bloque de la vía jerárquica: contrasta el resumen de un
+# bloque contra su fuente y devuelve si lo aprueba. La implementación
+# sobre la Decisions API vive en src/decisions.py (create_block_judge).
+BlockJudge = Callable[[str, str, int], bool]
+
+
+class JudgeVerdict(NamedTuple):
+    """
+    Veredicto detallado de un juez: aprobación y las dos puntuaciones
+    (None si el juez no pudo puntuar, p. ej. por un error de la API,
+    que nunca suspende). Lo usa la jerarquía completa del juez
+    (decisión de Miguel, 17 dic): el resumen de la vía corta y la
+    síntesis final también se juzgan, con una regeneración como
+    máximo, y se entrega el candidato de mejor puntuación.
+    """
+
+    approved: bool
+    faithfulness: float | None
+    coverage: float | None
+
+
+# Juez detallado: (fuente, candidato, índice) -> JudgeVerdict.
+DetailedJudge = Callable[[str, str, int], JudgeVerdict]
+
+
+# Juez de formato (opción A): (fuente, salida formateada) -> veredicto
+# con puntuaciones, o None si la API falló (error ≠ suspenso: la
+# salida procede sin juzgar). Espejo del FormatJudge del core TS; la
+# implementación sobre Decisions vive en src/decisions.py
+# (create_format_judge).
+FormatJudge = Callable[[str, str], JudgeVerdict | None]
+
+
+# Tope de salida de cada resumen de bloque: puntos clave acotados.
+BLOCK_MAX_OUTPUT_TOKENS = 1024
 
 DECISIONS_URL = "https://generativelanguage.googleapis.com/v1beta/decisions"
 DECISIONS_MODEL = "gemini-decision-2"
@@ -79,7 +111,7 @@ _CHARS_PER_TOKEN = 4
 
 class TokenPacer:
     """
-    Como el Pacer de summarizer.py, pero la rodaja entre arranques la
+    Como el Pacer de gemini.py, pero la rodaja entre arranques la
     fija el coste estimado de cada llamada: dos llamadas no pueden
     arrancar más cerca de lo que la primera necesita para que la suma
     en cualquier ventana de un minuto no supere el presupuesto TPM.

@@ -26,12 +26,12 @@ from src.decisions import (
     DECISIONS_URL,
     FAITHFULNESS_MIN,
     OUTPUT_COVERAGE_LEVELS,
+    JudgeVerdict,
     TokenPacer,
     create_block_judge,
     create_detailed_judge,
     create_format_judge,
 )
-from src.summarizer import JudgeVerdict
 
 BLOCK = "El bloque fuente habla de la fotosíntesis en detalle."
 SUMMARY = "- La fotosíntesis convierte luz en energía."
