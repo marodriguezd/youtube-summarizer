@@ -10,16 +10,20 @@ try:
     from .blocks import HIERARCHICAL_MIN_WORDS, count_words
     from .config import load_env
     from .decisions import compose_judges
+    from .gemini import redact_secrets
     from .i18n import t
-    from .summarizer import redact_secrets, summarize_transcript, verify_summary
+    from .summarize import summarize_transcript
     from .transcriber import extract_video_id, fetch_transcript, note_login
+    from .verify import verify_summary
 except ImportError:
     from src.blocks import HIERARCHICAL_MIN_WORDS, count_words
     from src.config import load_env
     from src.decisions import compose_judges
+    from src.gemini import redact_secrets
     from src.i18n import t
-    from src.summarizer import redact_secrets, summarize_transcript, verify_summary
+    from src.summarize import summarize_transcript
     from src.transcriber import extract_video_id, fetch_transcript, note_login
+    from src.verify import verify_summary
 
 
 def run_pipeline(url: str, output: str | None = None):

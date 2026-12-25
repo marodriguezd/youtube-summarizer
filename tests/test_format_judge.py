@@ -26,12 +26,9 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import requests
 
-from src.summarizer import (
-    JudgeVerdict,
-    clean_result,
-    format_for_delivery,
-    summarize_transcript,
-)
+from src.decisions import JudgeVerdict
+from src.summarize import format_for_delivery, summarize_transcript
+from src.verify import clean_result
 
 VIDEO_URL = "https://youtu.be/test"
 NO_SLEEP = lambda s: None  # noqa: E731

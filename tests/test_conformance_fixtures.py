@@ -17,14 +17,13 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.summarizer import (
+from src.prompt import (
     BLOCK_PROMPT,
     SUMMARIZER_PROMPT,
     build_block_prompt,
-    clean_result,
     language_name,
-    verify_summary,
 )
+from src.verify import clean_result, verify_summary
 
 FIXTURES_DIR = PROJECT_ROOT / "app" / "core" / "fixtures"
 

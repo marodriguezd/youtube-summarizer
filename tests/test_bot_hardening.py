@@ -22,7 +22,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src import daemon, summarizer
+from src import daemon, gemini
 
 
 def _gemini_response(text: str) -> mock.MagicMock:
@@ -48,20 +48,20 @@ class _TickingMonotonic:
 class TestSummaryTimeBudget(unittest.TestCase):
     def test_zero_budget_fails_clearly_without_any_http_call(self):
         with (
-            mock.patch.object(summarizer, "SUMMARY_TIME_BUDGET_SECONDS", 0),
-            mock.patch.object(summarizer.requests, "post") as mock_post,
+            mock.patch.object(gemini, "SUMMARY_TIME_BUDGET_SECONDS", 0),
+            mock.patch.object(gemini.requests, "post") as mock_post,
             self.assertRaises(RuntimeError) as ctx,
         ):
-            summarizer.call_gemini("transcripción", "https://youtu.be/x", "k")
+            gemini.call_gemini("transcripción", "https://youtu.be/x", "k")
         self.assertIn("Tiempo máximo por vídeo agotado", str(ctx.exception))
         mock_post.assert_not_called()
 
     def test_expired_deadline_single_model_never_calls_http(self):
         with (
-            mock.patch.object(summarizer.requests, "post") as mock_post,
-            self.assertRaises(summarizer.VerificationFailedError),
+            mock.patch.object(gemini.requests, "post") as mock_post,
+            self.assertRaises(gemini.VerificationFailedError),
         ):
-            summarizer._call_gemini_single_model(
+            gemini._call_gemini_single_model(
                 "model",
                 "transcripción",
                 "https://youtu.be/x",
@@ -74,14 +74,14 @@ class TestSummaryTimeBudget(unittest.TestCase):
         invalid = "resumen corto que no entra en banda"
         fake = _TickingMonotonic(step=1.0)
         with (
-            mock.patch.object(summarizer, "SUMMARY_TIME_BUDGET_SECONDS", 5),
+            mock.patch.object(gemini, "SUMMARY_TIME_BUDGET_SECONDS", 5),
             mock.patch.object(time, "monotonic", fake),
             mock.patch.object(
-                summarizer.requests, "post", return_value=_gemini_response(invalid)
+                gemini.requests, "post", return_value=_gemini_response(invalid)
             ) as mock_post,
             self.assertRaises(RuntimeError) as ctx,
         ):
-            summarizer.call_gemini("transcripción", "https://youtu.be/x", "k")
+            gemini.call_gemini("transcripción", "https://youtu.be/x", "k")
         # Un solo intento HTTP: al agotarse el presupuesto sube su
         # error claro; la puerta dura no entrega el intento.
         self.assertEqual(mock_post.call_count, 1)

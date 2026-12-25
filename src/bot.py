@@ -23,27 +23,19 @@ log = logging.getLogger("bot")
 try:
     from .blocks import HIERARCHICAL_MIN_WORDS, count_words
     from .decisions import compose_judges
+    from .gemini import redact_secrets
     from .i18n import t
-    from .summarizer import (
-        chunk_message,
-        clean_result,
-        redact_secrets,
-        summarize_transcript,
-        verify_summary,
-    )
+    from .summarize import chunk_message, summarize_transcript
     from .transcriber import extract_video_id, fetch_transcript, note_login
+    from .verify import clean_result, verify_summary
 except ImportError:
     from src.blocks import HIERARCHICAL_MIN_WORDS, count_words
     from src.decisions import compose_judges
+    from src.gemini import redact_secrets
     from src.i18n import t
-    from src.summarizer import (
-        chunk_message,
-        clean_result,
-        redact_secrets,
-        summarize_transcript,
-        verify_summary,
-    )
+    from src.summarize import chunk_message, summarize_transcript
     from src.transcriber import extract_video_id, fetch_transcript, note_login
+    from src.verify import clean_result, verify_summary
 
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 GOOGLE_API_KEY = os.environ.get("GOOGLE_API_KEY")
