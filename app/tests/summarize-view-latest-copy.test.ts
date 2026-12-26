@@ -109,13 +109,13 @@ describe("summarize view — copy on the latest card (v0.6.1)", () => {
     await mount();
 
     await act(async () => {
-      buttonByLabel("Copiar para Discord").click();
+      buttonByLabel("Discord").click();
     });
     expect(writeText).toHaveBeenLastCalledWith(latest.summary);
     expect(statuses.at(-1)).toBe("Resumen copiado al portapapeles.");
 
     await act(async () => {
-      buttonByLabel("Copiar para WhatsApp").click();
+      buttonByLabel("WhatsApp").click();
     });
     expect(writeText).toHaveBeenLastCalledWith(
       toWhatsAppFormat(latest.summary),
@@ -123,7 +123,7 @@ describe("summarize view — copy on the latest card (v0.6.1)", () => {
     expect(statuses.at(-1)).toBe("Resumen copiado en formato WhatsApp.");
 
     await act(async () => {
-      buttonByLabel("Copiar para Telegram").click();
+      buttonByLabel("Telegram").click();
     });
     expect(writeText).toHaveBeenLastCalledWith(
       toTelegramFormat(latest.summary),
