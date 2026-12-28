@@ -34,7 +34,17 @@ tauri = { version = "2.13.0", features = ["isolation"] }
 tauri-plugin-log = "2"
 # Keychain del SO para los secretos de los ajustes. Sin features de
 # plataforma, keyring usaría su almacén mock: hay que pedirlas.
-keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native-sync-persistent", "crypto-rust"] }
+keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native-sync-persistent"] }
+
+# El backend cripto (RustCrypto) de la ruta secret-service síncrona
+# que keyring compila en Linux (dbus-secret-service) se pide aquí
+# directamente, no vía la feature `crypto-rust` de keyring: esa
+# feature arrastra al Cargo.lock la cadena asíncrona de keyring
+# (secret-service → zbus), que la app no compila, por su referencia
+# débil `secret-service?/crypto-rust`. Sin este rodeo, el lock carga
+# con zbus y su familia sin que lleguen nunca al binario.
+[target.'cfg(target_os = "linux")'.dependencies]
+dbus-secret-service = { version = "4", features = ["crypto-rust"] }
 
 # Perfil de release de tamaño (skill tauri, concept-size.md), con los
 # tradeoffs re-medidos en la pieza B-2: ver la PR. Sin catch_unwind en
