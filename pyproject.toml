@@ -13,7 +13,7 @@ dependencies = [
 # Herramientas de desarrollo: el guantelete las invoca vía `uv run`.
 [dependency-groups]
 dev = [
-    "ruff==0.17.7",
+    "ruff==0.17.8",
 ]
 
 # Es una aplicación que se ejecuta desde el checkout (run.py), no un
