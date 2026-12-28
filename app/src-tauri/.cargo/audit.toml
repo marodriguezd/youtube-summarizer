@@ -17,3 +17,23 @@
 # ignore = [
 #     "RUSTSEC-0000-0000", # justificación · revisar antes de AAAA-MM-DD
 # ]
+
+[advisories]
+ignore = [
+    # RUSTSEC-2026-0724 (zbus 4.4.0; DoS local, CVSS 5.5): zbus no se
+    # compila en la app. Está en Cargo.lock solo como dependencia
+    # opcional no solicitada de keyring 3.6.3 (secret-service 4.0.0):
+    # el árbol habilitado (cargo tree --target all, con las features
+    # que pide la app) no contiene ni zbus ni secret-service — la app
+    # pide linux-native-sync-persistent (keyutils) y su ruta compilada
+    # de secretos en Linux es dbus-secret-service sobre libdbus.
+    # La línea 4.x no tiene parche (el arreglo va en ^5.19.1 y
+    # >=6.9.0) y alcanzarlo exige migrar keyring de major: la 4.2.0
+    # estable sigue anclada a la cadena de zbus 5 y la 5 es alfa, así
+    # que la subida es desproporcionada para un crate que no se
+    # compila ni se ejecuta. Retirada: en cuanto una keyring estable
+    # deje resolver zbus a una línea parcheada o lo saque del lock, o
+    # si la app pasa a compilar secret-service/zbus.
+    # · revisar antes de 2027-04-01
+    "RUSTSEC-2026-0724",
+]
