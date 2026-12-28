@@ -117,8 +117,6 @@ dependencies = [
  "dbus-secret-service",
  "keyring",
  "log",
- "serde",
- "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-http",
