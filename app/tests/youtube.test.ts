@@ -88,6 +88,27 @@ describe("YouTubeCaptionsProvider", () => {
     expect(await noTracks.fetchTranscript("dQw4w9WgXcQ")).toBeNull();
   });
 
+  it("lastError guarda el detalle real del último cliente que falló", async () => {
+    const provider = new YouTubeCaptionsProvider(
+      fakeHttp({ player: { playabilityStatus: { status: "UNPLAYABLE" } } }),
+    );
+    expect(await provider.fetchTranscript("dQw4w9WgXcQ")).toBeNull();
+    expect(provider.lastError).toBe("Subtítulos IOS: player UNPLAYABLE");
+  });
+
+  it("lastError dice «sin pistas con texto» cuando los players responden pero ninguna pista da texto", async () => {
+    const provider = new YouTubeCaptionsProvider(
+      fakeHttp({
+        player: playerWithTracks([
+          { baseUrl: "https://www.youtube.com/api/timedtext?lang=es", languageCode: "es" },
+        ]),
+        tracks: { "lang=es": { events: [] } },
+      }),
+    );
+    expect(await provider.fetchTranscript("dQw4w9WgXcQ")).toBeNull();
+    expect(provider.lastError).toBe("Subtítulos: sin pistas con texto para este vídeo");
+  });
+
   it("un fallo de red en el player -> null, nunca lanza", async () => {
     const http: HttpClient = {
       async postJson() {

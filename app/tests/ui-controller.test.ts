@@ -326,6 +326,7 @@ describe("summarizeVideo", () => {
     expect((err as SummarizeError).kind).toBe("transcript");
     expect((err as SummarizeError).message).toContain("164003");
     expect((err as SummarizeError).message).toContain("login expired");
+    expect((err as SummarizeError).message).toContain("Subtítulos IOS: player UNPLAYABLE");
   });
 });
 

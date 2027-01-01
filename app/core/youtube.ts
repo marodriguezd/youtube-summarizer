@@ -163,6 +163,8 @@ export class YouTubeCaptionsProvider implements TranscriptProvider {
   private readonly budgetMs: number;
   private readonly maxTrackAttempts: number;
   private readonly now: () => number;
+  /** Último fallo con el detalle real (cliente y estado), para la UI. */
+  lastError: string | null = null;
 
   constructor(http: HttpClient, options: YouTubeCaptionsOptions = {}) {
     this.http = http;
@@ -174,6 +176,7 @@ export class YouTubeCaptionsProvider implements TranscriptProvider {
   async fetchTranscript(videoId: string): Promise<string | null> {
     const startedAt = this.now();
     const budgetLeft = (): boolean => this.now() - startedAt < this.budgetMs;
+    this.lastError = null;
     let attempts = 0;
     for (const client of PLAYER_CLIENTS) {
       if (!budgetLeft()) break;
@@ -183,8 +186,14 @@ export class YouTubeCaptionsProvider implements TranscriptProvider {
         if (attempts >= this.maxTrackAttempts || !budgetLeft()) break;
         attempts++;
         const text = await this.fetchTrack(track);
-        if (text) return text;
+        if (text) {
+          this.lastError = null;
+          return text;
+        }
       }
+    }
+    if (this.lastError === null) {
+      this.lastError = "Subtítulos: sin pistas con texto para este vídeo";
     }
     return null;
   }
@@ -201,11 +210,18 @@ export class YouTubeCaptionsProvider implements TranscriptProvider {
         { "User-Agent": client.userAgent },
         TIMEOUT_MS,
       );
-      if (!isOk(resp.status)) return null;
+      if (!isOk(resp.status)) {
+        this.lastError = `Subtítulos ${client.name}: player HTTP ${resp.status}`;
+        return null;
+      }
       const data = (await resp.json()) as PlayerResponse | null;
-      if (!data || data.playabilityStatus?.status !== "OK") return null;
+      if (!data || data.playabilityStatus?.status !== "OK") {
+        this.lastError = `Subtítulos ${client.name}: player ${data?.playabilityStatus?.status ?? "sin respuesta"}`;
+        return null;
+      }
       return data.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
-    } catch {
+    } catch (e) {
+      this.lastError = `Subtítulos ${client.name}: ${e instanceof Error ? e.message : String(e)}`;
       return null;
     }
   }
