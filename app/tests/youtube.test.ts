@@ -124,6 +124,101 @@ describe("YouTubeCaptionsProvider", () => {
     expect(trackCalls).toBe(CAPTIONS_MAX_TRACK_ATTEMPTS);
   });
 
+  it("el primer cliente es ANDROID (el WEB quedó tras el PO token) y su clave es la suya", async () => {
+    const seen: { url: string; body: unknown }[] = [];
+    const http: HttpClient = {
+      async postJson(url, body) {
+        seen.push({ url, body });
+        return jsonResponse(
+          playerWithTracks([
+            { baseUrl: "https://www.youtube.com/api/timedtext?lang=es", languageCode: "es" },
+          ]),
+        );
+      },
+      async getJson() {
+        return jsonResponse(trackJson("Texto."));
+      },
+    };
+    const provider = new YouTubeCaptionsProvider(http);
+    expect(await provider.fetchTranscript("dQw4w9WgXcQ")).toBe("Texto.");
+    expect(seen).toHaveLength(1);
+    const first = seen[0];
+    if (!first) throw new Error("sin peticiones al player");
+    expect(first.url).toContain("key=AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w");
+    const body = first.body as { context: { client: { clientName: string } } };
+    expect(body.context.client.clientName).toBe("ANDROID");
+  });
+
+  it("si ANDROID no es reproducible, se prueba IOS y se usan sus pistas", async () => {
+    const http: HttpClient = {
+      async postJson(url) {
+        if (url.includes("key=AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w")) {
+          return jsonResponse({ playabilityStatus: { status: "UNPLAYABLE" } });
+        }
+        if (url.includes("key=AIzaSyB-63vPrdThhKuerbB2N_l7Kwwcxj6yUAc")) {
+          return jsonResponse(
+            playerWithTracks([
+              { baseUrl: "https://www.youtube.com/api/timedtext?lang=es", languageCode: "es" },
+            ]),
+          );
+        }
+        throw new Error(`URL inesperada: ${url}`);
+      },
+      async getJson() {
+        return jsonResponse(trackJson("Texto vía IOS."));
+      },
+    };
+    const provider = new YouTubeCaptionsProvider(http);
+    expect(await provider.fetchTranscript("dQw4w9WgXcQ")).toBe("Texto vía IOS.");
+  });
+
+  it("fmt=json3 SUSTITUYE al fmt=srv3 que trae la URL de la pista", async () => {
+    const fetched: string[] = [];
+    const http: HttpClient = {
+      async postJson() {
+        return jsonResponse(
+          playerWithTracks([
+            {
+              baseUrl: "https://www.youtube.com/api/timedtext?v=abc&fmt=srv3&lang=es",
+              languageCode: "es",
+            },
+          ]),
+        );
+      },
+      async getJson(url) {
+        fetched.push(url);
+        return jsonResponse(trackJson("Texto."));
+      },
+    };
+    const provider = new YouTubeCaptionsProvider(http);
+    expect(await provider.fetchTranscript("dQw4w9WgXcQ")).toBe("Texto.");
+    expect(fetched).toHaveLength(1);
+    expect(fetched[0]).toContain("fmt=json3");
+    expect(fetched[0]).not.toContain("srv3");
+  });
+
+  it("el tope de pistas cuenta entre los dos clientes, no por cliente", async () => {
+    let trackCalls = 0;
+    const fourEmpty = playerWithTracks(
+      Array.from({ length: 4 }, (_, i) => ({
+        baseUrl: `https://www.youtube.com/api/timedtext?lang=z${i}`,
+        languageCode: `z${i}`,
+      })),
+    );
+    const http: HttpClient = {
+      async postJson() {
+        return jsonResponse(fourEmpty);
+      },
+      async getJson() {
+        trackCalls++;
+        return jsonResponse({ events: [] });
+      },
+    };
+    const provider = new YouTubeCaptionsProvider(http);
+    expect(await provider.fetchTranscript("dQw4w9WgXcQ")).toBeNull();
+    expect(trackCalls).toBe(CAPTIONS_MAX_TRACK_ATTEMPTS);
+  });
+
   it("presupuesto: si el reloj agota el presupuesto, deja de probar pistas", async () => {
     const tracks = Array.from({ length: 5 }, (_, i) => ({
       baseUrl: `https://www.youtube.com/api/timedtext?lang=y${i}`,
