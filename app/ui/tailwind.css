@@ -198,6 +198,20 @@
     }
 }
 
+/* Fondos de los asientos de cristal (GlassSquircle): el tinte vive
+   en el token --glass-<asiento> y se aplica por clase, no por estilo
+   en línea — el shorthand background con var() no se serializa igual
+   en todos los motores de test. */
+.glass-bg-nav {
+  background: var(--glass-nav);
+}
+.glass-bg-header {
+  background: var(--glass-header);
+}
+.glass-bg-modal {
+  background: var(--glass-modal);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

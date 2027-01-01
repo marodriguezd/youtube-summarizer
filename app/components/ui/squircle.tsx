@@ -263,9 +263,8 @@ export function GlassSquircle({
     >
       <div
         ref={ref}
-        className="relative overflow-hidden"
+        className={`glass-bg-${variant} relative overflow-hidden`}
         style={{
-          background: `var(--glass-${variant})`,
           backdropFilter: "blur(18px) saturate(1.45)",
           WebkitBackdropFilter: "blur(18px) saturate(1.45)",
           borderRadius: 20,
