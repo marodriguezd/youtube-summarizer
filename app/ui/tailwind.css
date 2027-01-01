@@ -112,6 +112,11 @@
     --glass-nav: linear-gradient(180deg, rgb(251 253 250 / 0.78) 0%, rgb(236 243 238 / 0.86) 100%);
     --glass-header: rgb(242 245 240 / 0.78);
     --glass-modal: linear-gradient(180deg, rgb(252 254 251 / 0.84) 0%, rgb(240 246 241 / 0.9) 100%);
+    /* Borde luminoso del cristal (GlassSquircle) y su sombra, claro. */
+    --glass-rim-top: rgb(255 255 255 / 0.92);
+    --glass-rim-mid: rgb(38 89 60 / 0.16);
+    --glass-rim-bottom: rgb(38 89 60 / 0.1);
+    --glass-shadow: drop-shadow(0 10px 20px rgb(17 30 23 / 0.14));
     /* WCAG 1.4.11 (decisión local, 20 dic 2026, solo esta app): --border/--input
        a ≥3:1 de contraste no-texto contra fondo y tarjeta; no revertir al canon sin re-medir. */
     --border: #7e8e6e;
@@ -171,6 +176,11 @@
         --glass-nav: linear-gradient(180deg, rgb(30 40 40 / 0.72) 0%, rgb(19 22 29 / 0.84) 100%);
         --glass-header: rgb(19 23 30 / 0.74);
         --glass-modal: linear-gradient(180deg, rgb(29 39 39 / 0.82) 0%, rgb(19 22 29 / 0.9) 100%);
+        /* Borde luminoso del cristal (GlassSquircle) y su sombra, oscuro. */
+        --glass-rim-top: rgb(221 244 230 / 0.28);
+        --glass-rim-mid: rgb(165 212 139 / 0.12);
+        --glass-rim-bottom: rgb(255 255 255 / 0.07);
+        --glass-shadow: drop-shadow(0 12px 22px rgb(6 8 13 / 0.56));
         /* WCAG 1.4.11 (decisión local, 20 dic 2026, solo esta app): base aclarada para que
            el compuesto al 50% y --input alcancen ≥3:1 contra fondo y tarjeta. */
         --border: color-mix(in srgb, #babac2 50%, transparent);
@@ -186,6 +196,20 @@
         --glass-border-end: rgb(186 186 194 / 0.08);
         --glass-noise-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
     }
+}
+
+/* Fondos de los asientos de cristal (GlassSquircle): el tinte vive
+   en el token --glass-<asiento> y se aplica por clase, no por estilo
+   en línea — el shorthand background con var() no se serializa igual
+   en todos los motores de test. */
+.glass-bg-nav {
+  background: var(--glass-nav);
+}
+.glass-bg-header {
+  background: var(--glass-header);
+}
+.glass-bg-modal {
+  background: var(--glass-modal);
 }
 
 @layer base {
