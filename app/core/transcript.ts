@@ -6,6 +6,13 @@ import { NoteGptClient } from "./notegpt";
 
 export interface TranscriptProvider {
   fetchTranscript(videoId: string): Promise<string | null>;
+  /**
+   * Último fallo con el detalle real del proveedor (código y mensaje
+   * del servicio), para componer el error visible cuando la cadena
+   * entera falla: un fallo aguas arriba no debe disfrazarse de un
+   * genérico silencioso.
+   */
+  readonly lastError?: string | null;
 }
 
 export class NoteGptTranscriptProvider implements TranscriptProvider {
@@ -13,6 +20,10 @@ export class NoteGptTranscriptProvider implements TranscriptProvider {
 
   constructor(client: NoteGptClient) {
     this.client = client;
+  }
+
+  get lastError(): string | null {
+    return this.client.lastError;
   }
 
   fetchTranscript(videoId: string): Promise<string | null> {

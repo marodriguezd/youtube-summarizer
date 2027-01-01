@@ -299,6 +299,34 @@ describe("summarizeVideo", () => {
       ),
     ).rejects.toMatchObject({ kind: "transcript" });
   });
+
+  it("el error de transcripción enseña el código y el mensaje reales de NoteGPT", async () => {
+    const http: HttpClient = {
+      async postJson(url) {
+        if (url === LOGIN_URL) {
+          return jsonResponse({ code: 100000, data: { access_token: "token" } });
+        }
+        if (url.startsWith("https://www.youtube.com/youtubei/v1/player")) {
+          return jsonResponse({ playabilityStatus: { status: "UNPLAYABLE" } });
+        }
+        throw new Error(`URL inesperada en el fake: ${url}`);
+      },
+      async getJson(url) {
+        if (url === TRANSCRIPT_URL) {
+          return jsonResponse({ code: 164003, message: "login expired" });
+        }
+        throw new Error(`URL inesperada en el fake: ${url}`);
+      },
+    };
+    const err = await summarizeVideo(
+      { http, settings: FULL_SETTINGS },
+      VIDEO_URL,
+    ).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SummarizeError);
+    expect((err as SummarizeError).kind).toBe("transcript");
+    expect((err as SummarizeError).message).toContain("164003");
+    expect((err as SummarizeError).message).toContain("login expired");
+  });
 });
 
 /** Fake con subtítulos de YouTube operativos y Gemini en banda. */

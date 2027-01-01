@@ -167,7 +167,8 @@ def fetch_transcript(video_id: str) -> str | None:
                     return result
                 log.warning("NoteGPT: sin transcripción disponible")
                 break
-            elif data.get("code") in (100020, 100001):
+            # 164003: el «login expired» que NoteGPT emite hoy (2027-01-02)
+            elif data.get("code") in (100020, 100001, 164003):
                 log.warning("NoteGPT: sesión expirada, re-login forzado...")
                 continue
             else:

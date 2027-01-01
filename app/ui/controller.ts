@@ -222,7 +222,20 @@ export async function summarizeVideo(
       throw e;
     });
     if (!transcript) {
-      throw new SummarizeError("transcript", t("ui.error.noTranscript", lang));
+      // El error visible lleva el detalle real de cada proveedor
+      // (código y mensaje del servicio) tras el texto localizado:
+      // que un fallo aguas arriba nunca más se disfrace de genérico
+      // mientras la vista enseña el resumen anterior.
+      const details = steps
+        .map((step) => step.provider.lastError)
+        .filter((d): d is string => !!d)
+        .join(" · ");
+      throw new SummarizeError(
+        "transcript",
+        details
+          ? `${t("ui.error.noTranscript", lang)}\n${details}`
+          : t("ui.error.noTranscript", lang),
+      );
     }
 
     phase = "summary";
