@@ -112,4 +112,36 @@ describe("NoteGptClient", () => {
     expect(await client.fetchTranscript("dQw4w9WgXcQ")).toBeNull();
   });
 
+  it("forces re-login also on 164003 (today's 'login expired') and retries", async () => {
+    const http = new FakeHttp(
+      [loginOk, loginOk],
+      [jsonResponse({ code: 164003, message: "login expired" }), jsonResponse(transcriptPayload)],
+    );
+    const client = new NoteGptClient(http, "user@example.com", "secret");
+    const text = await client.fetchTranscript("dQw4w9WgXcQ");
+    expect(text).toBe("Hola personalizado");
+    expect(http.posts.length).toBe(2);
+    expect(client.lastError).toBeNull();
+  });
+
+  it("lastError keeps the real code and message when the session stays expired", async () => {
+    const http = new FakeHttp(
+      [loginOk, loginOk],
+      [
+        jsonResponse({ code: 164003, message: "login expired" }),
+        jsonResponse({ code: 164003, message: "login expired" }),
+      ],
+    );
+    const client = new NoteGptClient(http, "user@example.com", "secret");
+    expect(await client.fetchTranscript("dQw4w9WgXcQ")).toBeNull();
+    expect(client.lastError).toBe("NoteGPT: code 164003: login expired");
+  });
+
+  it("lastError keeps the real login rejection", async () => {
+    const http = new FakeHttp([jsonResponse({ code: 100020, message: "bad credentials" })], []);
+    const client = new NoteGptClient(http, "user@example.com", "wrong");
+    expect(await client.fetchTranscript("dQw4w9WgXcQ")).toBeNull();
+    expect(client.lastError).toBe("NoteGPT login: code 100020: bad credentials");
+  });
+
 });

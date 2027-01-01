@@ -4,11 +4,15 @@
 // Especificación propia de la app: POST /api/v1/auth/email/login
 // (code 100000 → data.access_token), sesión reutilizada ~25 min,
 // GET /api/v2/video-transcript con platform=youtube, un re-login
-// forzado ante los códigos de sesión expirada (100020 / 100001),
-// prioridad de idioma es > es-ES > es-419 > en > en-US > en-GB y de
-// pista custom > default > auto. Timeouts por petición: login 15 s,
+// forzado ante los códigos de sesión expirada (100020 / 100001 /
+// 164003 — este último es el que NoteGPT emite hoy para una sesión
+// no válida, verificado en directo el 2027-01-02), prioridad de
+// idioma es > es-ES > es-419 > en > en-US > en-GB y de pista
+// custom > default > auto. Timeouts por petición: login 15 s,
 // transcripción 30 s. Todo fallo se traduce en false/null y el
-// llamante decide el fallback.
+// llamante decide el fallback; el último fallo queda en lastError
+// con el código y el mensaje reales del servicio, para que la UI
+// lo enseñe en vez de un genérico.
 
 import type { HttpClient } from "./http";
 
@@ -30,12 +34,24 @@ const TRACK_PRIORITY = ["custom", "default", "auto"] as const;
 
 interface LoginData {
   code?: number;
+  message?: string;
   data?: { access_token?: string };
 }
 
 interface TranscriptData {
   code?: number;
+  message?: string;
   data?: { transcripts?: Record<string, unknown> };
+}
+
+/** Códigos con los que NoteGPT dice «sesión no válida»: re-login. */
+const SESSION_EXPIRED_CODES: ReadonlySet<number> = new Set([100020, 100001, 164003]);
+
+function codeAndMessage(data: { code?: number; message?: string } | null): string {
+  const code = data?.code;
+  const message = data?.message?.trim();
+  if (code === undefined) return message ? `: ${message}` : "";
+  return `: code ${code}${message ? `: ${message}` : ""}`;
 }
 
 function errorMessage(e: unknown): string {
@@ -71,6 +87,8 @@ function pickTranscript(data: TranscriptData): string | null {
 export class NoteGptClient {
   private token: string | null = null;
   private tokenTime = 0;
+  /** Último fallo, con el código y el mensaje reales del servicio. */
+  lastError: string | null = null;
 
   constructor(
     private readonly http: HttpClient,
@@ -86,6 +104,7 @@ export class NoteGptClient {
     try {
       if (!this.email || !this.password) {
         this.log("NoteGPT: NG_EMAIL/NG_PASSWORD no configurados");
+        this.lastError = "NoteGPT: faltan las credenciales";
         return false;
       }
       const r = await this.http.postJson(
@@ -101,9 +120,11 @@ export class NoteGptClient {
         return true;
       }
       this.log("NoteGPT login falló");
+      this.lastError = `NoteGPT login${codeAndMessage(data)}`;
       return false;
     } catch (e) {
       this.log(`NoteGPT login exception: ${errorMessage(e)}`);
+      this.lastError = `NoteGPT login: ${errorMessage(e)}`;
       return false;
     }
   }
@@ -122,19 +143,26 @@ export class NoteGptClient {
         const code = data?.code;
         if (code === 100000) {
           const result = data ? pickTranscript(data) : null;
-          if (result) return result;
+          if (result) {
+            this.lastError = null;
+            return result;
+          }
           this.log("NoteGPT: sin transcripción disponible");
+          this.lastError = "NoteGPT: sin transcripción disponible para este vídeo";
           break;
-        } else if (code === 100020 || code === 100001) {
+        } else if (code !== undefined && SESSION_EXPIRED_CODES.has(code)) {
           this.log("NoteGPT: sesión expirada, re-login forzado...");
+          this.lastError = `NoteGPT${codeAndMessage(data)}`;
           continue;
         } else {
           this.log(`NoteGPT: code ${code}`);
+          this.lastError = `NoteGPT${codeAndMessage(data)}`;
           if (attempt === 0) continue;
           break;
         }
       } catch (e) {
         this.log(`NoteGPT error (intento ${attempt + 1}): ${errorMessage(e)}`);
+        this.lastError = `NoteGPT: ${errorMessage(e)}`;
         if (attempt === 0) continue;
         break;
       }
