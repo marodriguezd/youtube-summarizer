@@ -112,6 +112,11 @@
     --glass-nav: linear-gradient(180deg, rgb(251 253 250 / 0.78) 0%, rgb(236 243 238 / 0.86) 100%);
     --glass-header: rgb(242 245 240 / 0.78);
     --glass-modal: linear-gradient(180deg, rgb(252 254 251 / 0.84) 0%, rgb(240 246 241 / 0.9) 100%);
+    /* Borde luminoso del cristal (GlassSquircle) y su sombra, claro. */
+    --glass-rim-top: rgb(255 255 255 / 0.92);
+    --glass-rim-mid: rgb(38 89 60 / 0.16);
+    --glass-rim-bottom: rgb(38 89 60 / 0.1);
+    --glass-shadow: drop-shadow(0 10px 20px rgb(17 30 23 / 0.14));
     /* WCAG 1.4.11 (decisión local, 20 dic 2026, solo esta app): --border/--input
        a ≥3:1 de contraste no-texto contra fondo y tarjeta; no revertir al canon sin re-medir. */
     --border: #7e8e6e;
@@ -171,6 +176,11 @@
         --glass-nav: linear-gradient(180deg, rgb(30 40 40 / 0.72) 0%, rgb(19 22 29 / 0.84) 100%);
         --glass-header: rgb(19 23 30 / 0.74);
         --glass-modal: linear-gradient(180deg, rgb(29 39 39 / 0.82) 0%, rgb(19 22 29 / 0.9) 100%);
+        /* Borde luminoso del cristal (GlassSquircle) y su sombra, oscuro. */
+        --glass-rim-top: rgb(221 244 230 / 0.28);
+        --glass-rim-mid: rgb(165 212 139 / 0.12);
+        --glass-rim-bottom: rgb(255 255 255 / 0.07);
+        --glass-shadow: drop-shadow(0 12px 22px rgb(6 8 13 / 0.56));
         /* WCAG 1.4.11 (decisión local, 20 dic 2026, solo esta app): base aclarada para que
            el compuesto al 50% y --input alcancen ≥3:1 contra fondo y tarjeta. */
         --border: color-mix(in srgb, #babac2 50%, transparent);
