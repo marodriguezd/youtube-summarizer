@@ -4,6 +4,7 @@ import type { HttpClient, HttpResponse } from "../core/http";
 import { BLOCK_PROMPT, buildBlockPrompt } from "../core/prompt";
 import { DECISIONS_URL, createFormatJudge, createOutputJudge } from "../core/decisions";
 import { toWhatsAppFormat } from "../core/whatsapp";
+import { createTokenCounter } from "../core/gemini";
 import {
   Pacer,
   summarizeTranscript,
@@ -81,8 +82,11 @@ function contentHandler(call: RecordedCall): HttpResponse {
 }
 
 const SENTENCE = "Uno dos tres cuatro cinco seis siete ocho nueve diez.";
-/** 4.500 palabras en un solo párrafo: bloques de 2.000/2.000/500. */
-const longTranscript = Array.from({ length: 450 }, () => SENTENCE).join(" ");
+/**
+ * 12.000 palabras en un solo párrafo (≈18.300 tokens estimados,
+ * sobre el techo U1 de 12.000): bloques de 5.330/5.330/1.340.
+ */
+const longTranscript = Array.from({ length: 1200 }, () => SENTENCE).join(" ");
 
 describe("buildBlockPrompt", () => {
   it("sustituye fragmento y posición en una sola pasada", () => {
@@ -144,7 +148,7 @@ describe("summarizeTranscript: vía jerárquica sobre el umbral", () => {
     expect(synthesisPrompt).not.toContain("Uno dos tres cuatro");
     expect(logs).toContain(
       "hierarchical_summary blocks=3 block_generations=3 judge_retries=0 " +
-        "synthesis_calls=1 total_generation_calls=4",
+        "synthesis_calls=1 levels=0 total_generation_calls=4",
     );
   });
 
@@ -350,7 +354,7 @@ describe("summarizeTranscript: juez de salida en la vía jerárquica", () => {
     expect(logs).toContain(
       "hierarchical_summary blocks=3 block_generations=3 judge_retries=0 " +
         "synthesis_calls=1 output_judgments=1 output_judge_retries=0 output_judge_errors=0 " +
-        "total_generation_calls=4",
+        "levels=0 total_generation_calls=4",
     );
   });
 
@@ -367,7 +371,7 @@ describe("summarizeTranscript: juez de salida en la vía jerárquica", () => {
     expect(logs).toContain(
       "hierarchical_summary blocks=3 block_generations=3 judge_retries=0 " +
         "synthesis_calls=2 output_judgments=2 output_judge_retries=1 output_judge_errors=0 " +
-        "total_generation_calls=5",
+        "levels=0 total_generation_calls=5",
     );
   });
 });
@@ -498,7 +502,7 @@ describe("summarizeTranscript: juez de formato en la vía jerárquica (opción A
     expect(logs).toContain(
       "hierarchical_summary blocks=3 block_generations=3 judge_retries=0 " +
         "synthesis_calls=1 format_judgments=1 format_judge_retries=0 format_judge_errors=0 " +
-        "total_generation_calls=4",
+        "levels=0 total_generation_calls=4",
     );
   });
 
@@ -515,7 +519,7 @@ describe("summarizeTranscript: juez de formato en la vía jerárquica (opción A
     expect(logs).toContain(
       "hierarchical_summary blocks=3 block_generations=3 judge_retries=0 " +
         "synthesis_calls=2 format_judgments=2 format_judge_retries=1 format_judge_errors=0 " +
-        "total_generation_calls=5",
+        "levels=0 total_generation_calls=5",
     );
   });
 
@@ -535,6 +539,154 @@ describe("summarizeTranscript: juez de formato en la vía jerárquica (opción A
     // Sin pacing de la síntesis y la regeneración solo dormirían
     // dos (la segunda y la tercera de bloque).
     expect(sleeps.filter((s) => s >= 59).length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe("summarizeTranscript: puerta de tokens (countTokens)", () => {
+  it("contador bajo el techo: vía única aunque la transcripción sea larga", async () => {
+    const http = new FakeHttp(contentHandler);
+    const counted: string[] = [];
+    const result = await summarizeTranscript(http, longTranscript, VIDEO_URL, "fake_key", {
+      sleep: noSleep,
+      countTokens: async (text) => {
+        counted.push(text);
+        return 5000;
+      },
+    });
+    expect(result).toBe(cleanResult(validSummary));
+    expect(counted).toEqual([longTranscript]);
+    expect(http.calls.length).toBe(1);
+    expect(http.calls.filter(isBlockCall).length).toBe(0);
+  });
+
+  it("contador sobre el techo: vía jerárquica aunque la transcripción sea corta", async () => {
+    const http = new FakeHttp(contentHandler);
+    const result = await summarizeTranscript(
+      http,
+      "Transcripción corta de prueba con pocas palabras.",
+      VIDEO_URL,
+      "fake_key",
+      { sleep: noSleep, countTokens: async () => 99999 },
+    );
+    expect(result).toBe(cleanResult(validSummary));
+    expect(http.calls.filter(isBlockCall).length).toBe(1);
+    expect(http.calls.length).toBe(2);
+  });
+
+  it("contador que devuelve null: la puerta degrada al estimador", async () => {
+    const http = new FakeHttp(contentHandler);
+    const result = await summarizeTranscript(http, longTranscript, VIDEO_URL, "fake_key", {
+      sleep: noSleep,
+      countTokens: async () => null,
+    });
+    expect(result).toBe(cleanResult(validSummary));
+    expect(http.calls.filter(isBlockCall).length).toBe(3);
+  });
+
+  it("contador que lanza: la puerta degrada al estimador", async () => {
+    const http = new FakeHttp(contentHandler);
+    const result = await summarizeTranscript(http, longTranscript, VIDEO_URL, "fake_key", {
+      sleep: noSleep,
+      countTokens: async () => {
+        throw new Error("contador roto");
+      },
+    });
+    expect(result).toBe(cleanResult(validSummary));
+    expect(http.calls.filter(isBlockCall).length).toBe(3);
+  });
+});
+
+describe("createTokenCounter", () => {
+  const countHttp = (response: HttpResponse): FakeHttp =>
+    new FakeHttp((call) => {
+      expect(call.url).toContain(":countTokens");
+      expect(call.url).toContain("gemini-3.5-flash-lite");
+      return response;
+    });
+
+  it("devuelve el totalTokens de la API", async () => {
+    const counter = createTokenCounter(
+      countHttp({ status: 200, json: async () => ({ totalTokens: 4321 }) }),
+      "fake_key",
+    );
+    await expect(counter("cualquier texto")).resolves.toBe(4321);
+  });
+
+  it("HTTP no 2xx: null (la puerta estimará)", async () => {
+    const counter = createTokenCounter(countHttp(statusResponse(500)), "fake_key");
+    await expect(counter("texto")).resolves.toBeNull();
+  });
+
+  it("payload sin totalTokens válido: null", async () => {
+    const counter = createTokenCounter(
+      countHttp({ status: 200, json: async () => ({ candidates: [] }) }),
+      "fake_key",
+    );
+    await expect(counter("texto")).resolves.toBeNull();
+  });
+
+  it("error de red: null", async () => {
+    const http: HttpClient = {
+      postJson: async () => {
+        throw new Error("sin red");
+      },
+      getJson: async () => {
+        throw new Error("sin red");
+      },
+    };
+    const counter = createTokenCounter(http, "fake_key");
+    await expect(counter("texto")).resolves.toBeNull();
+  });
+});
+
+describe("summarizeTranscript: recursión de la síntesis (niveles)", () => {
+  /**
+   * Bloques con resúmenes enormes (≈15.000 caracteres cada uno):
+   * el unido de los tres estima ~12.500 tokens, sobre el techo U1,
+   * así que la síntesis agrupa [1,2] y [3], los sintetiza y cierra
+   * con la síntesis final sobre los intermedios.
+   */
+  function bigBlocksHandler(call: RecordedCall): HttpResponse {
+    const prompt = promptOf(call);
+    if (prompt.includes("expert_key_point_extractor")) {
+      const n = /fragment (\d+) of \d+/.exec(prompt)?.[1] ?? "?";
+      return geminiResponse(`- Punto clave del fragmento ${n}: ` + "dato ".repeat(3000));
+    }
+    return geminiResponse(validSummary);
+  }
+
+  it("dos niveles: agrupa, sintetiza intermedios y la final va sobre ellos", async () => {
+    const http = new FakeHttp(bigBlocksHandler);
+    const logs: string[] = [];
+    const seen: JudgedPair[] = [];
+    const result = await summarizeTranscript(http, longTranscript, VIDEO_URL, "fake_key", {
+      sleep: noSleep,
+      log: (m) => logs.push(m),
+      judgeOutput: queueJudge([verdict(true, 0.95, 2.8)], seen),
+    });
+    expect(result).toBe(cleanResult(validSummary));
+    const blockCalls = http.calls.filter(isBlockCall);
+    const synthesisCalls = http.calls.filter((c) => !isBlockCall(c));
+    expect(blockCalls.length).toBe(3);
+    // Dos síntesis intermedias (grupos [1,2] y [3]) + la final.
+    expect(synthesisCalls.length).toBe(3);
+    expect(promptOf(synthesisCalls[0] as RecordedCall)).toContain(
+      "Punto clave del fragmento 1",
+    );
+    expect(promptOf(synthesisCalls[1] as RecordedCall)).toContain(
+      "Punto clave del fragmento 3",
+    );
+    const finalPrompt = promptOf(synthesisCalls[2] as RecordedCall);
+    expect(finalPrompt).not.toContain("Punto clave del fragmento");
+    expect(finalPrompt).toContain(cleanResult(validSummary).slice(0, 60));
+    // El juez de salida juzga la final contra su fuente real: los
+    // resúmenes intermedios, no los de bloque.
+    expect(seen.length).toBe(1);
+    expect(seen[0]?.source).toContain(cleanResult(validSummary).slice(0, 60));
+    expect(seen[0]?.source).not.toContain("Punto clave del fragmento");
+    expect(
+      logs.some((l) => l.includes("levels=1") && l.includes("synthesis_calls=3")),
+    ).toBe(true);
   });
 });
 

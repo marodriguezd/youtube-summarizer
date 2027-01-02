@@ -88,6 +88,51 @@ export interface GenerateTextOptions {
   log?: (message: string) => void;
 }
 
+const COUNT_TOKENS_TIMEOUT_MS = 15_000;
+
+/**
+ * Contador exacto de tokens (decisión de Miguel, 2 ene 2027): las
+ * puertas de la orquestación (disparador de la vía jerárquica y
+ * techo de la síntesis) cuentan con la API countTokens del modelo
+ * por defecto — conteo exacto, gratis y fuera de la cuota de
+ * inferencia — y degradan al estimador de blocks.ts si no
+ * responde. Contar nunca bloquea: cualquier fallo devuelve null.
+ */
+export type TokenCounter = (text: string) => Promise<number | null>;
+
+/**
+ * Factoría del contador exacto: devuelve el callable listo para
+ * las puertas de summarize.ts (espejo de create_token_counter del
+ * bot). Sin reintentos: es una medición auxiliar, no una
+ * generación; si falla, la orquestación estima.
+ */
+export function createTokenCounter(http: HttpClient, apiKey: string): TokenCounter {
+  const url =
+    `https://generativelanguage.googleapis.com/v1beta/models/` +
+    `${DEFAULT_GEMINI_MODEL}:countTokens`;
+  return async (text: string): Promise<number | null> => {
+    try {
+      const resp = await http.postJson(
+        url,
+        { contents: [{ parts: [{ text }] }] },
+        { "x-goog-api-key": apiKey },
+        COUNT_TOKENS_TIMEOUT_MS,
+      );
+      if (resp.status < 200 || resp.status >= 300) {
+        return null;
+      }
+      const data = (await resp.json()) as { totalTokens?: unknown } | null;
+      const total = data?.totalTokens;
+      if (typeof total !== "number" || !Number.isFinite(total) || total < 0) {
+        return null;
+      }
+      return Math.floor(total);
+    } catch {
+      return null;
+    }
+  };
+}
+
 /**
  * Una generación con un prompt ya construido contra un modelo, con los
  * reintentos HTTP de la casa y sin bucle de verificación. La usa la vía

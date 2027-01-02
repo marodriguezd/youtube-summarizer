@@ -429,3 +429,53 @@ def generate_text(
                 continue
             raise RuntimeError(redact_secrets(str(e))) from e
     raise RuntimeError("Gemini no devolvió respuesta válida tras reintentos HTTP")
+
+
+# Contador exacto de tokens (decisión de Miguel, 2 ene 2027): las
+# puertas de la orquestación (disparador de la vía jerárquica y
+# techo de la síntesis) cuentan con la API countTokens del modelo
+# por defecto — conteo exacto, gratis y fuera de la cuota de
+# inferencia — y degradan al estimador de blocks.py si no responde.
+# Contar nunca bloquea: cualquier fallo devuelve None.
+TokenCounter = Callable[[str], int | None]
+
+_COUNT_TOKENS_TIMEOUT_SECONDS = 15
+
+
+def create_token_counter(api_key: str) -> TokenCounter:
+    """
+    Factoría del contador exacto: dada la API key, devuelve el
+    callable (texto) -> tokens | None listo para las puertas de
+    summarize.py (espejo de createTokenCounter del core TS). Sin
+    reintentos: es una medición auxiliar, no una generación; si
+    falla, la orquestación estima, y el error queda en el log.
+    """
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{DEFAULT_GEMINI_MODEL}:countTokens"
+    )
+
+    def count(text: str) -> int | None:
+        try:
+            resp = requests.post(
+                url,
+                json={"contents": [{"parts": [{"text": text}]}]},
+                timeout=_COUNT_TOKENS_TIMEOUT_SECONDS,
+                headers={"x-goog-api-key": api_key},
+            )
+            resp.raise_for_status()
+            total = resp.json().get("totalTokens")
+        except Exception as e:
+            log.warning(
+                f"countTokens no respondió ({redact_secrets(str(e))[:100]}); "
+                "las puertas estiman con el calibrado local"
+            )
+            return None
+        if isinstance(total, bool) or not isinstance(total, int) or total < 0:
+            log.warning(
+                "countTokens devolvió una respuesta sin totalTokens válido; se estima"
+            )
+            return None
+        return total
+
+    return count

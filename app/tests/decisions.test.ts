@@ -322,7 +322,7 @@ describe("TokenPacer compartido entre jueces", () => {
     // la rodaja de la primera.
     expect(sleeps.length).toBe(1);
     const firstBodyChars = JSON.stringify((http.calls[0] as RecordedCall).body).length;
-    const expected = (Math.ceil(firstBodyChars / 4) / 40_000) * 60_000;
+    const expected = (Math.ceil(firstBodyChars / 3.6) / 40_000) * 60_000;
     expect(sleeps[0]).toBeCloseTo(expected);
     expect(sleeps[0] as number).toBeGreaterThan(0);
   });
@@ -347,7 +347,7 @@ describe("robustez ante 429 (la degradación es del cliente compartido)", () => 
     await expect(judge(BLOCK, SUMMARY, 0)).resolves.toBe(true);
     expect(http.calls.length).toBe(2);
     const bodyChars = JSON.stringify((http.calls[0] as RecordedCall).body).length;
-    const slice = (Math.ceil(bodyChars / 4) / 40_000) * 60_000;
+    const slice = (Math.ceil(bodyChars / 3.6) / 40_000) * 60_000;
     // El primer sueño es el backoff (1× rodaja); el segundo, el pacing del reintento.
     expect(sleeps.length).toBe(2);
     expect(sleeps[0]).toBeCloseTo(slice);
@@ -415,7 +415,7 @@ describe("TokenPacer", () => {
     expect(http.calls.length).toBe(2);
     expect(sleeps.length).toBe(1);
     const firstBodyChars = JSON.stringify((http.calls[0] as RecordedCall).body).length;
-    const expected = (Math.ceil(firstBodyChars / 4) / 40_000) * 60_000;
+    const expected = (Math.ceil(firstBodyChars / 3.6) / 40_000) * 60_000;
     expect(sleeps[0]).toBeCloseTo(expected);
     expect(sleeps[0] as number).toBeGreaterThan(0);
   });

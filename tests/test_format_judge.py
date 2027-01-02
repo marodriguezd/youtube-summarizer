@@ -35,8 +35,10 @@ NO_SLEEP = lambda s: None  # noqa: E731
 
 SHORT_TRANSCRIPT = "El presentador describe una receta sencilla paso a paso. " * 30
 SENTENCE = "Uno dos tres cuatro cinco seis siete ocho nueve diez."
-# 4.500 palabras en un solo párrafo: bloques de 2.000/2.000/500.
-LONG_TRANSCRIPT = " ".join([SENTENCE] * 450)
+# 1.200 frases ≈ 18.300 tokens estimados: sobre el techo U1 de
+# 12.000, cruza la vía jerárquica (3 bloques) con la contabilidad
+# por tokens del 2 ene 2027.
+LONG_TRANSCRIPT = " ".join([SENTENCE] * 1200)
 
 
 def _valid_summary(title: str) -> str:

@@ -14,7 +14,12 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
 try:
-    from .blocks import HIERARCHICAL_MIN_WORDS, count_words, split_into_blocks
+    from .blocks import (
+        SINGLE_PASS_MAX_TOKENS,
+        estimate_tokens,
+        group_summaries,
+        split_into_blocks,
+    )
     from .decisions import (
         BLOCK_MAX_OUTPUT_TOKENS,
         DetailedJudge,
@@ -28,6 +33,7 @@ try:
         SUMMARY_TIME_BUDGET_SECONDS,
         GeminiModelUnavailable,
         Pacer,
+        TokenCounter,
         _CallCounter,
         call_gemini,
         generate_text,
@@ -36,7 +42,12 @@ try:
     from .prompt import build_block_prompt
     from .verify import clean_result
 except ImportError:
-    from src.blocks import HIERARCHICAL_MIN_WORDS, count_words, split_into_blocks
+    from src.blocks import (
+        SINGLE_PASS_MAX_TOKENS,
+        estimate_tokens,
+        group_summaries,
+        split_into_blocks,
+    )
     from src.decisions import (
         BLOCK_MAX_OUTPUT_TOKENS,
         DetailedJudge,
@@ -50,6 +61,7 @@ except ImportError:
         SUMMARY_TIME_BUDGET_SECONDS,
         GeminiModelUnavailable,
         Pacer,
+        TokenCounter,
         _CallCounter,
         call_gemini,
         generate_text,
@@ -61,6 +73,32 @@ except ImportError:
 # El logger conserva el nombre histórico «summarizer»: lo fijan los
 # filtros de log y los tests (assertLogs) de todo el subsistema.
 log = logging.getLogger("summarizer")
+
+# Tope de niveles de agrupación de la síntesis (decisión de Miguel,
+# 2 ene 2027): si los resúmenes de un nivel siguen superando el
+# techo U1 tras agruparlos y sintetizarlos este número de veces, se
+# sintetiza con lo que haya; el presupuesto de 600 s manda.
+MAX_SYNTHESIS_LEVELS = 4
+
+
+def _count_or_estimate(token_counter: TokenCounter | None, text: str) -> int:
+    """
+    Tokens de un texto para una puerta de la orquestación: el
+    conteo exacto (countTokens) si hay contador y responde; si no,
+    el estimador calibrado de blocks.py. Contar nunca bloquea: un
+    contador que lanza degrada a estimación y queda en el log.
+    """
+    if token_counter is not None:
+        try:
+            counted = token_counter(text)
+        except Exception as e:
+            log.warning(
+                f"Contador de tokens: error ({redact_secrets(str(e))}); se estima"
+            )
+            counted = None
+        if counted is not None:
+            return counted
+    return estimate_tokens(text)
 
 
 def chunk_message(text: str, max_len: int = 1980) -> list[str]:
@@ -260,9 +298,9 @@ def _judge_formatted_output(
     _verdict_beats; si el reintento no puede juzgarse, el mejor
     disponible es el original juzgado y se anota. La fuente se
     calcula por candidato (source_of): en la vía jerárquica es
-    externa y fija (los resúmenes de bloque); en la corta, el propio
-    resumen canónico pre-formato de cada candidato. El formato en
-    sí es determinista y no se regenera.
+    externa y fija (la fuente real de la síntesis final); en la
+    corta, el propio resumen canónico pre-formato de cada candidato.
+    El formato en sí es determinista y no se regenera.
     """
     stats["judgments"] += 1
     first = format_judge(source_of(summary), format_for_delivery(summary))
@@ -310,35 +348,41 @@ def summarize_transcript(
     *,
     judge: DetailedJudge | None = None,
     format_judge: FormatJudge | None = None,
+    token_counter: TokenCounter | None = None,
     min_interval_seconds: float = _DEFAULT_MIN_INTERVAL_SECONDS,
     concurrency: int = _DEFAULT_CONCURRENCY,
     sleep: Callable[[float], None] = time.sleep,
 ) -> str:
     """
     Punto de entrada del resumen (espejo de summarizeTranscript del
-    core TS). Por debajo de HIERARCHICAL_MIN_WORDS palabras delega
-    intacto en call_gemini (la vía única de siempre); por encima
-    trocea la transcripción con el divisor determinista de blocks.py,
-    resume cada bloque en paralelo con el prompt de bloque y alimenta
-    la síntesis final con los puntos concatenados a través de
-    call_gemini: el prompt v3 resume los resúmenes, con su
-    verificador y su banda sin tocar.
+    core TS). La puerta es el conteo de tokens (decisión de Miguel,
+    2 ene 2027): por debajo de SINGLE_PASS_MAX_TOKENS delega intacto
+    en call_gemini (la vía única de siempre); por encima trocea la
+    transcripción con el divisor determinista de blocks.py, resume
+    cada bloque en paralelo con el prompt de bloque y alimenta la
+    síntesis con los puntos concatenados a través de call_gemini: el
+    prompt v3 resume los resúmenes, con su verificador y su banda
+    sin tocar. Si los puntos concatenados superan el mismo techo, la
+    síntesis sube por niveles: se agrupan (group_summaries), se
+    sintetiza cada grupo y se repite hasta que la entrada quepa —
+    los niveles intermedios no se juzgan, son fontanería.
 
     Con juez (jerarquía completa): los bloques se juzgan contra su
     fuente (suspenso → una regeneración, como en el core TS), el
     resumen de la vía corta se juzga contra la transcripción completa
-    y la síntesis final contra los resúmenes de bloque, estos dos con
-    una regeneración como máximo y entrega del de mejor puntuación.
+    y la síntesis final contra su fuente real (el texto concatenado
+    que la alimentó, sea del nivel que sea), estos dos con una
+    regeneración como máximo y entrega del de mejor puntuación.
     Y con juez de formato (opción A), una etapa final tras el juez de
-    salida juzga la salida ya formateada contra su fuente — los
-    resúmenes de bloque en la jerárquica, el canónico pre-formato de
-    cada candidato en la corta — y un suspenso regenera el resumen
+    salida juzga la salida ya formateada contra su fuente — la
+    fuente de la síntesis en la jerárquica, el canónico pre-formato
+    de cada candidato en la corta — y un suspenso regenera el resumen
     una sola vez, entregando el mejor. Todo resumen que llega a un
     juez ya está en banda: call_gemini solo devuelve resúmenes
     verificados o lanza. Todo el proceso comparte el presupuesto
     global por vídeo.
     """
-    if count_words(transcript) < HIERARCHICAL_MIN_WORDS:
+    if _count_or_estimate(token_counter, transcript) <= SINGLE_PASS_MAX_TOKENS:
         if judge is None and format_judge is None:
             return call_gemini(transcript, video_url, api_key, output_language)
         deadline = time.monotonic() + SUMMARY_TIME_BUDGET_SECONDS
@@ -385,6 +429,7 @@ def summarize_transcript(
         output_language,
         judge=judge,
         format_judge=format_judge,
+        token_counter=token_counter,
         min_interval_seconds=min_interval_seconds,
         concurrency=concurrency,
         sleep=sleep,
@@ -399,6 +444,7 @@ def _summarize_hierarchical(
     *,
     judge: DetailedJudge | None,
     format_judge: FormatJudge | None,
+    token_counter: TokenCounter | None = None,
     min_interval_seconds: float,
     concurrency: int,
     sleep: Callable[[float], None],
@@ -467,23 +513,46 @@ def _summarize_hierarchical(
     with ThreadPoolExecutor(max_workers=min(concurrency, len(blocks))) as pool:
         summaries = list(pool.map(summarize_block, range(len(blocks))))
 
-    joined = "\n\n".join(summaries)
     calls_before_synthesis = counter.calls
 
-    def synthesize() -> str:
-        # Toda generación del resumen final (síntesis y
+    def synthesize_from(source: str) -> str:
+        # Toda generación de síntesis (niveles intermedios, final y
         # regeneraciones de los jueces) pasa por el mismo Pacer de
         # 15 RPM que los bloques: un solo presupuesto de generación
         # por vídeo, como fijó la pieza TS.
         pacer.wait(deadline)
         return call_gemini(
-            joined,
+            source,
             video_url,
             api_key,
             output_language,
             deadline=deadline,
             counter=counter,
         )
+
+    # Recursión de la síntesis con techo U1 (decisión de Miguel,
+    # 2 ene 2027): mientras el texto concatenado del nivel supere
+    # SINGLE_PASS_MAX_TOKENS, se agrupa en grupos bajo el techo y se
+    # sintetiza cada grupo; los resultados forman el nivel siguiente.
+    # Los niveles intermedios no se juzgan: son fontanería. Si el
+    # agrupamiento no puede reducir (un solo grupo) o se agotan los
+    # niveles de seguridad, se sintetiza con lo que haya.
+    level_summaries = summaries
+    joined = "\n\n".join(level_summaries)
+    levels = 0
+    while (
+        levels < MAX_SYNTHESIS_LEVELS
+        and _count_or_estimate(token_counter, joined) > SINGLE_PASS_MAX_TOKENS
+    ):
+        groups = group_summaries(level_summaries)
+        if len(groups) <= 1:
+            break
+        level_summaries = [synthesize_from("\n\n".join(group)) for group in groups]
+        levels += 1
+        joined = "\n\n".join(level_summaries)
+
+    def synthesize() -> str:
+        return synthesize_from(joined)
 
     result = synthesize()
     if judge is not None:
@@ -513,6 +582,7 @@ def _summarize_hierarchical(
         f"judge_retries={counts['judge_retries']} "
         f"synthesis_calls={counter.calls - calls_before_synthesis}"
         f"{format_log} "
+        f"levels={levels} "
         f"total_generation_calls={counter.calls}"
     )
     return result

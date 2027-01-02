@@ -48,8 +48,11 @@ export const MAX_RATE_LIMIT_RETRIES = 2;
 // En Free el cuello del juez es TPM (50.000/min), no RPM: el pacing
 // presupuesta 40.000 TPM (margen del 20 %) y cada llamada consume
 // una rodaja de tiempo proporcional a sus tokens estimados.
+// Caracteres por token del estimador: 3,6, la calibración medida
+// con countTokens el 2 ene 2027 (la misma de blocks.ts; el 4
+// anterior infraestimaba los tokens ~10 %).
 const TPM_BUDGET = 40_000;
-const CHARS_PER_TOKEN = 4;
+const CHARS_PER_TOKEN = 3.6;
 
 const realSleepMs = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
