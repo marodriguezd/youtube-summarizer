@@ -122,12 +122,24 @@ export function Squircle({
     <Tag
       ref={ref as Ref<HTMLElement>}
       className={`relative isolate [&>*:not(svg)]:relative [&>*:not(svg)]:z-[1] ${className ?? ""}`}
+      // El SVG del motor va en la capa -1 (ver su className): dentro
+      // del contexto de apilamiento que crea `isolate`, pinta sobre
+      // el fondo del propio elemento pero DEBAJO de todo el
+      // contenido en flujo. La primera versión lo dejaba en z-0
+      // (capa de posicionados) y tapaba a los hijos que la regla de
+      // arriba no puede levantar: los <svg> (excluidos del selector
+      // para no levantar al propio motor) y los nodos de texto
+      // sueltos — la marca sin glifo, la pastilla de banda sin texto
+      // y las etiquetas de los botones CTA salían invisibles en las
+      // capturas reales del cierre visual (2 ene 2027), aunque el
+      // DOM era correcto. Los tests de render no pintan píxeles y
+      // no lo cazaron; las capturas sí.
       style={style}
       {...rest}
     >
       {w >= 2 && h >= 2 && (
         <svg
-          className="pointer-events-none absolute inset-0 z-0 h-full w-full"
+          className="pointer-events-none absolute inset-0 z-[-1] h-full w-full"
           viewBox={`0 0 ${w} ${h}`}
           width={w}
           height={h}
