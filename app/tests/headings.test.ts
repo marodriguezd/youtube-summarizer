@@ -113,16 +113,27 @@ describe("heading hierarchy — section titles are real h2 headings", () => {
     expect(html).not.toMatch(/<h[13456][\s>]/);
   });
 
-  it("summarize: the latest-summary card title is an h2", () => {
+  it("summarize: the view title and the latest card's video title are h2", () => {
+    // Contrato del rediseño Wonder (2 ene 2027): la cabecera de
+    // vista titula con un h2 en Syne («Pega un enlace y resume») y
+    // en cada tarjeta el título del vídeo es el h2 — la etiqueta de
+    // la tarjeta («Resumen» / «Último resumen») es un kicker, no un
+    // titular. Antes la tarjeta del último era el único h2 de la
+    // vista y lo vestía CardTitle (data-slot="card-title"); las
+    // tarjetas ahora las dibuja el motor Lamé y ese slot ya no
+    // existe en esta vista.
     const html = renderSummarize(entry);
-    expect(count(html, /<h2[\s>]/g)).toBe(1);
-    expect(count(html, /<h2[^>]*data-slot="card-title"/g)).toBe(1);
+    expect(count(html, /<h2[\s>]/g)).toBe(2);
+    expect(html).toMatch(/<h2[^>]*>Pega un enlace y resume<\/h2>/);
+    expect(html).toMatch(/<h2[^>]*>Título del vídeo<\/h2>/);
     expect(html).not.toMatch(/<h[13456][\s>]/);
   });
 
-  it("summarize without latest or result renders no heading", () => {
+  it("summarize without latest or result renders only the view title", () => {
     const html = renderSummarize(null);
-    expect(html).not.toMatch(/<h[1-6][\s>]/);
+    expect(count(html, /<h2[\s>]/g)).toBe(1);
+    expect(html).toMatch(/<h2[^>]*>Pega un enlace y resume<\/h2>/);
+    expect(html).not.toMatch(/<h[13456][\s>]/);
   });
 
   it("CardTitle renders a div by default and the child element with asChild", () => {

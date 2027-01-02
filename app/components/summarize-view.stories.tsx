@@ -79,7 +79,10 @@ export const ConUltimoResumen: Story = {
 };
 
 /** En curso: el transporte nunca responde y el botón queda
- *  deshabilitado (el loader vive en la línea de estado: ver
+ *  deshabilitado. El estado «trabajando» vive en su tarjeta
+ *  monolito dentro de la vista (rediseño Wonder: palabra de estado
+ *  en Syne, stepper de etapas y barra sobre el well); la línea de
+ *  estado de la app conserva su loader en paralelo (ver
  *  Componentes/Línea de estado, «Trabajando»). */
 export const EnCurso: Story = {
   args: { ...deps(settingsGeminiOnly, hangingHttp) },
@@ -112,8 +115,9 @@ export const EnCursoTranscripcionLarga: Story = {
   },
 };
 
-/** Resultado dentro de la banda: Badge por defecto con check y el
- *  conteo 1818 (banda 1780-1980). */
+/** Resultado dentro de la banda: chip de banda menta con check y
+ *  el conteo 1818 (banda 1780-1980); el titular de la tarjeta es
+ *  el título del vídeo (la etiqueta «Resumen» es el kicker). */
 export const ResultadoEnBanda: Story = {
   args: { ...deps(settingsGeminiOnly, summarizeHttp(SUMMARY_IN_BAND)) },
   play: async ({ canvasElement }) => {
@@ -121,7 +125,7 @@ export const ResultadoEnBanda: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole(
       "heading",
-      { name: "Resumen" },
+      { name: /Cómo funciona la memoria RAM/ },
       { timeout: 15000 },
     );
   },
