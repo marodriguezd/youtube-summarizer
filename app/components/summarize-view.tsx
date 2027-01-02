@@ -409,7 +409,7 @@ export function SummarizeView({
           <p className={`m-0 ${KICKER}`}>
             {t("ui.navSummarize", lang).replace(/^[^\p{L}]+/u, "")}
           </p>
-          <h2 className="font-display mt-[3px] text-[21px] leading-tight font-bold">
+          <h2 className="font-display mt-[3px] text-[20px] leading-tight font-bold md:text-[21px]">
             {t("ui.viewSummarizeTitle", lang)}
           </h2>
         </div>
@@ -619,7 +619,7 @@ export function SummarizeView({
                 />
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-[9px] left-[9px] grid size-[30px] place-items-center rounded-[10px] bg-[rgba(10,12,16,0.78)]"
+                  className="absolute bottom-[9px] left-[9px] grid size-[30px] place-items-center rounded-[10px] bg-[rgba(11,14,19,0.72)]"
                 >
                   <svg
                     viewBox="0 0 24 24"

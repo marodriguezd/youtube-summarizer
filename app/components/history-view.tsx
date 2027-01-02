@@ -137,7 +137,7 @@ function ViewHead({
         <div className="text-[9.5px] font-bold tracking-[0.11em] text-primary uppercase">
           {navLabel(lang)}
         </div>
-        <h2 className="font-display mt-[3px] text-[21px] leading-tight font-bold">
+        <h2 className="font-display mt-[3px] text-[20px] leading-tight font-bold md:text-[21px]">
           {t("ui.historyTitle", lang)}
         </h2>
       </div>
@@ -227,7 +227,7 @@ function HistoryItem({
             />
             <span
               aria-hidden="true"
-              className="absolute bottom-[5px] left-[5px] hidden size-5 place-items-center rounded-[6px] bg-[rgba(10,12,16,0.78)] md:grid"
+              className="absolute bottom-[7px] left-[7px] hidden size-5 place-items-center rounded-[6px] bg-[rgba(11,14,19,0.72)] md:grid"
             >
               <svg viewBox="0 0 24 24" width={9} height={9} className="block">
                 <path d="M8 7.4v9.2L15.6 12z" fill="#EDF2E9" />

@@ -18,11 +18,14 @@ export interface SettingsViewDeps {
 }
 
 // La receta de la preview aprobada para las etiquetas de campo:
-// 13 px y peso 600 (la ronda de cierre C3 la alinea; antes mandaba
-// la receta heredada de 16 px). leading-none fija la métrica que la
-// etiqueta tenía con Label a secas: FieldLabel aporta leading-snug
-// de serie.
-const FIELD_LABEL = "text-[13px] leading-none font-semibold";
+// en los marcos de Ajustes son un div con la clase .t-sm de la
+// preview (11 px) y el peso 600 en línea. (La ronda C3 las dejó a
+// 13 px citando una regla label{…} que no existe como tal en la
+// preview: era .stage-label, la etiqueta de la mesa de revisión,
+// fuera de los marcos; el crítico fresco lo cazó y esta ronda lo
+// corrige.) leading-none fija la métrica que la etiqueta tenía
+// con Label a secas: FieldLabel aporta leading-snug de serie.
+const FIELD_LABEL = "text-[11px] leading-none font-semibold";
 
 // El campo desnudo dentro de su pozo: el Input pierde borde, fondo y
 // margen propios (los pone la silueta Lamé que lo envuelve) y conserva

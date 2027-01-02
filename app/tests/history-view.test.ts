@@ -97,7 +97,7 @@ describe("history view — new stack", () => {
     expect(view).toContain("hidden shrink-0 text-xs text-muted-foreground md:block");
     // La insignia de play de las filas vive solo en md+ y el
     // recorte Lamé lo lleva el envoltorio, no la imagen.
-    expect(view).toContain("bg-[rgba(10,12,16,0.78)]");
+    expect(view).toContain("bg-[rgba(11,14,19,0.72)]");
     expect(view).toContain("md:grid");
     const stories = source("components/history-view.stories.tsx");
     // La story del vacío pasa la dep del CTA: el catálogo enseña

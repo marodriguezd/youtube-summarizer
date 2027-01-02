@@ -111,12 +111,12 @@ export function mountPilot(
     headerReact.render(
       <>
         <div className="flex items-center gap-[9px] md:hidden">
-          <BrandMark size={32} />
+          <BrandMark size={34} />
           <div className="min-w-0">
-            <p className="font-display truncate text-[15px] leading-tight font-bold tracking-[-0.025em]">
+            <p className="font-display truncate text-[15.5px] leading-tight font-bold tracking-[-0.025em]">
               {header.title}
             </p>
-            <p className="truncate text-xs text-muted-foreground">
+            <p className="truncate text-[10px] text-muted-foreground">
               {header.hint}
             </p>
           </div>

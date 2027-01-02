@@ -34,11 +34,15 @@ describe("settings view — new stack", () => {
     expect(view).toContain("Squircle");
   });
 
-  it("the field labels wear the preview recipe: 13px, weight 600 (C3)", () => {
-    // La preview aprobada fija label{font-size:13px;font-weight:600};
-    // la ronda de cierre C3 sustituye la receta heredada de 16 px.
+  it("the field labels wear the preview recipe: 11px, weight 600 (C3)", () => {
+    // La preview aprobada pinta las etiquetas de Ajustes como un
+    // div .t-sm (11 px) con font-weight:600 en línea; la regla
+    // label{font-size:13px} que la primera ronda de C3 citaba no
+    // existe en la preview (era .stage-label, de la mesa de
+    // revisión). El crítico fresco lo cazó y la ronda de arreglos
+    // lo deja en el valor verdadero.
     const view = source("components/settings-view.tsx");
-    expect(view).toContain('FIELD_LABEL = "text-[13px] leading-none font-semibold"');
+    expect(view).toContain('FIELD_LABEL = "text-[11px] leading-none font-semibold"');
   });
 
   it("main.ts mounts it and no vanilla settings DOM survives", () => {

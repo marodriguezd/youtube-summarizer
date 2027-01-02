@@ -56,7 +56,7 @@ describe("summarize view — new stack", () => {
     // no existe (la app no guarda la duración de los vídeos).
     expect(view).toContain("hidden w-[168px]");
     expect(view).toContain("md:block");
-    expect(view).toContain("bg-[rgba(10,12,16,0.78)]");
+    expect(view).toContain("bg-[rgba(11,14,19,0.72)]");
   });
 
   it("no vanilla summarize DOM survives in main.ts or index.html, and style.css is gone", () => {
