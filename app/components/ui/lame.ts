@@ -71,6 +71,28 @@ export function lamePath(
   );
 }
 
+/** Hairline neutra de la ficha, por esquema (tokens en tailwind.css). */
+export const HAIRLINE: readonly [string, string, string] = [
+  "var(--hairline-top)",
+  "var(--hairline-mid)",
+  "var(--hairline-bottom)",
+];
+
+/** Hairline de la familia CTA (botones y marca), por esquema. */
+export const HAIRLINE_CTA: readonly [string, string, string] = [
+  "var(--hairline-cta-top)",
+  "var(--hairline-cta-mid)",
+  "var(--hairline-cta-bottom)",
+];
+
+/** La pastilla viajera: degradado y hairline por esquema (ronda 3). */
+export const PILL_FILL = "grad:var(--pill-grad-top)|var(--pill-grad-bottom)";
+export const PILL_HAIRLINE: readonly [string, string, string] = [
+  "var(--pill-hairline-top)",
+  "var(--pill-hairline-mid)",
+  "var(--pill-hairline-bottom)",
+];
+
 /**
  * Un color de parada del trazo: `rgba(r,g,b,a)` se descompone en
  * color + opacidad (SVG no acepta rgba() en stop-color en todos los

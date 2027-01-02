@@ -184,7 +184,11 @@ function applyLanguage(): void {
   // reciben el texto (los diccionarios no se tocan, son datos).
   const plainText = (key: string): string =>
     t(key, lang).replace(/^[^\p{L}]+/u, "");
-  pilot.setHeader(plainText("ui.appTitle"), t("ui.hint", lang));
+  pilot.setHeader(
+    plainText("ui.appTitle"),
+    t("ui.hint", lang),
+    t("ui.bandPill", lang),
+  );
   summarize.setLanguage(lang);
   pilot.setNavLabels(
     {

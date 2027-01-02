@@ -173,8 +173,7 @@ export function Squircle({
                   <stop
                     key={i}
                     offset={s.offset}
-                    stopColor={s.color}
-                    stopOpacity={s.opacity}
+                    style={{ stopColor: s.color, stopOpacity: s.opacity }}
                   />
                 ))}
               </linearGradient>
@@ -191,8 +190,7 @@ export function Squircle({
                   <stop
                     key={i}
                     offset={s.offset}
-                    stopColor={s.color}
-                    stopOpacity={s.opacity}
+                    style={{ stopColor: s.color, stopOpacity: s.opacity }}
                   />
                 ))}
               </linearGradient>
@@ -207,8 +205,12 @@ export function Squircle({
             <path
               d={lamePath(w, h, radius, exponent, strokeWidth / 2)}
               fill="none"
-              stroke={strokeStops ? `url(#sg-${uid})` : singleStroke?.color}
-              strokeOpacity={singleStroke ? singleStroke.opacity : undefined}
+              stroke={strokeStops ? `url(#sg-${uid})` : undefined}
+              style={
+                singleStroke
+                  ? { stroke: singleStroke.color, strokeOpacity: singleStroke.opacity }
+                  : undefined
+              }
               strokeWidth={strokeWidth}
             />
           )}
@@ -263,7 +265,7 @@ export function GlassSquircle({
     >
       <div
         ref={ref}
-        className={`glass-bg-${variant} relative overflow-hidden`}
+        className={`glass-bg-${variant} relative h-full overflow-hidden`}
         style={{
           backdropFilter: "blur(18px) saturate(1.45)",
           WebkitBackdropFilter: "blur(18px) saturate(1.45)",

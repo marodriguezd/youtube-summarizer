@@ -1,12 +1,15 @@
 import type { CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ChartColumn,
+  Check,
   Clapperboard,
   History,
   Settings,
   type LucideIcon,
 } from "lucide-react";
+
+import { BrandMark } from "@/components/brand-mark";
+import { GlassSquircle, Squircle } from "@/components/ui/squircle";
 
 import {
   HistoryView,
@@ -52,20 +55,23 @@ const TABS: { view: TabView; Icon: LucideIcon }[] = [
 // (md:hidden / hidden md:flex) hace que solo una esté expuesta en
 // el árbol de accesibilidad en cada ancho.
 const fleetNavTheme = {
-  "--fleetnav-surface": "color-mix(in srgb, var(--bar) 82%, transparent)",
-  // La superficie del rail NO se inyecta aquí: su cristal es la
-  // receta medida de Mountain y cambia por esquema (tinte con el
-  // primario al 0,08/0,04, opacidad 0,60/0,76), así que vive como
-  // token por esquema en ui/tailwind.css (--fleetnav-rail-surface),
-  // junto a --glass-border-* y --glass-noise-image.
+  // La cápsula móvil toma el tinte plano del asiento de cabecera de
+  // Zen (el degradado completo del asiento nav vive en el rail, que
+  // sí es composición propia): es el color de la familia g-nav sin
+  // fingir un degradado que background-color no puede pintar.
+  "--fleetnav-surface": "var(--glass-header)",
   "--fleetnav-border": "var(--border)",
-  "--fleetnav-selected-bg": "var(--accent)",
+  // El fondo del activo es solo la base: la pastilla Lamé de la
+  // cápsula la pinta la CSS de la app sobre el botón activo
+  // (ui/tailwind.css, regla de aria-current) con el degradado
+  // --pill-gradient y su silueta; --cta es su tono de reserva.
+  "--fleetnav-selected-bg": "var(--cta)",
   "--fleetnav-selected-fg": "var(--accent-foreground)",
   "--fleetnav-fg": "var(--muted-foreground)",
 } as CSSProperties;
 
 export interface PilotHandle {
-  setHeader(title: string, hint: string): void;
+  setHeader(title: string, hint: string, bandLabel: string): void;
   setNavLabels(labels: Record<TabView, string>, ariaLabel: string): void;
 }
 
@@ -74,7 +80,7 @@ export function mountPilot(
   navRoot: HTMLElement,
   onNavigate: (view: TabView) => void,
 ): PilotHandle {
-  let header = { title: "", hint: "" };
+  let header = { title: "", hint: "", bandLabel: "" };
   let nav: {
     view: TabView;
     labels: Record<TabView, string>;
@@ -87,26 +93,44 @@ export function mountPilot(
   const headerReact = createRoot(headerRoot);
   const navReact = createRoot(navRoot);
 
+  // La cabecera es el asiento de cristal g-header (rediseño Wonder):
+  // una losa Lamé flotante con la marca, el título en Syne, el hint
+  // y la pastilla de la banda verificada. Con la hoja modal abierta
+  // cede el cristal y pasa a monolito (regla de cesión en
+  // ui/tailwind.css, vía body[data-sheet-open]).
   const renderHeader = (): void => {
     headerReact.render(
-      <>
-        <h1
-          id="app-title"
-          className="mx-auto flex max-w-[44rem] items-center gap-2 text-[1.4rem]"
-        >
-          <ChartColumn
-            className="size-6 shrink-0 text-primary"
-            aria-hidden="true"
-          />
-          {header.title}
-        </h1>
-        <p
-          id="app-hint"
-          className="mx-auto mt-1 max-w-[44rem] text-[0.9rem] text-muted-foreground"
-        >
-          {header.hint}
-        </p>
-      </>,
+      <GlassSquircle variant="header" className="app-header">
+        <div className="flex items-center gap-[10px] px-4 py-[10px]">
+          <BrandMark size={32} />
+          <div className="min-w-0">
+            <h1
+              id="app-title"
+              className="font-display text-[15px] leading-tight font-bold tracking-[-0.025em]"
+            >
+              {header.title}
+            </h1>
+            <p
+              id="app-hint"
+              className="truncate text-xs text-muted-foreground"
+            >
+              {header.hint}
+            </p>
+          </div>
+          <div className="flex-1" />
+          <Squircle
+            as="span"
+            radius={10}
+            exponent={3.6}
+            fill="var(--accent)"
+            stroke="var(--hairline-primary)"
+            className="inline-flex items-center gap-[5px] px-[10px] py-[5px] text-[10px] font-bold whitespace-nowrap text-accent-foreground"
+          >
+            <Check size={11} aria-hidden="true" />
+            {header.bandLabel}
+          </Squircle>
+        </div>
+      </GlassSquircle>,
     );
   };
   const renderNav = (): void => {
@@ -143,8 +167,8 @@ export function mountPilot(
   renderHeader();
   renderNav();
   return {
-    setHeader(title: string, hint: string): void {
-      header = { title, hint };
+    setHeader(title: string, hint: string, bandLabel: string): void {
+      header = { title, hint, bandLabel };
       renderHeader();
     },
     setNavLabels(labels: Record<TabView, string>, ariaLabel: string): void {

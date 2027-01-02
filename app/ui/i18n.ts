@@ -10,6 +10,7 @@ export const DEFAULT_UI_LANGUAGE = "es";
 
 const ES: Readonly<Record<string, string>> = {
   "ui.appTitle": "📊 YouTube Summarizer",
+  "ui.bandPill": "Banda 1780–1980",
   "ui.hint":
     "Pega un enlace de YouTube y obtén el mismo resumen verificado del bot (banda de 1780-1980 caracteres, listo para Discord).",
   "ui.urlLabel": "URL de YouTube",
@@ -66,6 +67,7 @@ const ES: Readonly<Record<string, string>> = {
 
 const EN: Readonly<Record<string, string>> = {
   "ui.appTitle": "📊 YouTube Summarizer",
+  "ui.bandPill": "Band 1780–1980",
   "ui.hint":
     "Paste a YouTube link and get the same verified summary as the bot (1780-1980 character band, ready for Discord).",
   "ui.urlLabel": "YouTube URL",
@@ -122,6 +124,7 @@ const EN: Readonly<Record<string, string>> = {
 
 const DE: Readonly<Record<string, string>> = {
   "ui.appTitle": "📊 YouTube Summarizer",
+  "ui.bandPill": "Band 1780–1980",
   "ui.hint":
     "Füge einen YouTube-Link ein und erhalte die gleiche verifizierte Zusammenfassung wie vom Bot (Band 1780-1980 Zeichen, bereit für Discord).",
   "ui.urlLabel": "YouTube-URL",
@@ -178,6 +181,7 @@ const DE: Readonly<Record<string, string>> = {
 
 const FR: Readonly<Record<string, string>> = {
   "ui.appTitle": "📊 YouTube Summarizer",
+  "ui.bandPill": "Plage 1780–1980",
   "ui.hint":
     "Colle un lien YouTube et obtiens le même résumé vérifié que le bot (plage de 1780 à 1980 caractères, prêt pour Discord).",
   "ui.urlLabel": "URL YouTube",
@@ -234,6 +238,7 @@ const FR: Readonly<Record<string, string>> = {
 
 const IT: Readonly<Record<string, string>> = {
   "ui.appTitle": "📊 YouTube Summarizer",
+  "ui.bandPill": "Fascia 1780–1980",
   "ui.hint":
     "Incolla un link di YouTube e ottieni lo stesso riassunto verificato del bot (intervallo 1780-1980 caratteri, pronto per Discord).",
   "ui.urlLabel": "URL di YouTube",
@@ -290,6 +295,7 @@ const IT: Readonly<Record<string, string>> = {
 
 const ZH: Readonly<Record<string, string>> = {
   "ui.appTitle": "📊 YouTube Summarizer",
+  "ui.bandPill": "区间 1780–1980",
   "ui.hint":
     "粘贴一个 YouTube 链接,即可获得与机器人相同的已验证摘要(1780-1980 字符区间,可直接用于 Discord)。",
   "ui.urlLabel": "YouTube URL",

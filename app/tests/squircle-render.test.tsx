@@ -89,7 +89,7 @@ describe("Squircle", () => {
     expect(fillPath?.getAttribute("fill")).toContain("url(#fg-");
     expect(fillPath?.getAttribute("filter")).toContain("url(#sf-");
     const stops = Array.from(el.querySelectorAll("linearGradient stop"));
-    expect(stops.map((s) => s.getAttribute("stop-opacity"))).toEqual([
+    expect(stops.map((s) => (s as SVGStopElement).style.stopOpacity)).toEqual([
       "0.94",
       "0.98",
     ]);
@@ -100,8 +100,8 @@ describe("Squircle", () => {
       <Squircle radius={10} exponent={3.6} fill="#1A332C" stroke="rgba(133,215,174,0.36)" />,
     );
     const [, strokePath] = paths(el);
-    expect(strokePath?.getAttribute("stroke")).toBe("rgb(133,215,174)");
-    expect(strokePath?.getAttribute("stroke-opacity")).toBe("0.36");
+    expect(strokePath?.style.stroke).toBe("rgb(133,215,174)");
+    expect(strokePath?.style.strokeOpacity).toBe("0.36");
     expect(el.querySelectorAll("linearGradient").length).toBe(0);
   });
 
