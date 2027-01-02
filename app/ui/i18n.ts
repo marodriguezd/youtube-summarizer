@@ -32,6 +32,7 @@ const ES: Readonly<Record<string, string>> = {
   "ui.historyCount": "{count} guardados",
   "ui.historyEmptyHint":
     "Cuando resumas un vídeo, su resumen verificado se guardará aquí para copiarlo cuando quieras: Discord, WhatsApp o Telegram.",
+  "ui.historyEmptyCta": "Resumir mi primer vídeo",
   "ui.historyClear": "Vaciar historial",
   "ui.historyClearConfirm": "¿Borrar todo el historial de resúmenes?",
   "ui.cancel": "Cancelar",
@@ -93,6 +94,7 @@ const EN: Readonly<Record<string, string>> = {
   "ui.historyCount": "{count} saved",
   "ui.historyEmptyHint":
     "When you summarize a video, its verified summary will be saved here so you can copy it whenever you like: Discord, WhatsApp or Telegram.",
+  "ui.historyEmptyCta": "Summarize my first video",
   "ui.historyClear": "Clear history",
   "ui.historyClearConfirm": "Delete the whole summary history?",
   "ui.cancel": "Cancel",
@@ -154,6 +156,7 @@ const DE: Readonly<Record<string, string>> = {
   "ui.historyCount": "{count} gespeichert",
   "ui.historyEmptyHint":
     "Wenn du ein Video zusammenfasst, wird seine geprüfte Zusammenfassung hier gespeichert, damit du sie jederzeit kopieren kannst: Discord, WhatsApp oder Telegram.",
+  "ui.historyEmptyCta": "Mein erstes Video zusammenfassen",
   "ui.historyClear": "Verlauf leeren",
   "ui.historyClearConfirm": "Den gesamten Verlauf der Zusammenfassungen löschen?",
   "ui.cancel": "Abbrechen",
@@ -215,6 +218,7 @@ const FR: Readonly<Record<string, string>> = {
   "ui.historyCount": "{count} enregistrés",
   "ui.historyEmptyHint":
     "Lorsque vous résumerez une vidéo, son résumé vérifié sera enregistré ici pour que vous puissiez le copier quand vous voudrez : Discord, WhatsApp ou Telegram.",
+  "ui.historyEmptyCta": "Résumer ma première vidéo",
   "ui.historyClear": "Vider l'historique",
   "ui.historyClearConfirm": "Supprimer tout l'historique des résumés ?",
   "ui.cancel": "Annuler",
@@ -276,6 +280,7 @@ const IT: Readonly<Record<string, string>> = {
   "ui.historyCount": "{count} salvati",
   "ui.historyEmptyHint":
     "Quando riepiloghi un video, il suo riepilogo verificato viene salvato qui per poterlo copiare quando vuoi: Discord, WhatsApp o Telegram.",
+  "ui.historyEmptyCta": "Riassumi il mio primo video",
   "ui.historyClear": "Svuota cronologia",
   "ui.historyClearConfirm": "Eliminare tutta la cronologia dei riepiloghi?",
   "ui.cancel": "Annulla",
@@ -337,6 +342,7 @@ const ZH: Readonly<Record<string, string>> = {
   "ui.historyCount": "已保存 {count} 条",
   "ui.historyEmptyHint":
     "当你总结某个视频时，经核验的摘要会保存在这里，方便你随时复制到 Discord、WhatsApp 或 Telegram。",
+  "ui.historyEmptyCta": "总结我的第一个视频",
   "ui.historyClear": "清空历史",
   "ui.historyClearConfirm": "删除全部摘要历史？",
   "ui.cancel": "取消",

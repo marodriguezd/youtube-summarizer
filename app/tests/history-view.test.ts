@@ -45,6 +45,26 @@ describe("history view — new stack", () => {
     expect(view).toContain("document.body.dataset.sheetOpen");
   });
 
+  it("the critic's fix round: tonal steps, mint counter and the empty CTA", () => {
+    const view = source("components/history-view.tsx");
+    // HIGH-1: la fila es monolito r16·n3.8 y el chip de caracteres
+    // sube a elevada-2; el detalle rehunde el texto en el well.
+    expect(view).toContain('fill="var(--card)"');
+    expect(view).toContain("exponent={3.8}");
+    expect(view).toContain('fill="var(--well)"');
+    // MEDIUM-1: el contador vive en la familia menta, sin icono.
+    expect(view).toContain('fill="var(--mint-container)"');
+    expect(view).toContain("HAIRLINE_MINT");
+    expect(view).toContain("text-on-mint-container");
+    // MEDIUM-2/4: tono CTA en ZButton y el CTA del vacío, que solo
+    // se pinta si la dep de navegación llega.
+    expect(view).toContain('tone === "cta"');
+    expect(view).toContain("onEmptyCta");
+    expect(view).toContain('t("ui.historyEmptyCta"');
+    const main = source("ui/main.ts");
+    expect(main).toContain("onEmptyCta");
+  });
+
   it("main.ts mounts it and no vanilla history DOM survives", () => {
     const main = source("ui/main.ts");
     expect(main).toContain("mountHistory");

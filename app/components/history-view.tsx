@@ -21,7 +21,13 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { HAIRLINE, HAIRLINE_ERROR, lamePath } from "@/components/ui/lame";
+import {
+  HAIRLINE,
+  HAIRLINE_CTA,
+  HAIRLINE_ERROR,
+  HAIRLINE_MINT,
+  lamePath,
+} from "@/components/ui/lame";
 import { GlassSquircle, Squircle } from "@/components/ui/squircle";
 import { SummaryText } from "@/components/summary-text";
 import type { HistoryEntry } from "@/ui/history";
@@ -41,6 +47,8 @@ export interface HistoryViewDeps {
   /** El feedback de copiado vive en la línea de estado de Resumir, como en la interfaz vanilla. */
   notifyStatus(text: string): void;
   onHaptic(): void;
+  /** CTA del vacío («Resumir mi primer vídeo»): navega a Resumir; si la dep no llega, el botón no se pinta. */
+  onEmptyCta?: () => void;
 }
 
 /** Primera línea del resumen sin markdown: el título de la entrada, como en el historial vanilla. */
@@ -54,14 +62,16 @@ function navLabel(lang: string): string {
   return t("ui.navHistory", lang).replace(/^[^\p{L}]+/u, "");
 }
 
-type ZTone = "ghost" | "muted" | "coral";
+type ZTone = "ghost" | "muted" | "soft" | "cta" | "coral";
 
 /**
- * El botón z-btn de la gramática: silueta Lamé r13·n3.7 dibujada por
- * el motor, hairline en degradado y tres tonos — fantasma (sin
- * relleno), monolito elevada-2 y coral tonal destructivo. El
- * contenido va en un único span que el propio Squircle eleva sobre
- * la silueta (su selector de hijos no alcanza a los <svg> sueltos).
+ * El botón z-btn de la gramática: silueta Lamé r12·n3.7 dibujada por
+ * el motor (el z-btn sm de la preview), hairline en degradado y los
+ * tonos de la ficha — fantasma (sin relleno), monolito elevada-2
+ * (texto pleno o atenuado «soft», el de las conversiones), CTA
+ * afirmativo profundo y coral tonal destructivo. El contenido va en
+ * un único span que el propio Squircle eleva sobre la silueta (su
+ * selector de hijos no alcanza a los <svg> sueltos).
  */
 function ZButton({
   tone = "muted",
@@ -76,23 +86,33 @@ function ZButton({
     <Squircle
       as="button"
       type="button"
-      radius={13}
+      radius={12}
       exponent={3.7}
       fill={
         tone === "ghost"
           ? "none"
           : tone === "coral"
             ? "var(--error-container)"
-            : "var(--muted)"
+            : tone === "cta"
+              ? "var(--cta)"
+              : "var(--muted)"
       }
-      stroke={tone === "coral" ? HAIRLINE_ERROR : HAIRLINE}
+      stroke={
+        tone === "coral"
+          ? HAIRLINE_ERROR
+          : tone === "cta"
+            ? HAIRLINE_CTA
+            : HAIRLINE
+      }
       onClick={onClick}
       className={`inline-flex items-center justify-center px-[13px] py-[7px] text-xs font-semibold ${
         tone === "coral"
           ? "text-on-error-container"
-          : tone === "ghost"
-            ? "text-subtle-foreground"
-            : "text-foreground"
+          : tone === "cta"
+            ? "text-cta-foreground"
+            : tone === "ghost" || tone === "soft"
+              ? "text-subtle-foreground"
+              : "text-foreground"
       }`}
     >
       <span className="inline-flex items-center gap-1.5">{children}</span>
@@ -100,7 +120,7 @@ function ZButton({
   );
 }
 
-/** Cabecera de vista: kicker atenuado + titular Syne + chip contador. */
+/** Cabecera de vista: kicker en el primario + titular Syne + chip contador menta. */
 function ViewHead({
   lang,
   count,
@@ -111,10 +131,10 @@ function ViewHead({
   return (
     <div className="flex items-end justify-between gap-2">
       <div>
-        <div className="text-[9.5px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+        <div className="text-[9.5px] font-bold tracking-[0.11em] text-primary uppercase">
           {navLabel(lang)}
         </div>
-        <h2 className="font-display mt-[3px] text-[19px] leading-tight font-bold">
+        <h2 className="font-display mt-[3px] text-[21px] leading-tight font-bold">
           {t("ui.historyTitle", lang)}
         </h2>
       </div>
@@ -122,15 +142,12 @@ function ViewHead({
         as="span"
         radius={10}
         exponent={3.6}
-        fill="var(--accent)"
-        stroke={HAIRLINE}
-        className="inline-flex shrink-0 items-center px-2.5 py-1 text-[11px] font-semibold text-accent-foreground"
+        fill="var(--mint-container)"
+        stroke={HAIRLINE_MINT}
+        className="inline-flex shrink-0 items-center px-2.5 py-1 text-[11px] font-semibold text-on-mint-container"
       >
-        <span className="inline-flex items-center gap-1.5">
-          <History className="relative size-3.5" aria-hidden="true" />
-          <span className="tabular-nums">
-            {t("ui.historyCount", lang, { count })}
-          </span>
+        <span className="tabular-nums">
+          {t("ui.historyCount", lang, { count })}
         </span>
       </Squircle>
     </div>
@@ -150,17 +167,17 @@ function HistoryItem({
   return (
     <li>
       {/* La entrada es UN control (abre el detalle) y su superficie la
-          dibuja el motor: fila en el escalón elevada-2 (--muted),
-          r16·n3.7 con hairline neutra, y la miniatura recortada con
-          el camino Lamé de su caja fija (86×54, r10). El chip de
-          caracteres baja al escalón tarjeta (--card), como manda la
+          dibuja el motor: fila monolito (--card), r16·n3.8 con
+          hairline neutra, y la miniatura recortada con el camino
+          Lamé de su caja fija (86×54, r10). El chip de caracteres
+          sube al escalón elevada-2 (--muted), como manda la
           jerarquía tonal de la ficha. */}
       <Squircle
         as="button"
         type="button"
         radius={16}
-        exponent={3.7}
-        fill="var(--muted)"
+        exponent={3.8}
+        fill="var(--card)"
         stroke={HAIRLINE}
         onClick={onOpen}
         className="flex w-full items-center gap-3 px-[13px] py-[11px] text-left"
@@ -188,7 +205,7 @@ function HistoryItem({
               as="span"
               radius={8}
               exponent={3.5}
-              fill="var(--card)"
+              fill="var(--muted)"
               title={t("ui.charCountTitle", lang)}
               className="inline-flex px-2 py-[3px] text-[11px] text-subtle-foreground"
             >
@@ -212,6 +229,7 @@ export function HistoryView({
   onClear,
   notifyStatus,
   onHaptic,
+  onEmptyCta,
 }: {
   lang: string;
   entries: HistoryEntry[];
@@ -258,7 +276,7 @@ export function HistoryView({
     return (
       <div className="flex flex-col gap-3">
         <div>
-          <div className="text-[9.5px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+          <div className="text-[9.5px] font-bold tracking-[0.11em] text-primary uppercase">
             {navLabel(lang)}
           </div>
           <h2 className="font-display mt-[3px] text-[19px] leading-snug font-bold">
@@ -280,6 +298,7 @@ export function HistoryView({
             {t("ui.back", lang)}
           </ZButton>
           <ZButton
+            tone="cta"
             onClick={() => {
               onHaptic();
               void copyText(open.summary, "ui.copied");
@@ -289,6 +308,7 @@ export function HistoryView({
             {t("ui.copy", lang)}
           </ZButton>
           <ZButton
+            tone="soft"
             onClick={() => {
               onHaptic();
               void copyText(toWhatsAppFormat(open.summary), "ui.copiedWhatsApp");
@@ -301,6 +321,7 @@ export function HistoryView({
             {t("ui.copyWhatsApp", lang)}
           </ZButton>
           <ZButton
+            tone="soft"
             onClick={() => {
               onHaptic();
               void copyText(toTelegramFormat(open.summary), "ui.copiedTelegram");
@@ -322,10 +343,12 @@ export function HistoryView({
             {t("ui.historyDelete", lang)}
           </ZButton>
         </div>
+        {/* El bloque de lectura se rehunde en el well (r16·n3.8),
+            como los campos: cambio nº 7 de la ficha. */}
         <Squircle
-          radius={18}
+          radius={16}
           exponent={3.8}
-          fill="var(--card)"
+          fill="var(--well)"
           stroke={HAIRLINE}
           className="p-4"
         >
@@ -352,11 +375,12 @@ export function HistoryView({
             as="span"
             radius={14}
             exponent={3.7}
-            fill="var(--accent)"
+            fill="var(--popover)"
+            stroke={HAIRLINE}
             className="grid size-[52px] place-items-center"
           >
             <History
-              className="relative size-6 text-accent-foreground"
+              className="relative size-6 text-muted-foreground"
               aria-hidden="true"
             />
           </Squircle>
@@ -366,6 +390,17 @@ export function HistoryView({
           <p className="m-0 max-w-[46ch] text-sm leading-relaxed text-muted-foreground">
             {t("ui.historyEmptyHint", lang)}
           </p>
+          {onEmptyCta && (
+            <ZButton
+              tone="cta"
+              onClick={() => {
+                onHaptic();
+                onEmptyCta();
+              }}
+            >
+              {t("ui.historyEmptyCta", lang)}
+            </ZButton>
+          )}
         </Squircle>
       ) : (
         <>
@@ -399,7 +434,7 @@ export function HistoryView({
                       `absolute` propio, como cazó el crítico de R3). */}
                   <span aria-hidden="true" className="absolute inset-0">
                     <Squircle
-                      radius={13}
+                      radius={12}
                       exponent={3.7}
                       fill="none"
                       stroke={HAIRLINE}

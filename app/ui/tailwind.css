@@ -136,6 +136,9 @@
     --hairline-error-top: rgb(178 53 46 / 0.36);
     --hairline-error-mid: rgb(178 53 46 / 0.14);
     --hairline-error-bottom: rgb(178 53 46 / 0.14);
+    --hairline-mint-top: rgb(21 107 87 / 0.3);
+    --hairline-mint-mid: rgb(21 107 87 / 0.12);
+    --hairline-mint-bottom: rgb(21 107 87 / 0.12);
     --hairline-primary: rgb(38 89 60 / 0.3);
     --pill-gradient: linear-gradient(180deg, rgb(220 240 227) 0%, rgb(206 232 216) 100%);
     --pill-grad-top: rgb(220 240 227 / 1);
@@ -203,6 +206,9 @@
         --hairline-error-top: rgb(240 122 112 / 0.4);
         --hairline-error-mid: rgb(240 122 112 / 0.16);
         --hairline-error-bottom: rgb(240 122 112 / 0.16);
+        --hairline-mint-top: rgb(133 215 174 / 0.36);
+        --hairline-mint-mid: rgb(133 215 174 / 0.14);
+        --hairline-mint-bottom: rgb(133 215 174 / 0.14);
         --hairline-primary: rgb(165 212 139 / 0.34);
         --pill-gradient: linear-gradient(180deg, rgb(44 86 66 / 0.94) 0%, rgb(34 68 52 / 0.98) 100%);
         --pill-grad-top: rgb(44 86 66 / 0.94);

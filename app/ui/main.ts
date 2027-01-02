@@ -141,6 +141,10 @@ const history: HistoryHandle = mountHistory(
     onHaptic: () => {
       void tapHaptic();
     },
+    // El CTA del vacío del Historial navega a Resumir.
+    onEmptyCta: () => {
+      showView("summarize");
+    },
   },
 );
 // --- Barra flotante: el módulo canónico FleetNavBar
