@@ -78,6 +78,20 @@ export const HAIRLINE: readonly [string, string, string] = [
   "var(--hairline-bottom)",
 ];
 
+/** Hairline de la familia coral (destructivos tonales), por esquema. */
+export const HAIRLINE_ERROR: readonly [string, string, string] = [
+  "var(--hairline-error-top)",
+  "var(--hairline-error-mid)",
+  "var(--hairline-error-bottom)",
+];
+
+/** Hairline de la familia menta (chips sobre el contenedor menta). */
+export const HAIRLINE_MINT: readonly [string, string, string] = [
+  "var(--hairline-mint-top)",
+  "var(--hairline-mint-mid)",
+  "var(--hairline-mint-bottom)",
+];
+
 /** Hairline de la familia CTA (botones y marca), por esquema. */
 export const HAIRLINE_CTA: readonly [string, string, string] = [
   "var(--hairline-cta-top)",
