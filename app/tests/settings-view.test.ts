@@ -15,6 +15,8 @@ describe("settings view — new stack", () => {
   it("the view speaks the frozen i18n texts and hosts the house language menu", () => {
     const view = source("components/settings-view.tsx");
     for (const key of [
+      "ui.navSettings",
+      "ui.settingsTitle",
       "ui.settingsGroupCredentials",
       "ui.settingsGroupPreferences",
       "ui.ngEmail",
@@ -27,7 +29,9 @@ describe("settings view — new stack", () => {
       expect(view, `settings-view.tsx: ${key}`).toContain(`t("${key}"`);
     }
     expect(view).toContain("LanguageMenu");
-    expect(view).toContain("Card");
+    // Rediseño Wonder (R6): las tarjetas son monolitos Lamé del
+    // motor (Squircle), ya no el primitivo Card.
+    expect(view).toContain("Squircle");
   });
 
   it("main.ts mounts it and no vanilla settings DOM survives", () => {
