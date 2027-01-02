@@ -32,6 +32,7 @@ import {
   splitIntoBlocks,
 } from "./blocks";
 import {
+  GENERATION_MAX_OUTPUT_TOKENS,
   GeminiModelUnavailable,
   callGemini,
   generateText,
@@ -43,8 +44,13 @@ import { buildBlockPrompt } from "./prompt";
 import { cleanResult } from "./verify";
 import { toWhatsAppFormat } from "./whatsapp";
 
-/** Tope de salida de cada resumen de bloque: puntos clave acotados. */
-export const BLOCK_MAX_OUTPUT_TOKENS = 1024;
+/**
+ * Tope de salida de cada resumen de bloque: es el tope de generación
+ * compartido (GENERATION_MAX_OUTPUT_TOKENS, 8192); la salida visible
+ * la sigue acotando el formato de extracción (12 puntos × 240
+ * caracteres) y el margen extra es sitio para el pensamiento MEDIUM.
+ */
+export const BLOCK_MAX_OUTPUT_TOKENS = GENERATION_MAX_OUTPUT_TOKENS;
 
 const GENERATION_RPM = 15;
 const DEFAULT_MIN_INTERVAL_MS = 60_000 / GENERATION_RPM;

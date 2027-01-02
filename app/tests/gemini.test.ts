@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { HttpClient, HttpResponse } from "../core/http";
-import { MAX_SUMMARY_ATTEMPTS, callGemini, modelsToTry } from "../core/gemini";
+import {
+  GENERATION_MAX_OUTPUT_TOKENS,
+  MAX_SUMMARY_ATTEMPTS,
+  THINKING_LEVEL,
+  callGemini,
+  generateText,
+  modelsToTry,
+} from "../core/gemini";
 import { cleanResult } from "../core/verify";
 
 interface VerifyCase {
@@ -202,5 +209,46 @@ describe("callGemini (port of TestGeminiAutoRetryEngine)", () => {
       "gemini-flash-lite-latest",
       "gemini-3.1-flash-lite",
     ]);
+  });
+});
+
+describe("generation payload (decisión de Miguel, 2 ene 2027)", () => {
+  const expectedConfig = {
+    temperature: 0.2,
+    maxOutputTokens: 8192,
+    thinkingConfig: { thinkingLevel: "medium" },
+  };
+
+  it("las constantes fijan el nivel MEDIUM y el tope 8192", () => {
+    expect(THINKING_LEVEL).toBe("medium");
+    expect(GENERATION_MAX_OUTPUT_TOKENS).toBe(8192);
+  });
+
+  it("callGemini envía thinking medium y tope 8192", async () => {
+    const http = new FakeHttp([geminiResponse(validSummary)]);
+    await callGemini(http, "Transcript text...", VIDEO_URL, "fake_key", {
+      sleep: noSleep,
+    });
+    const body = http.calls[0]?.body as { generationConfig: unknown };
+    expect(body.generationConfig).toEqual(expectedConfig);
+  });
+
+  it("generateText usa el tope compartido por defecto y respeta el explícito", async () => {
+    const http = new FakeHttp([geminiResponse("- Punto clave."), geminiResponse("- Otro.")]);
+    const out = await generateText(http, "modelo-x", "prompt", "fake_key", {
+      sleep: noSleep,
+    });
+    await generateText(http, "modelo-x", "prompt", "fake_key", {
+      sleep: noSleep,
+      maxOutputTokens: 1234,
+    });
+    expect(out).toBe("- Punto clave.");
+    const first = http.calls[0]?.body as { generationConfig: unknown };
+    expect(first.generationConfig).toEqual(expectedConfig);
+    const second = http.calls[1]?.body as {
+      generationConfig: { maxOutputTokens: number; thinkingConfig: unknown };
+    };
+    expect(second.generationConfig.maxOutputTokens).toBe(1234);
+    expect(second.generationConfig.thinkingConfig).toEqual({ thinkingLevel: "medium" });
   });
 });

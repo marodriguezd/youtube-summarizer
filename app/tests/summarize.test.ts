@@ -4,8 +4,13 @@ import type { HttpClient, HttpResponse } from "../core/http";
 import { BLOCK_PROMPT, buildBlockPrompt } from "../core/prompt";
 import { DECISIONS_URL, createFormatJudge, createOutputJudge } from "../core/decisions";
 import { toWhatsAppFormat } from "../core/whatsapp";
-import { createTokenCounter } from "../core/gemini";
 import {
+  GENERATION_MAX_OUTPUT_TOKENS,
+  THINKING_LEVEL,
+  createTokenCounter,
+} from "../core/gemini";
+import {
+  BLOCK_MAX_OUTPUT_TOKENS,
   Pacer,
   summarizeTranscript,
   verdictBeats,
@@ -150,6 +155,23 @@ describe("summarizeTranscript: vía jerárquica sobre el umbral", () => {
       "hierarchical_summary blocks=3 block_generations=3 judge_retries=0 " +
         "synthesis_calls=1 levels=0 total_generation_calls=4",
     );
+  });
+
+  it("bloques y síntesis comparten el payload: thinking medium y tope 8192", async () => {
+    const http = new FakeHttp(contentHandler);
+    await summarizeTranscript(http, longTranscript, VIDEO_URL, "fake_key", {
+      sleep: noSleep,
+    });
+    expect(BLOCK_MAX_OUTPUT_TOKENS).toBe(GENERATION_MAX_OUTPUT_TOKENS);
+    expect(http.calls.length).toBe(4);
+    for (const call of http.calls) {
+      const body = call.body as { generationConfig: unknown };
+      expect(body.generationConfig).toEqual({
+        temperature: 0.2,
+        maxOutputTokens: BLOCK_MAX_OUTPUT_TOKENS,
+        thinkingConfig: { thinkingLevel: THINKING_LEVEL },
+      });
+    }
   });
 
   it("un 429 en un bloque se absorbe con el backoff HTTP y la vía termina", async () => {

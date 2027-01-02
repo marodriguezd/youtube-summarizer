@@ -14,6 +14,24 @@ export const FALLBACK_MODELS: readonly string[] = [
 ];
 export const MAX_SUMMARY_ATTEMPTS = 10;
 
+/**
+ * Nivel de pensamiento y tope de salida de las llamadas de resumen
+ * (decisión de Miguel, 2 ene 2027, a partir del experimento de
+ * niveles de pensamiento de ese día): el modelo corre por defecto
+ * en MINIMAL y con el tope histórico de 2048 el nivel MEDIUM
+ * truncaba siempre — el pensamiento consume ~1.960 tokens y el
+ * resumen salía a ~300 caracteres —; con MEDIUM y tope 8192 aprobó
+ * 3/3 y 3/3 en los materiales de 3,9K y 8K tokens con las mejores
+ * coberturas del experimento, y HIGH salió peor. El tope es único y
+ * compartido por la llamada final y la de bloque: en la de bloque
+ * la salida visible la sigue tapando el formato de extracción (12
+ * puntos × 240 caracteres) y el margen extra es sitio para el
+ * pensamiento. La latencia ×5–7 por llamada queda asumida por la
+ * misma decisión.
+ */
+export const THINKING_LEVEL = "medium";
+export const GENERATION_MAX_OUTPUT_TOKENS = 8192;
+
 export function modelsToTry(primary: string = DEFAULT_GEMINI_MODEL): string[] {
   return [...new Set([primary, ...FALLBACK_MODELS])];
 }
@@ -151,7 +169,11 @@ export async function generateText(
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   const payload = {
     contents: [{ parts: [{ text: promptText }] }],
-    generationConfig: { temperature: 0.2, maxOutputTokens: options.maxOutputTokens ?? 2048 },
+    generationConfig: {
+      temperature: 0.2,
+      maxOutputTokens: options.maxOutputTokens ?? GENERATION_MAX_OUTPUT_TOKENS,
+      thinkingConfig: { thinkingLevel: THINKING_LEVEL },
+    },
   };
   return requestWithRetries(http, url, payload, apiKey, model, "", sleep, log);
 }
@@ -178,7 +200,11 @@ export async function callGeminiSingleModel(
   for (let lengthAttempt = 1; lengthAttempt <= MAX_SUMMARY_ATTEMPTS; lengthAttempt++) {
     const payload = {
       contents: [{ parts: [{ text: basePrompt + reinforce }] }],
-      generationConfig: { temperature: 0.2, maxOutputTokens: 2048 },
+      generationConfig: {
+        temperature: 0.2,
+        maxOutputTokens: GENERATION_MAX_OUTPUT_TOKENS,
+        thinkingConfig: { thinkingLevel: THINKING_LEVEL },
+      },
     };
     const result = await requestWithRetries(http, url, payload, apiKey, model, videoUrl, sleep, log);
 
