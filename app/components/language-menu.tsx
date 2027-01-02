@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 
 import { LANGUAGE_NAMES } from "@/core/prompt";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,6 +9,8 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { HAIRLINE } from "@/components/ui/lame";
+import { Squircle } from "@/components/ui/squircle";
 import { springTo, type SpringHandle } from "@/ui/spring";
 
 export interface IndicatorRect {
@@ -109,18 +111,38 @@ export function LanguageMenu({
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          id="output-language"
-          type="button"
-          variant="outline"
-          onClick={onToggle}
-          className="h-auto w-full justify-start rounded-[0.875rem] border-input px-3 py-[0.6rem] text-base font-normal hover:bg-card aria-expanded:bg-card"
-        >
+      {/* El disparador es un pozo más de la vista (r14·n3.7 sobre
+          --well, como los campos de texto): el botón lo pone Radix y
+          la silueta Lamé va en una capa absoluta dentro, para no
+          pelear con su gestión de foco y referencias. */}
+      <DropdownMenuTrigger
+        id="output-language"
+        type="button"
+        onClick={onToggle}
+        className="relative w-full cursor-pointer rounded-[14px] text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <span aria-hidden="true" className="absolute inset-0">
+          <Squircle
+            as="span"
+            radius={14}
+            exponent={3.7}
+            fill="var(--well)"
+            stroke={HAIRLINE}
+            className="block h-full w-full"
+          />
+        </span>
+        <span className="relative z-[1] flex items-center justify-between px-3 py-[0.6rem] text-base">
           {LANGUAGE_NAMES[value] ?? value}
-        </Button>
+          <ChevronDown
+            aria-hidden="true"
+            className="size-[15px] shrink-0 text-muted-foreground"
+          />
+        </span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent>
+      {/* El menú es monolito opaco (la ficha prohíbe cristal en
+          menús): se anulan el tinte translúcido y el blur que el
+          primitivo trae de serie y manda el token popover pleno. */}
+      <DropdownMenuContent className="bg-popover backdrop-blur-none backdrop-saturate-100">
         <DropdownMenuRadioGroup value={value} className="relative">
           <span
             ref={pill}

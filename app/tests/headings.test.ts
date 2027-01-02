@@ -92,10 +92,17 @@ describe("heading hierarchy — section titles are real h2 headings", () => {
     }
   });
 
-  it("settings: both group titles are h2, no other headings", () => {
+  it("settings: the view title and both group titles are h2, no other headings", () => {
+    // Rediseño Wonder (R6): la vista gana cabecera propia (titular
+    // Syne) y las tarjetas pasan a monolitos Lamé, así que los
+    // títulos de grupo ya no llevan data-slot de CardTitle: el
+    // contrato es tres h2 — titular de la vista y los dos grupos —
+    // sin saltos de nivel.
     const html = renderSettings();
-    expect(count(html, /<h2[\s>]/g)).toBe(2);
-    expect(count(html, /<h2[^>]*data-slot="card-title"/g)).toBe(2);
+    expect(count(html, /<h2[\s>]/g)).toBe(3);
+    expect(html).toMatch(/<h2[^>]*>Credenciales e idioma<\/h2>/);
+    expect(html).toMatch(/<h2[^>]*>Credenciales<\/h2>/);
+    expect(html).toMatch(/<h2[^>]*>Preferencias<\/h2>/);
     expect(html).not.toMatch(/<h[13456][\s>]/);
   });
 
