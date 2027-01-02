@@ -26,7 +26,23 @@ describe("history view — new stack", () => {
       expect(view, `history-view.tsx: ${key}`).toContain(`t("${key}"`);
     }
     expect(view).toContain("pyLen");
-    expect(view).toContain("Badge");
+  });
+
+  it("the view wears the Wonder grammar: Lamé surfaces and the glass sheet", () => {
+    const view = source("components/history-view.tsx");
+    // Motor Lamé en filas, tarjetas y botones; el contador y el
+    // título salen de sus claves propias del catálogo.
+    expect(view).toContain("Squircle");
+    expect(view).toContain("lamePath");
+    expect(view).toContain('t("ui.historyTitle"');
+    expect(view).toContain('t("ui.historyCount"');
+    expect(view).toContain('t("ui.historyEmptyHint"');
+    // La hoja «Vaciar historial» es el asiento modal de cristal,
+    // compuesto en la vista sobre el primitivo de diálogo.
+    expect(view).toContain("GlassSquircle");
+    expect(view).toContain('variant="modal"');
+    // Regla de cesión: la hoja declara y retira el atributo en body.
+    expect(view).toContain("document.body.dataset.sheetOpen");
   });
 
   it("main.ts mounts it and no vanilla history DOM survives", () => {

@@ -102,7 +102,9 @@ describe("heading hierarchy — section titles are real h2 headings", () => {
   it("history: the view header is a single h2", () => {
     const html = renderHistory();
     expect(count(html, /<h2[\s>]/g)).toBe(1);
-    expect(html).toMatch(/<h2[^>]*>Historial<\/h2>/);
+    // El titular Syne de la gramática Wonder (ui.historyTitle); el
+    // kicker con la etiqueta de navegación no es un encabezado.
+    expect(html).toMatch(/<h2[^>]*>Tus resúmenes<\/h2>/);
     expect(html).not.toMatch(/<h[13456][\s>]/);
   });
 

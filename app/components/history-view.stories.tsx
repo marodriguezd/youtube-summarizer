@@ -6,7 +6,8 @@ import { AppMain } from "../.storybook/preview";
 import { LANG, historyEntries, noop } from "./storybook/fixtures";
 
 // Pantalla Historial: la vista de producción con sus tres estados —
-// vacío (Empty), lista y detalle de un elemento.
+// vacío (tarjeta monolito que enseña), lista y detalle de un
+// elemento, en la gramática del rediseño Wonder.
 
 const deps: HistoryViewDeps = {
   onRemove: noop,
@@ -31,12 +32,25 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Sin entradas: el estado vacío (Empty) de la casa. */
+/** Sin entradas: la tarjeta monolito del vacío, con su texto que enseña. */
 export const Vacio: Story = {};
 
 /** Lista con tres resúmenes guardados. */
 export const Lista: Story = {
   args: { entries: historyEntries },
+};
+
+/** Hoja «Vaciar historial»: el asiento de cristal modal sobre la
+ *  lista (y la cabecera cediendo el suyo, por la regla de cesión). */
+export const Vaciar: Story = {
+  args: { entries: historyEntries },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole("button", { name: /Vaciar historial/ }),
+    );
+    await canvas.findByRole("alertdialog");
+  },
 };
 
 /** Detalle de un elemento: se llega pulsando la primera entrada,
