@@ -6,7 +6,8 @@ import { FleetNavRail } from "./FleetNavRail";
 import { noop } from "../storybook/fixtures";
 
 // El rail de escritorio de esta app: la misma botonera que la
-// barra flotante, como losa lateral izquierda compacta y centrada
+// barra flotante, como la columna de cristal de Zen a altura
+// completa (rediseño Wonder, 2 ene 2027)
 // en vertical desde md (ui/pilot.tsx monta ambos sobre los mismos
 // destinos y tokens --fleetnav-*). El rail es `fixed` y solo
 // visible desde md: las stories fijan el viewport de escritorio y
@@ -16,9 +17,9 @@ import { noop } from "../storybook/fixtures";
 // ui/tailwind.css (--fleetnav-rail-surface y los --glass-*).
 
 const fleetNavTheme = {
-  "--fleetnav-surface": "color-mix(in srgb, var(--bar) 82%, transparent)",
+  "--fleetnav-surface": "var(--glass-header)",
   "--fleetnav-border": "var(--border)",
-  "--fleetnav-selected-bg": "var(--accent)",
+  "--fleetnav-selected-bg": "var(--cta)",
   "--fleetnav-selected-fg": "var(--accent-foreground)",
   "--fleetnav-fg": "var(--muted-foreground)",
 } as CSSProperties;

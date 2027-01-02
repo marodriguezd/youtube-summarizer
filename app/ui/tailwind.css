@@ -213,14 +213,17 @@
    activo (aria-current) el degradado de la pastilla y su silueta —
    radio r14 (el de la ficha para la cápsula) y corner-shape
    superelipse donde el motor lo soporta (Chromium/WebKit
-   recientes); sin él, queda el radio, que es la reserva honesta.
+   recientes) — el parámetro de superellipse() es el mismo
+   exponente Lamé de la ficha, 3.7 (verificado por el crítico de
+   R3: con él el punto diagonal coincide con el del motor); sin
+   soporte, queda el radio, que es la reserva honesta.
    La hairline superior va como sombra interior y la sombra card
    como sombra exterior. background-image pinta sobre el
    background-color que el módulo pone por su variable. */
 #pilot-nav nav button[aria-current="page"] {
   background-image: var(--pill-gradient);
   border-radius: 14px;
-  corner-shape: superellipse(1.85);
+  corner-shape: superellipse(3.7);
   box-shadow:
     inset 0 1px 0 var(--pill-hairline-top),
     0 8px 14px rgb(9 12 18 / 0.3);
@@ -232,8 +235,10 @@
    declara en <body data-sheet-open="true">. */
 body[data-sheet-open="true"] .glass-bg-header {
   background: var(--card);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  /* !important: el blur del asiento va inline (estilo del
+     componente GlassSquircle) y sin él la cesión no lo apaga. */
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 body[data-sheet-open="true"] .app-header > svg {
   opacity: 0;

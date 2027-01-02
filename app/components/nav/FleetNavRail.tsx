@@ -107,14 +107,17 @@ export function FleetNavRail({
                   }}
                 >
                   {hoverId === id && !active && (
-                    <Squircle
-                      as="span"
-                      radius={16}
-                      exponent={3.7}
-                      fill="var(--nav-hover-fill)"
-                      className="absolute inset-0"
+                    <span
                       aria-hidden="true"
-                    />
+                      className="absolute inset-0"
+                    >
+                      <Squircle
+                        radius={16}
+                        exponent={3.7}
+                        fill="var(--nav-hover-fill)"
+                        className="h-full w-full"
+                      />
+                    </span>
                   )}
                   <Icon
                     size={19}
