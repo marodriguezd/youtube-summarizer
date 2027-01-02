@@ -124,6 +124,9 @@ describe("HistoryView — hoja de vaciado y cesión del cristal", () => {
     const el = renderView([]);
     expect(el.textContent).toContain("Aún no hay resúmenes guardados.");
     expect(el.textContent).toContain("Cuando resumas un vídeo");
-    expect(el.textContent).toContain("0 guardados");
+    // Con la lista vacía, la cabecera lleva la nota de dispositivo
+    // de la preview en vez del chip contador (ronda de cierre C1).
+    expect(el.textContent).toContain("En este dispositivo");
+    expect(el.textContent).not.toContain("0 guardados");
   });
 });

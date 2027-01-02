@@ -62,11 +62,16 @@ describe("ui catalog — house theming", () => {
     }
   });
 
-  it("input rests on the card surface; the dropdown wears the bar's glass", () => {
+  it("input rests on the card surface; the dropdown is an opaque monolith", () => {
+    // La ficha del rediseño Wonder prohíbe cristal en menús: el
+    // primitivo nace opaco (popover pleno, sin blur) y la silueta
+    // Lamé del menú de idioma la pone la app por CSS.
     expect(uiSource("input")).toContain("bg-card");
     const menu = uiSource("dropdown-menu");
     expect(menu).toContain("border-border");
-    expect(menu).toContain("backdrop-blur-[24px]");
+    expect(menu).toContain("bg-popover");
+    expect(menu).not.toContain("bg-popover/90");
+    expect(menu).not.toContain("backdrop-blur");
   });
 
   it("the alert dialog rests on the popover surface and composes the house Button", () => {

@@ -120,7 +120,9 @@ function ZButton({
   );
 }
 
-/** Cabecera de vista: kicker en el primario + titular Syne + chip contador menta. */
+/** Cabecera de vista: kicker en el primario + titular Syne + chip
+    contador menta; con la lista vacía, la preview sustituye el chip
+    por la nota «En este dispositivo». */
 function ViewHead({
   lang,
   count,
@@ -138,18 +140,24 @@ function ViewHead({
           {t("ui.historyTitle", lang)}
         </h2>
       </div>
-      <Squircle
-        as="span"
-        radius={10}
-        exponent={3.6}
-        fill="var(--mint-container)"
-        stroke={HAIRLINE_MINT}
-        className="inline-flex shrink-0 items-center px-2.5 py-1 text-[11px] font-semibold text-on-mint-container"
-      >
-        <span className="tabular-nums">
-          {t("ui.historyCount", lang, { count })}
+      {count === 0 ? (
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {t("ui.historyOnDevice", lang)}
         </span>
-      </Squircle>
+      ) : (
+        <Squircle
+          as="span"
+          radius={10}
+          exponent={3.6}
+          fill="var(--mint-container)"
+          stroke={HAIRLINE_MINT}
+          className="inline-flex shrink-0 items-center px-2.5 py-1 text-[11px] font-semibold text-on-mint-container"
+        >
+          <span className="tabular-nums">
+            {t("ui.historyCount", lang, { count })}
+          </span>
+        </Squircle>
+      )}
     </div>
   );
 }
@@ -164,22 +172,31 @@ function HistoryItem({
   onOpen: () => void;
 }) {
   const [thumbVisible, setThumbVisible] = useState(true);
+  const [hover, setHover] = useState(false);
   return (
-    <li>
+    <li style={{ filter: "drop-shadow(var(--row-shadow))" }}>
       {/* La entrada es UN control (abre el detalle) y su superficie la
           dibuja el motor: fila monolito (--card), r16·n3.8 con
           hairline neutra, y la miniatura recortada con el camino
           Lamé de su caja fija (86×54, r10). El chip de caracteres
           sube al escalón elevada-2 (--muted), como manda la
-          jerarquía tonal de la ficha. */}
+          jerarquía tonal de la ficha. Al pasar el ratón o el foco,
+          la fila sube ese mismo escalón (el patrón de estado del
+          rail), y su sombra card-l — solo en claro — la pone el
+          envoltorio con el token --row-shadow, sin tocar el prop de
+          sombra del motor, que es ciego al esquema. */}
       <Squircle
         as="button"
         type="button"
         radius={16}
         exponent={3.8}
-        fill="var(--card)"
+        fill={hover ? "var(--muted)" : "var(--card)"}
         stroke={HAIRLINE}
         onClick={onOpen}
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
+        onFocus={() => setHover(true)}
+        onBlur={() => setHover(false)}
         className="flex w-full items-center gap-3 px-[13px] py-[11px] text-left"
       >
         {thumbVisible && (
@@ -343,19 +360,12 @@ export function HistoryView({
             {t("ui.historyDelete", lang)}
           </ZButton>
         </div>
-        {/* El bloque de lectura se rehunde en el well (r16·n3.8),
-            como los campos: cambio nº 7 de la ficha. */}
-        <Squircle
-          radius={16}
-          exponent={3.8}
-          fill="var(--well)"
-          stroke={HAIRLINE}
-          className="p-4"
-        >
-          <SummaryText ref={detailPre} className="max-h-[50vh]">
-            {open.summary}
-          </SummaryText>
-        </Squircle>
+        {/* El bloque de lectura es el pozo Lamé de SummaryText
+            (r16·n3.8 sobre el well, cambio nº 7 de la ficha): la
+            vista no lo envuelve dos veces. */}
+        <SummaryText ref={detailPre} className="max-h-[50vh]">
+          {open.summary}
+        </SummaryText>
       </div>
     );
   }
@@ -436,7 +446,7 @@ export function HistoryView({
                     <Squircle
                       radius={12}
                       exponent={3.7}
-                      fill="none"
+                      fill="var(--fill-ghost)"
                       stroke={HAIRLINE}
                       className="h-full w-full"
                     />
@@ -460,6 +470,12 @@ export function HistoryView({
                 <GlassSquircle variant="modal">
                   <div className="flex flex-col gap-3 p-5">
                     <AlertDialogHeader>
+                      {/* El kicker coral de la preview sobre el
+                          título: la hoja es una acción destructiva
+                          y lo anuncia en la familia del error. */}
+                      <div className="text-[9.5px] font-bold tracking-[0.11em] text-destructive uppercase">
+                        {t("ui.historyClearKicker", lang)}
+                      </div>
                       <AlertDialogTitle>
                         {t("ui.historyClear", lang)}
                       </AlertDialogTitle>
