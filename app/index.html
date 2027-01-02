@@ -37,41 +37,27 @@
          (applyLanguage): el HTML no duplica cadenas en ningún idioma.
          Todo lo visible lo renderiza React (ui/pilot.tsx monta la
          cabecera, las tres vistas y la navegación).
-         El rail de escritorio es una losa flotante y compacta
-         (fija: 0,75rem de margen + 5,75rem de ancho, borde derecho
-         a 6,5rem, centrada en vertical) y el contenido NO reserva
-         su franja en ningún ancho (decisión de Miguel, 21 dic
-         2026: efecto Mountain completo): la columna de 44rem va
-         centrada a su ancho natural en todo el escritorio y su
-         borde izquierdo se desliza bajo el cristal al hacer
-         scroll — y la banda de la cabecera, igual — como el
-         contenido pasa bajo la cabecera esmerilada. El precio
-         está aceptado y declarado: en ventana estrecha (por
-         debajo de ~912px la columna alcanza la zona del rail) el
-         texto pasa tras el vidrio mientras se mueve, y en la
-         banda central de la losa también en reposo; el
-         esmerilado — la receta medida de Mountain: tinte de
-         superficie con el primario a opacidad 0,60, blur sigma
-         32 y borde especular (ver components/nav/FleetNavRail.tsx
-         y ui/tailwind.css) — lo deja en mancha indiferenciada,
-         nunca legible a través de la losa. Es la misma doctrina
-         que la de la cabecera: vidrio sobre contenido que pasa.
-         En móvil no
-         hay rail: la barra flotante manda. -->
-    <!-- Cabecera fija y esmerilada (toque frosted de la casa, 21 dic
-         2026): al hacer scroll el contenido pasa bajo ella y el
-         cristal se lee — mismo lenguaje que los menús desplegables
-         (superficie --bar + saturate 1.4), el de la barra flotante.
-         Corrección del mismo día tras ver las capturas: la banda
-         gana delimitación propia (borde inferior --border y sombra
-         suave) y un cristal más cerrado (--bar al 90 % + blur 24px)
-         para que lo que pasa se intuya desenfocado tras su borde,
-         no cortado ni legible bajo la barra. -->
+         Geometría de la croma (rediseño Wonder, 2 ene 2027): el rail
+         de escritorio es la columna de cristal de Zen — 92px a
+         altura completa, despegada 0,75rem de los bordes — y desde
+         md la cabecera y la columna de contenido le dejan su franja
+         (padding izquierdo de 7,25rem: la columna se centra en el
+         espacio que queda, como en la preview aprobada). En móvil
+         no hay rail: manda la cápsula flotante del módulo canónico
+         FleetNavBar, cuya pastilla Lamé pinta la CSS de la app
+         sobre su botón activo (ui/tailwind.css). -->
+    <!-- Cabecera: el asiento de cristal g-header del motor Lamé
+         (ui/pilot.tsx la monta como GlassSquircle flotante dentro de
+         esta banda sticky): al hacer scroll el contenido pasa bajo
+         ella y el cristal se lee. Con la hoja modal abierta cede el
+         cristal y pasa a monolito (regla de cesión en
+         ui/tailwind.css) para que nunca haya blur sobre blur. -->
     <header
-      class="sticky top-0 z-40 border-b border-border bg-[color-mix(in_srgb,var(--bar)_90%,transparent)] px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 shadow-[0_0.5rem_1.5rem_rgb(0_0_0/0.08)] backdrop-blur-[24px] backdrop-saturate-[1.4]"
+      class="sticky top-0 z-40 px-3 pt-[calc(0.75rem+env(safe-area-inset-top))] md:pl-[7.25rem]"
     >
-      <div id="pilot-header" class="contents"></div>
+      <div id="pilot-header"></div>
     </header>
+    <div class="md:pl-[7.25rem]">
     <main
       class="mx-auto max-w-[44rem] pt-4 pr-[calc(1rem+env(safe-area-inset-right))] pb-[calc(7rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))]"
     >
@@ -92,6 +78,7 @@
         <div id="pilot-settings-view" class="contents"></div>
       </section>
     </main>
+    </div>
 
     <div id="pilot-nav" class="contents"></div>
     <script type="module" src="/ui/main.ts"></script>

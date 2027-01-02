@@ -1,13 +1,12 @@
-// FleetNavRail — the desktop presentation of the app's navigation
-// (responsive adoption, decisión de Miguel 21 dic 2026): from the md
-// breakpoint the floating bar (canonical FleetNavBar with
-// hideFromMd) yields to this left rail, an app-owned composition in
-// components/nav/FleetNavRail.tsx — the canonical module is not
-// edited, exactly as in Zen, where the desktop navigation also lives
-// app-side. Same destinations, same --fleetnav-* tokens, same
-// onSelect path through ui/pilot.tsx; one navigation, two
-// presentations, one accessible name (the hidden presentation is
-// display:none, so only one nav landmark is ever exposed).
+// FleetNavRail — la presentación de escritorio de la navegación,
+// rehecha con el rediseño Wonder (ficha del 2 ene 2027, aprobada por
+// Miguel): desde md la barra flotante (módulo canónico FleetNavBar
+// con hideFromMd, que no se edita) cede el sitio a la columna de
+// cristal de Zen — 92 px a altura completa con el asiento g-nav del
+// motor Lamé, la marca arriba y destinos de 60×54 con la pastilla
+// viajera Lamé (r16·n3.7) como capa separada. Una sola navegación,
+// dos presentaciones, un solo nombre accesible (la oculta es
+// display:none y sale del árbol).
 
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
@@ -41,7 +40,7 @@ const source = (path: string): string =>
   readFileSync(new URL(`../${path}`, import.meta.url), "utf-8");
 
 describe("FleetNavRail — the desktop presentation", () => {
-  it("renders a labelled nav with one button per item", () => {
+  it("renders a labelled nav with one button per item, plus the brand mark", () => {
     const html = renderRail();
     expect(html).toContain("<nav");
     expect(html).toContain('aria-label="Navegación principal"');
@@ -50,103 +49,69 @@ describe("FleetNavRail — the desktop presentation", () => {
       expect(html).toContain(`aria-label="${label}"`);
       expect(html).toContain(`>${label}</span>`);
     }
+    // La marca va arriba de la columna (su pastilla Lamé con el play).
+    expect(html.indexOf("M8 7.4v9.2L15.6 12z")).toBeGreaterThan(-1);
+    expect(html.indexOf("M8 7.4v9.2L15.6 12z")).toBeLessThan(
+      html.indexOf("<button"),
+    );
   });
 
-  it("paints only the active item with the selected vars and aria-current", () => {
-    const chunks = buttons(renderRail());
+  it("the travelling pill is its own layer over the active item; buttons paint no background", () => {
+    const html = renderRail();
+    // Historial es el índice 1: la pastilla viaja a 54 + 10 = 64 px.
+    expect(html).toContain("translateY(64px)");
+    expect(html).toContain('aria-hidden="true"');
+    const chunks = buttons(html);
     const active = chunks.find((c) => c.includes('aria-current="page"'));
     expect(active).toBeDefined();
     expect(active).toContain("Historial");
-    expect(active).toContain(
-      "background-color:var(--fleetnav-selected-bg, #295017)",
-    );
-    expect(active).toContain("color:var(--fleetnav-selected-fg, #C0F0A5)");
+    expect(active).toContain("color:var(--accent-foreground)");
     for (const chunk of chunks.filter((c) => c !== active)) {
       expect(chunk).not.toContain("aria-current");
-      expect(chunk).toContain("color:var(--fleetnav-fg, #C4C5D6)");
-      expect(chunk).not.toContain(
-        "background-color:var(--fleetnav-selected-bg",
-      );
+      expect(chunk).toContain("color:var(--muted-foreground)");
     }
     expect(
       chunks.filter((c) => c.includes('aria-current="page"')),
     ).toHaveLength(1);
-  });
-
-  it("is a compact left glass slab, vertically centered, hidden below md", () => {
-    const html = renderRail();
-    const nav = html.slice(0, html.indexOf("<button"));
-    // The bar transposed, not a sidebar: fixed at the left with the
-    // bar's 0.75rem detachment, vertically centered like the bar is
-    // horizontally (mx-auto), and only as tall as its destinations —
-    // no top/bottom anchoring stretching it full-height.
-    expect(nav).toContain("fixed");
-    expect(nav).toContain("left-[calc(0.75rem");
-    expect(nav).toContain("top-1/2");
-    expect(nav).toContain("-translate-y-1/2");
-    expect(nav).not.toContain("bottom-[calc(0.75rem");
-    expect(nav).not.toContain("top-[calc(0.75rem");
-    expect(nav).toContain("flex-col");
-    expect(nav).toContain("rounded-[1.5rem]");
-    expect(nav).toContain("backdrop-blur-[32px]");
-    // Only from md up: below md the floating bar is the navigation.
-    expect(nav).toContain("hidden");
-    expect(nav).toContain("md:flex");
-    for (const chunk of buttons(html)) {
-      // Each destination fills the column width with its squircle.
-      expect(chunk).toContain("w-full");
-      expect(chunk).toContain("rounded-[1rem]");
+    // Ningún botón pinta fondo: la pastilla es la única superficie.
+    for (const chunk of chunks) {
+      expect(chunk).not.toContain("background");
     }
   });
 
-  it("the glass is Mountain's measured recipe, not an imitation", () => {
-    // Corrección de Miguel (21 dic 2026): la primera receta
-    // (--bar al 55 %, blur 24, saturate 1.4) se leía sólida —
-    // «no se ve la transparencia». La que manda es la MEDIDA de
-    // Project Mountain (su skill mountain-frosted-glass,
-    // references/glass-parameters.md, y su
-    // lib/core/theme/frosted_glass_theme.dart): tinte =
-    // superficie + primario (0,08 oscuro / 0,04 claro) a
-    // opacidad 0,60/0,76, borde especular en degradado y
-    // ruido sobre el tinte. El blur es sigma 32
-    // (blurSigmaHigh): la única desviación, declarada en el
-    // componente — con el 20 de su rail el esmerilado no se
-    // leía en la escena de contraste de esta app.
+  it("is a full-height glass column of 92px, hidden below md", () => {
     const html = renderRail();
     const nav = html.slice(0, html.indexOf("<button"));
-    // Las capas, en el estilo del componente: ruido y tinte en
-    // padding-box, degradado especular en border-box.
-    expect(nav).toContain("var(--glass-noise-image) padding-box");
-    expect(nav).toContain(
-      "var(--fleetnav-rail-surface, rgb(37 42 43 / 0.6))",
-    );
-    expect(nav).toContain(
-      "linear-gradient(to bottom right, var(--glass-border-start, rgb(255 255 255 / 0.22)), var(--glass-border-end, rgb(186 186 194 / 0.08))) border-box",
-    );
-    expect(nav).toContain("border:1px solid transparent");
-    // Blur sigma 32 (blurSigmaHigh de Mountain) y sin
-    // saturación (su receta no la lleva; el 1.4 de la cabecera
-    // era la desviación).
-    expect(nav).toContain("backdrop-blur-[32px]");
-    expect(nav).not.toContain("backdrop-saturate");
-    // La receta por esquema vive en tailwind.css, no en el
-    // piloto: oscuro 8 %/0,60 y borde 0,22 → 0,08; claro
-    // 4 %/0,76 y borde 0,85 → 0,34.
+    expect(nav).toContain("fixed");
+    expect(nav).toContain("top-3");
+    expect(nav).toContain("bottom-3");
+    expect(nav).toContain("left-3");
+    expect(nav).toContain("w-[92px]");
+    expect(nav).toContain("hidden");
+    expect(nav).toContain("md:block");
+    // El asiento de cristal g-nav del motor (su clase de fondo).
+    expect(html).toContain("glass-bg-nav");
+    // Destinos de 60×54, la geometría de la ficha.
+    for (const chunk of buttons(html)) {
+      expect(chunk).toContain("h-[54px]");
+      expect(chunk).toContain("w-[60px]");
+    }
+  });
+
+  it("the glass is Zen's seat, and Mountain's rail recipe is gone", () => {
+    const rail = source("components/nav/FleetNavRail.tsx");
+    expect(rail).toContain("GlassSquircle");
+    expect(rail).toContain('variant="nav"');
+    expect(rail).toContain("PILL_FILL");
     const css = source("ui/tailwind.css");
-    expect(css).toContain(
-      "color-mix(in srgb, color-mix(in srgb, var(--primary) 8%, var(--card)) 60%, transparent)",
-    );
-    expect(css).toContain(
-      "color-mix(in srgb, color-mix(in srgb, var(--primary) 4%, var(--card)) 76%, transparent)",
-    );
-    expect(css).toContain("--glass-border-start: rgb(255 255 255 / 0.22)");
-    expect(css).toContain("--glass-border-end: rgb(186 186 194 / 0.08)");
-    expect(css).toContain("--glass-border-start: rgb(255 255 255 / 0.85)");
-    expect(css).toContain(
-      "--glass-border-end: color-mix(in srgb, var(--border) 34%, transparent)",
-    );
-    const pilot = source("ui/pilot.tsx");
-    expect(pilot).not.toContain('"--fleetnav-rail-surface":');
+    expect(css).toContain("--glass-nav:");
+    // La receta de la losa de diciembre (tinte con ruido y borde
+    // especular en capas) ya no vive en ningún sitio.
+    expect(css).not.toContain("--fleetnav-rail-surface");
+    expect(css).not.toContain("--glass-noise-image");
+    expect(css).not.toContain("--glass-border-start");
+    expect(rail).not.toContain("glass-noise");
+    expect(rail).not.toContain("backdrop-blur-[32px]");
   });
 
   it("focus ring is the house --ring token, not the selection color", () => {
@@ -177,18 +142,14 @@ describe("FleetNavRail — the pilot adapter", () => {
     expect(railJsx).toContain("ariaLabel={nav.ariaLabel}");
   });
 
-  it("the layout reserves nothing: the column slides under the glass", () => {
+  it("from md the layout clears the rail's strip for header and column", () => {
     const html = source("index.html");
-    // Efecto Mountain completo (decisión de Miguel, 21 dic 2026):
-    // la reserva desaparece en todos los anchos — el <body> no
-    // lleva clase de desplazamiento y la columna centrada ocupa
-    // su ancho natural en todo el escritorio, deslizándose bajo
-    // la losa al hacer scroll (la cabecera, igual). El precio
-    // aceptado va declarado en el comentario de index.html:
-    // texto tras el vidrio mientras se mueve, nunca legible a
-    // través del esmerilado.
-    expect(html).toContain("<body>");
-    expect(html).not.toContain("pl-[7.5rem]");
-    expect(html).not.toContain("max-[879px]");
+    // Rediseño Wonder (2 ene 2027): la columna ya no se desliza bajo
+    // el rail — la cabecera y el envoltorio de la columna reservan
+    // la franja del rail desde md (7,25rem = 92px + márgenes), como
+    // en la preview aprobada. Sustituye a la doctrina de la losa
+    // compacta del 21 dic 2026.
+    expect(html).toContain("md:pl-[7.25rem]");
+    expect(html).toContain('class="md:pl-[7.25rem]"');
   });
 });

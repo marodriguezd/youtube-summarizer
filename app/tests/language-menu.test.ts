@@ -56,7 +56,10 @@ describe("language menu — house component wiring", () => {
     );
   });
 
-  it("the app header wears a lucide icon instead of the catalog emoji", () => {
-    expect(source("../ui/pilot.tsx")).toContain("ChartColumn");
+  it("the app header wears the Lamé brand mark instead of the catalog emoji", () => {
+    // Rediseño Wonder (2 ene 2027): la cabecera monta BrandMark (la
+    // pastilla Lamé con el play), no el ChartColumn heredado.
+    expect(source("../ui/pilot.tsx")).toContain("BrandMark");
+    expect(source("../ui/pilot.tsx")).not.toContain("ChartColumn");
   });
 });

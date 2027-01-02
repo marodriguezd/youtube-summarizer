@@ -41,7 +41,7 @@ function AppFrame() {
     if (mounted.current || !headerRef.current || !navRef.current) return;
     mounted.current = true;
     const pilot = mountPilot(headerRef.current, navRef.current, () => {});
-    pilot.setHeader(plainText("ui.appTitle"), t("ui.hint", "es"));
+    pilot.setHeader(plainText("ui.appTitle"), t("ui.hint", "es"), t("ui.bandPill", "es"));
     pilot.setNavLabels(
       {
         summarize: plainText("ui.navSummarize"),
@@ -54,8 +54,8 @@ function AppFrame() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-border bg-[color-mix(in_srgb,var(--bar)_90%,transparent)] px-4 pt-3 pb-3 shadow-[0_0.5rem_1.5rem_rgb(0_0_0/0.08)] backdrop-blur-[24px] backdrop-saturate-[1.4]">
-        <div ref={headerRef} className="contents" />
+      <header className="sticky top-0 z-40 px-3 pt-3 md:pl-[7.25rem]">
+        <div ref={headerRef} />
       </header>
       <div ref={navRef} className="contents" />
     </>

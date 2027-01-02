@@ -111,11 +111,9 @@ describe("FleetNavBar — the pilot adapter", () => {
 
   it("hands the module our theme tokens through the --fleetnav-* vars", () => {
     const pilot = source("ui/pilot.tsx");
-    expect(pilot).toContain(
-      '"--fleetnav-surface": "color-mix(in srgb, var(--bar) 82%, transparent)"',
-    );
+    expect(pilot).toContain('"--fleetnav-surface": "var(--glass-header)"');
     expect(pilot).toContain('"--fleetnav-border": "var(--border)"');
-    expect(pilot).toContain('"--fleetnav-selected-bg": "var(--accent)"');
+    expect(pilot).toContain('"--fleetnav-selected-bg": "var(--cta)"');
     expect(pilot).toContain(
       '"--fleetnav-selected-fg": "var(--accent-foreground)"',
     );
