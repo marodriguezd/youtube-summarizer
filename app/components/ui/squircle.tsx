@@ -85,6 +85,21 @@ export function Squircle({
   const { w, h } = size;
   const Tag = as as ElementType;
 
+  // La raíz no pinta fondo (lo pinta el SVG del motor), así que
+  // darle el radio y la corner-shape de su propia silueta solo
+  // moldea el contorno de foco: sin esto, el outline de los
+  // botones del motor se dibuja rectangular sobre la Lamé. El
+  // parámetro CSS es la mitad del exponente (la curva CSS usa
+  // exponente 2k; ver la nota en ui/tailwind.css): n3.7 → 1.85.
+  // cornerShape no está en el CSSProperties de React: entra por
+  // cast. En motores sin corner-shape queda el radio como
+  // reserva. El style del consumidor se aplica después y manda.
+  const rootStyle = {
+    borderRadius: radius,
+    cornerShape: `superellipse(${exponent / 2})`,
+    ...style,
+  } as CSSProperties;
+
   let fillRef = fill;
   let fillGradient: Array<{ offset: string; color: string; opacity: string }> | null =
     null;
@@ -134,7 +149,7 @@ export function Squircle({
       // capturas reales del cierre visual (2 ene 2027), aunque el
       // DOM era correcto. Los tests de render no pintan píxeles y
       // no lo cazaron; las capturas sí.
-      style={style}
+      style={rootStyle}
       {...rest}
     >
       {w >= 2 && h >= 2 && (
