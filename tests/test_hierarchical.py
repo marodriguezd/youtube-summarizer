@@ -21,10 +21,18 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from typing import ClassVar
+
 import requests
 
-from src.decisions import JudgeVerdict
-from src.gemini import Pacer, create_token_counter
+from src.decisions import BLOCK_MAX_OUTPUT_TOKENS, JudgeVerdict
+from src.gemini import (
+    GENERATION_MAX_OUTPUT_TOKENS,
+    THINKING_LEVEL,
+    Pacer,
+    create_token_counter,
+    generate_text,
+)
 from src.prompt import BLOCK_PROMPT, build_block_prompt
 from src.summarize import summarize_transcript
 from src.verify import clean_result
@@ -233,6 +241,72 @@ class TestHierarchicalPath(unittest.TestCase):
         self.assertEqual(result, clean_result(valid))
         self.assertEqual(state["block_posts"], 4)
         self.assertEqual(len(post.calls), 5)
+
+
+class TestGenerationPayload(unittest.TestCase):
+    """Payload de generación (decisión de Miguel, 2 ene 2027): nivel de
+    pensamiento MEDIUM y tope de salida 8192 en la llamada final y en
+    la de bloque, fijados contra las constantes compartidas."""
+
+    EXPECTED_CONFIG: ClassVar[dict] = {
+        "temperature": 0.2,
+        "maxOutputTokens": 8192,
+        "thinkingConfig": {"thinkingLevel": "medium"},
+    }
+
+    def test_constants_pin_the_decision(self):
+        self.assertEqual(THINKING_LEVEL, "medium")
+        self.assertEqual(GENERATION_MAX_OUTPUT_TOKENS, 8192)
+        self.assertEqual(BLOCK_MAX_OUTPUT_TOKENS, GENERATION_MAX_OUTPUT_TOKENS)
+
+    def test_final_call_payload(self):
+        valid = _valid_summary_input()
+        post = _FakePost(_content_handler(valid))
+        with patch.object(requests, "post", post):
+            summarize_transcript(
+                "Transcripción corta de prueba.",
+                VIDEO_URL,
+                "fake_key",
+                sleep=NO_SLEEP,
+            )
+        self.assertEqual(len(post.calls), 1)
+        self.assertEqual(
+            post.calls[0]["body"]["generationConfig"], self.EXPECTED_CONFIG
+        )
+
+    def test_block_and_synthesis_payloads(self):
+        valid = _valid_summary_input()
+        post = _FakePost(_content_handler(valid))
+        with patch.object(requests, "post", post):
+            summarize_transcript(
+                LONG_TRANSCRIPT,
+                VIDEO_URL,
+                "fake_key",
+                min_interval_seconds=0,
+                sleep=NO_SLEEP,
+            )
+        self.assertEqual(len(post.calls), 4)
+        for call in post.calls:
+            self.assertEqual(call["body"]["generationConfig"], self.EXPECTED_CONFIG)
+
+    def test_generate_text_default_and_explicit_cap(self):
+        post = _FakePost(lambda call: _FakeResponse(text="- Punto clave."))
+        with patch.object(requests, "post", post):
+            out = generate_text("modelo-x", "prompt", "fake_key", sleep=NO_SLEEP)
+            generate_text(
+                "modelo-x",
+                "prompt",
+                "fake_key",
+                max_output_tokens=1234,
+                sleep=NO_SLEEP,
+            )
+        self.assertEqual(out, "- Punto clave.")
+        self.assertEqual(
+            post.calls[0]["body"]["generationConfig"], self.EXPECTED_CONFIG
+        )
+        explicit = post.calls[1]["body"]["generationConfig"]
+        self.assertEqual(explicit["maxOutputTokens"], 1234)
+        self.assertEqual(explicit["thinkingConfig"], {"thinkingLevel": "medium"})
 
 
 class TestBlockJudgeHook(unittest.TestCase):
