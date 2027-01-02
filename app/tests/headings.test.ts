@@ -92,6 +92,21 @@ describe("heading hierarchy — section titles are real h2 headings", () => {
     }
   });
 
+  it("the pilot header has two presentations and only the desktop slab carries the h1", () => {
+    // Contrato del cierre visual C3 (marcos 12/13 de la preview):
+    // bajo md la cabecera es una fila de marca compacta sin losa ni
+    // pastilla (md:hidden) y la losa de cristal vive desde md
+    // (hidden md:block); el título de la fila móvil es texto, no un
+    // segundo h1 — el invariante de arriba sigue en pie.
+    const pilot = readFileSync(
+      new URL("../ui/pilot.tsx", import.meta.url),
+      "utf-8",
+    );
+    expect(pilot).toContain("md:hidden");
+    expect(pilot).toContain("hidden md:block");
+    expect(pilot).toContain('variant="header"');
+  });
+
   it("settings: the view title and both group titles are h2, no other headings", () => {
     // Rediseño Wonder (R6): la vista gana cabecera propia (titular
     // Syne) y las tarjetas pasan a monolitos Lamé, así que los

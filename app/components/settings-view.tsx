@@ -17,9 +17,15 @@ export interface SettingsViewDeps {
   onHaptic(): void;
 }
 
-// leading-none fija la métrica que la etiqueta tenía con Label a secas:
-// FieldLabel aporta leading-snug de serie y la receta de la casa manda.
-const FIELD_LABEL = "text-base leading-none font-semibold";
+// La receta de la preview aprobada para las etiquetas de campo:
+// en los marcos de Ajustes son un div con la clase .t-sm de la
+// preview (11 px) y el peso 600 en línea. (La ronda C3 las dejó a
+// 13 px citando una regla label{…} que no existe como tal en la
+// preview: era .stage-label, la etiqueta de la mesa de revisión,
+// fuera de los marcos; el crítico fresco lo cazó y esta ronda lo
+// corrige.) leading-none fija la métrica que la etiqueta tenía
+// con Label a secas: FieldLabel aporta leading-snug de serie.
+const FIELD_LABEL = "text-[11px] leading-none font-semibold";
 
 // El campo desnudo dentro de su pozo: el Input pierde borde, fondo y
 // margen propios (los pone la silueta Lamé que lo envuelve) y conserva
@@ -90,7 +96,7 @@ export function SettingsView({
         <p className="text-[9.5px] font-bold tracking-[0.11em] text-primary uppercase">
           {t("ui.navSettings", lang).replace(/^[^\p{L}]+/u, "")}
         </p>
-        <h2 className="mt-[3px] font-display text-[19px] leading-tight font-bold">
+        <h2 className="font-display mt-[3px] text-[20px] leading-tight font-bold md:text-[21px]">
           {t("ui.settingsTitle", lang)}
         </h2>
       </div>

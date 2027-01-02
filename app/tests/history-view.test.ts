@@ -87,6 +87,24 @@ describe("history view — new stack", () => {
     expect(css).toContain("--row-shadow: 0 2px 2.5px rgb(16 32 24 / 0.06)");
   });
 
+  it("the C3 closure round: compact counter chip, hidden note and the row play badge", () => {
+    const view = source("components/history-view.tsx");
+    // Marco 13: bajo md el chip contador enseña solo la cifra y el
+    // texto completo vive desde md; la nota de dispositivo no se
+    // pinta bajo md.
+    expect(view).toContain("tabular-nums md:hidden");
+    expect(view).toContain("hidden tabular-nums md:inline");
+    expect(view).toContain("hidden shrink-0 text-xs text-muted-foreground md:block");
+    // La insignia de play de las filas vive solo en md+ y el
+    // recorte Lamé lo lleva el envoltorio, no la imagen.
+    expect(view).toContain("bg-[rgba(11,14,19,0.72)]");
+    expect(view).toContain("md:grid");
+    const stories = source("components/history-view.stories.tsx");
+    // La story del vacío pasa la dep del CTA: el catálogo enseña
+    // el estado vacío real, con su botón.
+    expect(stories).toContain("onEmptyCta: noop");
+  });
+
   it("main.ts mounts it and no vanilla history DOM survives", () => {
     const main = source("ui/main.ts");
     expect(main).toContain("mountHistory");
