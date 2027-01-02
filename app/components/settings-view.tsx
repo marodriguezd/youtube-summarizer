@@ -84,7 +84,10 @@ export function SettingsView({
           derecha de la preview no entra: su texto ya vive en el
           hint bajo el botón de guardar. */}
       <div className="px-0.5">
-        <p className="text-[9.5px] font-semibold tracking-widest text-muted-foreground uppercase">
+        {/* El kicker lleva la receta de la preview, la misma de las
+            demás vistas: 9,5 px en negrita, tracking .11em, en el
+            primario (la ronda de cierre alineó las tres cabeceras). */}
+        <p className="text-[9.5px] font-bold tracking-[0.11em] text-primary uppercase">
           {t("ui.navSettings", lang).replace(/^[^\p{L}]+/u, "")}
         </p>
         <h2 className="mt-[3px] font-display text-[19px] leading-tight font-bold">

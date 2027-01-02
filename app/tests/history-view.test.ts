@@ -48,10 +48,14 @@ describe("history view — new stack", () => {
   it("the critic's fix round: tonal steps, mint counter and the empty CTA", () => {
     const view = source("components/history-view.tsx");
     // HIGH-1: la fila es monolito r16·n3.8 y el chip de caracteres
-    // sube a elevada-2; el detalle rehunde el texto en el well.
+    // sube a elevada-2; el texto del detalle se rehunde en el well
+    // que es el propio SummaryText (ronda de cierre C1: el pozo
+    // vive en el componente compartido, no en un envoltorio).
     expect(view).toContain('fill="var(--card)"');
     expect(view).toContain("exponent={3.8}");
-    expect(view).toContain('fill="var(--well)"');
+    expect(source("components/summary-text.tsx")).toContain(
+      'fill="var(--well)"',
+    );
     // MEDIUM-1: el contador vive en la familia menta, sin icono.
     expect(view).toContain('fill="var(--mint-container)"');
     expect(view).toContain("HAIRLINE_MINT");
@@ -63,6 +67,24 @@ describe("history view — new stack", () => {
     expect(view).toContain('t("ui.historyEmptyCta"');
     const main = source("ui/main.ts");
     expect(main).toContain("onEmptyCta");
+  });
+
+  it("the C1 closure round: sheet kicker, device note, ghost trigger and row shadow", () => {
+    const view = source("components/history-view.tsx");
+    // La hoja anuncia la acción destructiva con su kicker coral y
+    // el disparador de vaciar lleva el relleno fantasma por token.
+    expect(view).toContain('t("ui.historyClearKicker"');
+    expect(view).toContain("text-destructive");
+    expect(view).toContain('fill="var(--fill-ghost)"');
+    // Con la lista vacía, la nota de dispositivo sustituye al chip
+    // contador en la cabecera.
+    expect(view).toContain('t("ui.historyOnDevice"');
+    // La sombra card-l de las filas (solo claro) la gobierna el
+    // token --row-shadow sobre el envoltorio, no el motor.
+    expect(view).toContain("drop-shadow(var(--row-shadow))");
+    const css = source("ui/tailwind.css");
+    expect(css).toContain("--fill-ghost: rgb(255 255 255 / 0.03)");
+    expect(css).toContain("--row-shadow: 0 2px 2.5px rgb(16 32 24 / 0.06)");
   });
 
   it("main.ts mounts it and no vanilla history DOM survives", () => {

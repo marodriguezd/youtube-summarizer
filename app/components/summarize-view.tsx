@@ -193,7 +193,7 @@ function CopyActions({
       <Squircle
         as="button"
         type="button"
-        radius={13}
+        radius={12}
         exponent={3.7}
         fill="var(--cta)"
         stroke={HAIRLINE_CTA}
@@ -206,7 +206,7 @@ function CopyActions({
       <Squircle
         as="button"
         type="button"
-        radius={13}
+        radius={12}
         exponent={3.7}
         fill="var(--muted)"
         stroke={HAIRLINE}
@@ -219,7 +219,7 @@ function CopyActions({
       <Squircle
         as="button"
         type="button"
-        radius={13}
+        radius={12}
         exponent={3.7}
         fill="var(--muted)"
         stroke={HAIRLINE}
@@ -374,11 +374,13 @@ export function SummarizeView({
   const urlInvalid = errorKind === "invalid-url";
 
   // El trazo del pozo sigue a la familia del momento: error si el
-  // campo es el marcado, primario con el foco dentro (la preview lo
-  // pinta así en la pantalla de trabajo), hairline neutra en reposo.
+  // campo es el marcado, primario con el foco dentro o con la
+  // tarjeta «trabajando» visible (la preview pinta la pantalla de
+  // trabajo con el pozo en la familia primaria, aunque el foco ya
+  // haya pasado al botón), hairline neutra en reposo.
   const wellStroke = urlInvalid
     ? HAIRLINE_ERROR
-    : urlFocused
+    : urlFocused || working
       ? HAIRLINE_FOCUS
       : HAIRLINE;
 
@@ -407,7 +409,7 @@ export function SummarizeView({
           <p className={`m-0 ${KICKER}`}>
             {t("ui.navSummarize", lang).replace(/^[^\p{L}]+/u, "")}
           </p>
-          <h2 className="font-display mt-[3px] text-[19px] leading-tight font-bold">
+          <h2 className="font-display mt-[3px] text-[21px] leading-tight font-bold">
             {t("ui.viewSummarizeTitle", lang)}
           </h2>
         </div>
@@ -533,7 +535,7 @@ export function SummarizeView({
                 <Squircle
                   key={step}
                   as="span"
-                  radius={10}
+                  radius={11}
                   exponent={3.6}
                   fill={
                     state === "done"

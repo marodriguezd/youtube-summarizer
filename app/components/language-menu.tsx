@@ -140,9 +140,10 @@ export function LanguageMenu({
         </span>
       </DropdownMenuTrigger>
       {/* El menú es monolito opaco (la ficha prohíbe cristal en
-          menús): se anulan el tinte translúcido y el blur que el
-          primitivo trae de serie y manda el token popover pleno. */}
-      <DropdownMenuContent className="bg-popover backdrop-blur-none backdrop-saturate-100">
+          menús): la opacidad nace en el primitivo y aquí solo entra
+          la silueta Lamé de la preview (r16) por la regla CSS de
+          tailwind.css, sin tocar el posicionamiento de Radix. */}
+      <DropdownMenuContent className="language-menu-content">
         <DropdownMenuRadioGroup value={value} className="relative">
           <span
             ref={pill}

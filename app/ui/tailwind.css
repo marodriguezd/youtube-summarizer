@@ -147,6 +147,13 @@
     --pill-hairline-mid: rgb(38 89 60 / 0.14);
     --pill-hairline-bottom: rgb(38 89 60 / 0.1);
     --nav-hover-fill: rgb(38 89 60 / 0.08);
+    /* Relleno fantasma del disparador de vaciar (la preview lo pinta
+       en blanco al 0,03 sobre el oscuro) y sombra de las filas del
+       Historial: la card-l del motor solo existe en claro — en
+       oscuro el token es un drop-shadow nulo y la fila va sin
+       sombra, como en la preview. */
+    --fill-ghost: rgb(21 32 27 / 0.03);
+    --row-shadow: 0 2px 2.5px rgb(16 32 24 / 0.06);
     --radius: 0.75rem;
 }
 
@@ -217,6 +224,8 @@
         --pill-hairline-mid: rgb(165 212 139 / 0.14);
         --pill-hairline-bottom: rgb(165 212 139 / 0.1);
         --nav-hover-fill: rgb(255 255 255 / 0.07);
+        --fill-ghost: rgb(255 255 255 / 0.03);
+        --row-shadow: 0 0 0 rgb(0 0 0 / 0);
     }
 }
 
@@ -239,6 +248,17 @@
   box-shadow:
     inset 0 1px 0 var(--pill-hairline-top),
     0 8px 14px rgb(9 12 18 / 0.3);
+}
+
+/* La silueta Lamé del menú de idioma: el contenido de Radix va
+   portalizado y su posicionamiento no se toca — la app le da por
+   CSS el radio r16 de la preview y la superelipse donde el motor
+   la soporta (el mismo patrón que la cápsula de arriba); sin
+   corner-shape, queda el radio como reserva. La opacidad del menú
+   no vive aquí: nace en el primitivo (monolito opaco, sin blur). */
+.language-menu-content {
+  border-radius: 16px;
+  corner-shape: superellipse(3.7);
 }
 
 /* Regla de cesión (ficha): con la hoja modal abierta, la cabecera
