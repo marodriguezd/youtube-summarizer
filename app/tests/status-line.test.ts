@@ -52,8 +52,13 @@ describe("status line — the single app-level live region", () => {
       expect(source(view), view).not.toContain('<p role="status"');
     }
     const summarize = source("components/summarize-view.tsx");
-    expect(summarize).toContain("<Alert");
-    expect(summarize).toContain("AlertDescription");
+    // La alerta de error ya no es el Alert de shadcn: con el
+    // rediseño Wonder (2 ene 2027) es la tarjeta tonal coral dentro
+    // de la tarjeta del formulario, con el mismo role="alert" y el
+    // mismo id estable que enlaza el campo (WCAG 3.3.1, fijado
+    // sobre el render en summarize-view-error-link.test.ts).
+    expect(summarize).toContain('role="alert"');
+    expect(summarize).toContain('id="summarize-error"');
     expect(source("components/ui/alert.tsx")).toContain('role="alert"');
     expect(summarize).toContain("ui.longSummaryNote");
     expect(summarize).toContain("onStatus");

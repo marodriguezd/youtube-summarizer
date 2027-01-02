@@ -5,24 +5,23 @@ import {
   type FormEvent,
   type RefObject,
 } from "react";
-import { Check, Copy, MessageCircle, Send, TriangleAlert } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Link2,
+  MessageCircle,
+  Send,
+  TriangleAlert,
+} from "lucide-react";
 
-import { SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS } from "@/core/verify";
+import { SUMMARY_MAX_CHARS, SUMMARY_MIN_CHARS, pyLen } from "@/core/verify";
 import { toWhatsAppFormat } from "@/core/whatsapp";
 import { toTelegramFormat } from "@/core/telegram";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { GROUP_LABEL } from "@/components/group-label";
+import { HAIRLINE, HAIRLINE_CTA } from "@/components/ui/lame";
+import { Squircle } from "@/components/ui/squircle";
+import { ExpressiveLoader } from "@/components/expressive-loader";
 import { SummaryText } from "@/components/summary-text";
 import {
   SummarizeError,
@@ -49,10 +48,122 @@ export interface SummarizeViewDeps {
   onWorkingChange(working: boolean): void;
 }
 
+// La vista viste la gramática del rediseño Wonder (ficha del 2 ene
+// 2027, la de Zen): cabecera de vista con kicker + titular Syne,
+// tarjetas que dibuja el motor Lamé (Squircle) — el formulario en la
+// elevada, el resto en el monolito —, el campo rehundido en el well,
+// los estados (trabajando / error) resueltos DENTRO de las tarjetas
+// y los chips de banda y de etapa como z-chip. Las hairlines que el
+// motor no exporta como constante (foco, error, menta, ámbar) se
+// componen aquí con color-mix sobre el token de la familia, con las
+// alphas de la preview aprobada (parada superior más marcada).
+
+/** Kicker de la ficha: 9,5 px, tracking .11em, en el primario. */
+const KICKER =
+  "text-[9.5px] font-bold tracking-[0.11em] text-primary uppercase";
+
+type Hairline = readonly [string, string, string];
+
+const mix = (token: string, alpha: number): string =>
+  `color-mix(in srgb, var(${token}) ${alpha}%, transparent)`;
+
+const HAIRLINE_FOCUS: Hairline = [
+  mix("--primary", 55),
+  mix("--primary", 28),
+  mix("--primary", 28),
+];
+const HAIRLINE_ERROR: Hairline = [
+  mix("--destructive", 55),
+  mix("--destructive", 26),
+  mix("--destructive", 26),
+];
+const HAIRLINE_ERROR_SOFT: Hairline = [
+  mix("--destructive", 32),
+  mix("--destructive", 13),
+  mix("--destructive", 13),
+];
+const HAIRLINE_MINT: Hairline = [
+  mix("--on-mint-container", 36),
+  mix("--on-mint-container", 14),
+  mix("--on-mint-container", 14),
+];
+const HAIRLINE_AMBER: Hairline = [
+  mix("--tertiary", 36),
+  mix("--tertiary", 14),
+  mix("--tertiary", 14),
+];
+
+/** Etiqueta larga de cada etapa: la que anuncia la línea de estado. */
+const STAGE_KEYS: Record<SummarizeStage, string> = {
+  "transcript-notegpt": "ui.stageNoteGpt",
+  "transcript-captions": "ui.stageCaptions",
+  summary: "ui.stageSummary",
+};
+
+/** Palabra de estado en Syne de la tarjeta «trabajando». */
+const WORKING_KEYS: Record<SummarizeStage, string> = {
+  "transcript-notegpt": "ui.workingNoteGpt",
+  "transcript-captions": "ui.workingCaptions",
+  summary: "ui.workingSummary",
+};
+
+/** Etiqueta corta de cada etapa en el chip del stepper. */
+const STEP_KEYS: Record<SummarizeStage, string> = {
+  "transcript-notegpt": "ui.stepNoteGpt",
+  "transcript-captions": "ui.stepCaptions",
+  summary: "ui.stepSummary",
+};
+
 /** Primera línea del resumen sin markdown: el título del vídeo, como en el historial. */
 function summaryTitle(summary: string, fallback: string): string {
   const first = summary.split("\n").find((line) => line.trim()) ?? "";
   return first.replace(/\*\*/g, "").trim() || fallback;
+}
+
+/**
+ * El chip de banda (z-chip de la ficha: glifo + cifra tabular,
+ * nunca solo color): menta con check dentro de la banda, ámbar con
+ * aviso fuera. Lo comparten la tarjeta del resultado y la del
+ * último resumen — la del último calcula su conteo del propio texto
+ * guardado (pyLen, el mismo conteo del controlador).
+ */
+function BandChip({
+  count,
+  inBand,
+  lang,
+}: {
+  count: number;
+  inBand: boolean;
+  lang: string;
+}) {
+  return (
+    <Squircle
+      as="span"
+      radius={10}
+      exponent={3.6}
+      fill={inBand ? "var(--mint-container)" : "var(--tertiary-container)"}
+      stroke={inBand ? HAIRLINE_MINT : HAIRLINE_AMBER}
+      title={t("ui.charCountTitle", lang)}
+      className={`inline-flex items-center gap-[5px] px-2.5 py-[5px] text-[10.5px] font-semibold whitespace-nowrap ${
+        inBand
+          ? "text-[var(--on-mint-container)]"
+          : "text-[var(--on-tertiary-container)]"
+      }`}
+    >
+      {inBand ? (
+        <Check size={11} aria-hidden="true" />
+      ) : (
+        <TriangleAlert size={11} aria-hidden="true" />
+      )}
+      <span className="tabular-nums">
+        {t("ui.charCount", lang, {
+          count,
+          min: SUMMARY_MIN_CHARS,
+          max: SUMMARY_MAX_CHARS,
+        })}
+      </span>
+    </Squircle>
+  );
 }
 
 /**
@@ -61,7 +172,10 @@ function summaryTitle(summary: string, fallback: string): string {
  * tarjeta del resultado fresco y la del último resumen — la del
  * último la ganó en la v0.6.1, para poder recuperar el resumen
  * anterior antes de pedir uno nuevo que lo reemplace en la tarjeta
- * (el anterior se queda en el Historial, como siempre).
+ * (el anterior se queda en el Historial, como siempre). En la
+ * gramática nueva son z-btn: la copia de Discord es la acción que
+ * produce y va en el CTA de la familia; WhatsApp y Telegram, en la
+ * elevada-2 (var(--muted)).
  */
 function CopyActions({
   summary,
@@ -72,35 +186,49 @@ function CopyActions({
   lang: string;
   onCopy: (text: string, statusKey: string) => void;
 }) {
+  const btn =
+    "inline-flex min-h-[33px] cursor-pointer items-center justify-center gap-1.5 px-[11px] py-1.5 text-[11px] font-semibold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:[outline-color:var(--ring)]";
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button
+    <div className="flex flex-wrap gap-[7px]">
+      <Squircle
+        as="button"
         type="button"
-        size="action"
-        className="hover:bg-primary"
+        radius={13}
+        exponent={3.7}
+        fill="var(--cta)"
+        stroke={HAIRLINE_CTA}
+        className={`${btn} text-[var(--cta-foreground)]`}
         onClick={() => onCopy(summary, "ui.copied")}
       >
-        <Copy data-icon="inline-start" />
+        <Copy size={13} aria-hidden="true" />
         {t("ui.copy", lang)}
-      </Button>
-      <Button
+      </Squircle>
+      <Squircle
+        as="button"
         type="button"
-        variant="outline"
-        size="action"
+        radius={13}
+        exponent={3.7}
+        fill="var(--muted)"
+        stroke={HAIRLINE}
+        className={`${btn} text-[var(--subtle-foreground)]`}
         onClick={() => onCopy(toWhatsAppFormat(summary), "ui.copiedWhatsApp")}
       >
-        <MessageCircle data-icon="inline-start" />
+        <MessageCircle size={13} aria-hidden="true" />
         {t("ui.copyWhatsApp", lang)}
-      </Button>
-      <Button
+      </Squircle>
+      <Squircle
+        as="button"
         type="button"
-        variant="outline"
-        size="action"
+        radius={13}
+        exponent={3.7}
+        fill="var(--muted)"
+        stroke={HAIRLINE}
+        className={`${btn} text-[var(--subtle-foreground)]`}
         onClick={() => onCopy(toTelegramFormat(summary), "ui.copiedTelegram")}
       >
-        <Send data-icon="inline-start" />
+        <Send size={13} aria-hidden="true" />
         {t("ui.copyTelegram", lang)}
-      </Button>
+      </Squircle>
     </div>
   );
 }
@@ -126,6 +254,12 @@ export function SummarizeView({
   const [errorKind, setErrorKind] = useState<SummarizeErrorKind | null>(null);
   const [result, setResult] = useState<SummarizeResult | null>(null);
   const [thumbVisible, setThumbVisible] = useState(true);
+  const [urlFocused, setUrlFocused] = useState(false);
+  // La tarjeta «trabajando» enseña la etapa en curso y el pipeline
+  // del run: son presentación de lo que el controlador anuncia por
+  // onStage, sin tocar su lógica.
+  const [stage, setStage] = useState<SummarizeStage | null>(null);
+  const [steps, setSteps] = useState<SummarizeStage[]>([]);
   const resultPre = useRef<HTMLPreElement>(null);
   const latestPre = useRef<HTMLPreElement>(null);
 
@@ -164,17 +298,24 @@ export function SummarizeView({
     // main.ts los pliega y persiste antes de leerlos aquí.
     onBeforeRun();
     const settings = getSettings();
+    // El pipeline que el stepper enseña es el que el controlador va
+    // a recorrer: NoteGPT solo entra si hay credenciales (la misma
+    // condición con la que ui/controller compone su cadena).
+    setSteps(
+      settings.ngEmail.trim() && settings.ngPassword
+        ? ["transcript-notegpt", "transcript-captions", "summary"]
+        : ["transcript-captions", "summary"],
+    );
+    setStage(null);
     try {
       const http = await createHttp();
       // Cada sub-paso anuncia su etiqueta propia: la vista dice qué
-      // proveedor está corriendo de verdad en cada momento.
-      const STAGE_KEYS: Record<SummarizeStage, string> = {
-        "transcript-notegpt": "ui.stageNoteGpt",
-        "transcript-captions": "ui.stageCaptions",
-        summary: "ui.stageSummary",
+      // proveedor está corriendo de verdad en cada momento — en la
+      // línea de estado de la app y en la tarjeta «trabajando».
+      const stageText = (next: SummarizeStage): void => {
+        onStatus(t(STAGE_KEYS[next], lang));
+        setStage(next);
       };
-      const stageText = (stage: SummarizeStage): void =>
-        onStatus(t(STAGE_KEYS[stage], lang));
       const value = await summarizeVideo(
         {
           http,
@@ -225,26 +366,82 @@ export function SummarizeView({
   };
 
   // Solo el error de URL/vídeo marca el campo y se vincula a él
-  // (aria-describedby → el Alert, WCAG 3.3.1): es el que el usuario
-  // corrige editando este input. Los errores de sistema (credenciales,
-  // transcripción, Gemini) no son de este campo: viven solo en el
-  // Alert genérico y el input no los referencia.
+  // (aria-describedby → la tarjeta de error, WCAG 3.3.1): es el que
+  // el usuario corrige editando este input. Los errores de sistema
+  // (credenciales, transcripción, Gemini) no son de este campo:
+  // viven en la misma tarjeta tonal coral, pero el input no los
+  // referencia ni se tiñe por ellos.
   const urlInvalid = errorKind === "invalid-url";
+
+  // El trazo del pozo sigue a la familia del momento: error si el
+  // campo es el marcado, primario con el foco dentro (la preview lo
+  // pinta así en la pantalla de trabajo), hairline neutra en reposo.
+  const wellStroke = urlInvalid
+    ? HAIRLINE_ERROR
+    : urlFocused
+      ? HAIRLINE_FOCUS
+      : HAIRLINE;
+
+  // La etapa que enseña la tarjeta «trabajando»: la última anunciada
+  // o, antes de la primera (mientras se crea el transporte), la
+  // primera del pipeline. El % es la fracción de etapas completadas
+  // — el controlador no expone un progreso más fino y la vista no
+  // inventa otro.
+  const activeStage: SummarizeStage = stage ?? steps[0] ?? "summary";
+  const stageIndex = Math.max(0, steps.indexOf(activeStage));
+  const percent =
+    steps.length > 0 ? Math.round((stageIndex / steps.length) * 100) : 0;
+
+  // El conteo del último resumen sale de su propio texto guardado.
+  const latestCount = latest ? pyLen(latest.summary) : 0;
+  const latestInBand =
+    SUMMARY_MIN_CHARS <= latestCount && latestCount <= SUMMARY_MAX_CHARS;
 
   return (
     <>
-      <Card>
-        <CardContent>
-          <form onSubmit={onSubmit} className="flex flex-col gap-3">
-            <FieldGroup className="gap-3">
-              <Field
-                className="gap-3"
-                data-invalid={urlInvalid || undefined}
-              >
-                <FieldLabel htmlFor="url" className={GROUP_LABEL}>
-                  {t("ui.urlLabel", lang)}
-                </FieldLabel>
-                <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-0.5">
+        <div>
+          {/* El kicker es la etiqueta de navegación sin su emoji
+              heredado, como hace ui/main.ts con las suyas: los
+              componentes nuevos ponen el texto, no el glifo. */}
+          <p className={`m-0 ${KICKER}`}>
+            {t("ui.navSummarize", lang).replace(/^[^\p{L}]+/u, "")}
+          </p>
+          <h2 className="font-display mt-[3px] text-[19px] leading-tight font-bold">
+            {t("ui.viewSummarizeTitle", lang)}
+          </h2>
+        </div>
+        <span className="text-xs text-muted-foreground">
+          {t("ui.viewSummarizeNote", lang)}
+        </span>
+      </div>
+
+      <Squircle
+        radius={18}
+        exponent={3.8}
+        fill="var(--popover)"
+        stroke={HAIRLINE}
+        className="p-[15px]"
+      >
+        <form onSubmit={onSubmit} className="flex flex-col">
+          <FieldGroup className="gap-0">
+            <Field className="gap-0" data-invalid={urlInvalid || undefined}>
+              <FieldLabel htmlFor="url" className={KICKER}>
+                {t("ui.urlLabel", lang)}
+              </FieldLabel>
+              <div className="mt-[9px] flex items-stretch gap-[9px]">
+                <Squircle
+                  radius={14}
+                  exponent={3.7}
+                  fill="var(--well)"
+                  stroke={wellStroke}
+                  className="flex min-w-0 flex-1 items-center gap-2 px-3"
+                >
+                  <Link2
+                    size={15}
+                    aria-hidden="true"
+                    className="shrink-0 text-muted-foreground"
+                  />
                   <Input
                     id="url"
                     type="text"
@@ -255,109 +452,210 @@ export function SummarizeView({
                     aria-describedby={urlInvalid ? "summarize-error" : undefined}
                     value={url}
                     onChange={(event) => setUrl(event.target.value)}
-                    size="field"
-                    className="flex-1"
+                    onFocus={() => setUrlFocused(true)}
+                    onBlur={() => setUrlFocused(false)}
+                    className="mt-0 h-auto min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 py-[0.55rem] shadow-none outline-none placeholder:text-muted-foreground focus-visible:border-transparent focus-visible:ring-0 aria-invalid:border-transparent aria-invalid:ring-0"
                   />
-                  <Button
-                    type="submit"
-                    size="action"
-                    disabled={working}
-                    className="hover:bg-primary disabled:pointer-events-auto disabled:opacity-60"
-                  >
-                    {t("ui.summarize", lang)}
-                  </Button>
-                </div>
-              </Field>
-            </FieldGroup>
-          </form>
-        </CardContent>
-      </Card>
+                </Squircle>
+                <Squircle
+                  as="button"
+                  type="submit"
+                  radius={13}
+                  exponent={3.7}
+                  fill="var(--cta)"
+                  stroke={HAIRLINE_CTA}
+                  disabled={working}
+                  className="inline-flex min-h-[46px] cursor-pointer items-center justify-center px-5 text-[13px] font-semibold text-[var(--cta-foreground)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:[outline-color:var(--ring)] disabled:opacity-55"
+                >
+                  {t("ui.summarize", lang)}
+                </Squircle>
+              </div>
+            </Field>
+          </FieldGroup>
 
+          {error !== "" && (
+            <Squircle
+              id="summarize-error"
+              role="alert"
+              radius={14}
+              exponent={3.7}
+              fill="var(--error-container)"
+              stroke={HAIRLINE_ERROR_SOFT}
+              className="mt-[11px] flex items-start gap-[10px] px-[13px] py-[11px]"
+            >
+              <TriangleAlert
+                size={16}
+                aria-hidden="true"
+                className="mt-[1px] shrink-0 text-[var(--destructive)]"
+              />
+              <span className="text-[12.5px] leading-[1.55] whitespace-pre-wrap text-[var(--on-error-container)]">
+                {error}
+              </span>
+            </Squircle>
+          )}
+        </form>
+      </Squircle>
+
+      {working && (
+        <Squircle
+          radius={18}
+          exponent={3.8}
+          fill="var(--card)"
+          stroke={HAIRLINE}
+          className="p-4"
+        >
+          <div className="flex items-center gap-[13px]">
+            <ExpressiveLoader />
+            <div className="min-w-0">
+              <p className="font-display m-0 text-[17px] leading-tight font-bold">
+                {t(WORKING_KEYS[activeStage], lang)}
+              </p>
+              <p className="m-0 mt-[2px] text-[13px] text-muted-foreground">
+                {t(STAGE_KEYS[activeStage], lang)}
+              </p>
+            </div>
+            <Squircle
+              as="span"
+              radius={10}
+              exponent={3.6}
+              fill="var(--muted)"
+              stroke={HAIRLINE}
+              className="ml-auto inline-flex items-center px-2.5 py-[5px] text-[10.5px] font-semibold whitespace-nowrap text-[var(--subtle-foreground)]"
+            >
+              <span className="tabular-nums">{percent} %</span>
+            </Squircle>
+          </div>
+          <div className="mt-[14px] flex flex-wrap gap-1.5">
+            {steps.map((step, i) => {
+              const state =
+                i < stageIndex ? "done" : i === stageIndex ? "current" : "todo";
+              return (
+                <Squircle
+                  key={step}
+                  as="span"
+                  radius={10}
+                  exponent={3.6}
+                  fill={
+                    state === "done"
+                      ? "var(--mint-container)"
+                      : state === "current"
+                        ? "var(--cta)"
+                        : "var(--muted)"
+                  }
+                  stroke={
+                    state === "done"
+                      ? HAIRLINE_MINT
+                      : state === "current"
+                        ? HAIRLINE_CTA
+                        : HAIRLINE
+                  }
+                  className={`inline-flex items-center gap-[5px] px-2.5 py-[5px] text-[10.5px] font-semibold whitespace-nowrap ${
+                    state === "done"
+                      ? "text-[var(--on-mint-container)]"
+                      : state === "current"
+                        ? "text-[var(--cta-foreground)]"
+                        : "text-muted-foreground"
+                  }`}
+                >
+                  {state === "done" ? (
+                    <Check size={11} aria-hidden="true" />
+                  ) : (
+                    <span className="font-bold tabular-nums">{i + 1}</span>
+                  )}
+                  {t(STEP_KEYS[step], lang)}
+                </Squircle>
+              );
+            })}
+          </div>
+          <div className="mt-[14px] h-[7px] overflow-hidden rounded-full bg-[var(--well)] shadow-[inset_0_0_0_1px_var(--hairline-mid)]">
+            <div
+              className="h-full rounded-full transition-[width] duration-500"
+              style={{
+                width: `${percent}%`,
+                background:
+                  "linear-gradient(90deg, var(--primary), var(--on-mint-container))",
+              }}
+            />
+          </div>
+        </Squircle>
+      )}
       {working && longRun && (
-        <p className="m-0 text-sm text-muted-foreground">
+        <p className="m-0 text-[13px] leading-[1.55] text-muted-foreground">
           {t("ui.longSummaryNote", lang)}
         </p>
       )}
-      {error !== "" && (
-        <Alert variant="destructive" id="summarize-error">
-          <AlertDescription className="whitespace-pre-wrap">
-            {error}
-          </AlertDescription>
-        </Alert>
-      )}
 
       {result && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-start gap-3">
-              {thumbVisible && (
-                <img
-                  src={`https://i.ytimg.com/vi/${result.videoId}/hqdefault.jpg`}
-                  alt=""
-                  className="w-32 shrink-0 rounded-lg"
-                  onError={() => setThumbVisible(false)}
+        <Squircle
+          radius={18}
+          exponent={3.8}
+          fill="var(--popover)"
+          stroke={HAIRLINE}
+          className="p-[15px]"
+        >
+          <div className="flex items-start gap-[13px]">
+            {thumbVisible && (
+              <img
+                src={`https://i.ytimg.com/vi/${result.videoId}/hqdefault.jpg`}
+                alt=""
+                className="aspect-video w-[168px] max-w-[45%] shrink-0 rounded-[13px] object-cover"
+                onError={() => setThumbVisible(false)}
+              />
+            )}
+            <div className="min-w-0">
+              <p className={`m-0 ${KICKER}`}>{t("ui.resultTitle", lang)}</p>
+              <h2 className="mt-[5px] text-[15px] leading-snug font-bold">
+                {summaryTitle(result.summary, result.videoUrl)}
+              </h2>
+              <div className="mt-2">
+                <BandChip
+                  count={result.charCount}
+                  inBand={result.inBand}
+                  lang={lang}
                 />
-              )}
-              <div className="flex min-w-0 flex-col items-start gap-1.5">
-                <CardTitle asChild>
-                  <h2>{t("ui.resultTitle", lang)}</h2>
-                </CardTitle>
-                <p className="m-0 font-semibold">
-                  {summaryTitle(result.summary, result.videoUrl)}
-                </p>
-                <Badge
-                  variant={result.inBand ? "default" : "warning"}
-                  title={t("ui.charCountTitle", lang)}
-                >
-                  {result.inBand ? <Check /> : <TriangleAlert />}
-                  {t("ui.charCount", lang, {
-                    count: result.charCount,
-                    min: SUMMARY_MIN_CHARS,
-                    max: SUMMARY_MAX_CHARS,
-                  })}
-                </Badge>
               </div>
             </div>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <SummaryText ref={resultPre} className="max-h-[50vh]">
-              {result.summary}
-            </SummaryText>
-            <CopyActions
-              summary={result.summary}
-              lang={lang}
-              onCopy={onCopy}
-            />
-          </CardContent>
-        </Card>
+          </div>
+          <SummaryText ref={resultPre} className="mt-[13px] max-h-[50vh]">
+            {result.summary}
+          </SummaryText>
+          <div className="mt-3">
+            <CopyActions summary={result.summary} lang={lang} onCopy={onCopy} />
+          </div>
+        </Squircle>
       )}
 
       {!result && latest && (
-        <Card>
-          <CardHeader className="gap-2">
-            <CardTitle asChild className={GROUP_LABEL}>
-              <h2>{t("ui.resultTitle", lang)}</h2>
-            </CardTitle>
-            <CardAction>
-              <span className="text-sm text-muted-foreground">
-                {new Date(latest.createdAt).toLocaleString(lang)}
-              </span>
-            </CardAction>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <p className="m-0 font-semibold">
-              {summaryTitle(latest.summary, latest.url)}
-            </p>
-            <SummaryText ref={latestPre} className="max-h-40">
-              {latest.summary}
-            </SummaryText>
+        <Squircle
+          radius={18}
+          exponent={3.8}
+          fill="var(--card)"
+          stroke={HAIRLINE}
+          className="p-[15px]"
+        >
+          <div className="flex items-baseline justify-between gap-[10px]">
+            <p className={`m-0 ${KICKER}`}>{t("ui.latestTitle", lang)}</p>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {new Date(latest.createdAt).toLocaleString(lang)}
+            </span>
+          </div>
+          <h2 className="mt-[9px] text-[15px] leading-snug font-bold">
+            {summaryTitle(latest.summary, latest.url)}
+          </h2>
+          <div className="mt-[9px]">
+            <BandChip count={latestCount} inBand={latestInBand} lang={lang} />
+          </div>
+          <SummaryText ref={latestPre} className="mt-[13px] max-h-40">
+            {latest.summary}
+          </SummaryText>
+          <div className="mt-3">
             <CopyActions
               summary={latest.summary}
               lang={lang}
               onCopy={(text, statusKey) => onCopy(text, statusKey, latestPre)}
             />
-          </CardContent>
-        </Card>
+          </div>
+        </Squircle>
       )}
     </>
   );
