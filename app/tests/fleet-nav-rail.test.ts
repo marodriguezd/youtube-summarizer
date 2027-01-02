@@ -114,6 +114,18 @@ describe("FleetNavRail — the desktop presentation", () => {
     expect(rail).not.toContain("backdrop-blur-[32px]");
   });
 
+  it("corner-shape writes half the Lamé exponent (auditoría geométrica, 2 ene 2027)", () => {
+    // El parámetro de superellipse() NO es el exponente de Lamé:
+    // la curva CSS se define con exponente 2k, así que se escribe
+    // la mitad (n3.7 → 1.85; chips n3.6 → 1.8). Medido en píxel:
+    // 1.85 → cruce diagonal 3,30 px contra la teoría 3,38 a
+    // r14·n3.7; 3.7 → 0,94 px (esquina casi cuadrada).
+    const css = source("ui/tailwind.css");
+    expect(css).toContain("corner-shape: superellipse(1.85)");
+    expect(css).toContain("corner-shape: superellipse(1.8)");
+    expect(css).not.toContain("corner-shape: superellipse(3.7)");
+  });
+
   it("focus ring is the house --ring token, not the selection color", () => {
     // Decisión de Miguel (wcag B-4): el foco de la navegación usa
     // --ring; el rail nace ya con ese anillo.

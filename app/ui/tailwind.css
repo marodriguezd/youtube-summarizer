@@ -234,17 +234,27 @@
    activo (aria-current) el degradado de la pastilla y su silueta —
    radio r14 (el de la ficha para la cápsula) y corner-shape
    superelipse donde el motor lo soporta (Chromium/WebKit
-   recientes) — el parámetro de superellipse() es el mismo
-   exponente Lamé de la ficha, 3.7 (verificado por el crítico de
-   R3: con él el punto diagonal coincide con el del motor); sin
-   soporte, queda el radio, que es la reserva honesta.
+   recientes); sin soporte, queda el radio, que es la reserva
+   honesta.
+   OJO con el parámetro: el de superellipse() NO es el exponente
+   de Lamé — la curva CSS se define con exponente 2k, así que el
+   valor a escribir es la mitad del exponente de la ficha
+   (n3.7 → 1.85). Verificado por medición en píxel el 2 ene 2027
+   (experimento controlado: botón 116×52, radio 14, DSF 3, cruce
+   diagonal medido): superellipse(1.85) → 3,30 px, contra la
+   teoría Lamé r14·n3.7 del motor (3,38 px); superellipse(3.7)
+   → 0,94 px (exponente efectivo ~7,4, la esquina casi cuadrada);
+   sin corner-shape (arco circular r14) → 5,66 px. La corrección
+   que en R3 subió el valor de 1.85 a 3.7 «porque el parámetro es
+   el exponente» era errónea contra la especificación CSS y
+   pintaba las esquinas demasiado llenas.
    La hairline superior va como sombra interior y la sombra card
    como sombra exterior. background-image pinta sobre el
    background-color que el módulo pone por su variable. */
 #pilot-nav nav button[aria-current="page"] {
   background-image: var(--pill-gradient);
   border-radius: 14px;
-  corner-shape: superellipse(3.7);
+  corner-shape: superellipse(1.85);
   box-shadow:
     inset 0 1px 0 var(--pill-hairline-top),
     0 8px 14px rgb(9 12 18 / 0.3);
@@ -253,12 +263,29 @@
 /* La silueta Lamé del menú de idioma: el contenido de Radix va
    portalizado y su posicionamiento no se toca — la app le da por
    CSS el radio r16 de la preview y la superelipse donde el motor
-   la soporta (el mismo patrón que la cápsula de arriba); sin
+   la soporta (el mismo patrón que la cápsula de arriba, con el
+   parámetro partido por dos: ver la nota de la cápsula); sin
    corner-shape, queda el radio como reserva. La opacidad del menú
    no vive aquí: nace en el primitivo (monolito opaco, sin blur). */
 .language-menu-content {
   border-radius: 16px;
-  corner-shape: superellipse(3.7);
+  corner-shape: superellipse(1.85);
+}
+
+/* Los ítems y la pastilla viajera del menú: el primitivo les da
+   radios genéricos (rounded-md en los ítems, rounded-lg en la
+   pastilla y en el className de los ítems de idioma) que no son
+   de la familia; bajo el ámbito del contenido se les da la
+   geometría de chip de la ficha (r10–11·n3.6 → radio 10 y
+   parámetro 1.8, la mitad del exponente) sin tocar el primitivo.
+   La pastilla sigue animando igual: la regla solo cambia la
+   forma de la esquina, no toca transform ni height. */
+.language-menu-content [role="menuitem"],
+.language-menu-content [role="menuitemradio"],
+.language-menu-content [data-slot="dropdown-menu-radio-item"],
+.language-menu-content .language-menu-highlight {
+  border-radius: 10px;
+  corner-shape: superellipse(1.8);
 }
 
 /* Regla de cesión (ficha): con la hoja modal abierta, la cabecera

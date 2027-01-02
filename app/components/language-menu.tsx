@@ -148,7 +148,7 @@ export function LanguageMenu({
           <span
             ref={pill}
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 right-0 left-0 h-0 rounded-lg bg-accent will-change-[transform,height]"
+            className="language-menu-highlight pointer-events-none absolute top-0 right-0 left-0 h-0 rounded-lg bg-accent will-change-[transform,height]"
           />
           {CODES.map((code) => (
             <DropdownMenuRadioItem

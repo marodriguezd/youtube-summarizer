@@ -41,6 +41,11 @@ describe("language menu — house component wiring", () => {
     expect(menu).toContain("DropdownMenuRadioItem");
     expect(menu).toContain("bg-accent");
     expect(menu).toContain("springTo");
+    // La pastilla viajera lleva su clase propia: la regla de
+    // tailwind.css bajo .language-menu-content le da la geometría
+    // de chip Lamé (radio 10, superellipse(1.8)) sin tocar el
+    // primitivo ni su animación (transform/height intactos).
+    expect(menu).toContain("language-menu-highlight");
   });
 
   it("main.ts no longer wires the vanilla menu elements", () => {

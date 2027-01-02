@@ -124,6 +124,24 @@ describe("Squircle", () => {
     expect(motor?.getAttribute("class")).toContain("z-[-1]");
   });
 
+  it("la raíz lleva el radio y la corner-shape de su silueta: el contorno de foco sigue la Lamé", () => {
+    // La raíz no pinta fondo (lo pinta el SVG), así que el radio y
+    // la corner-shape que recibe solo moldean su outline de foco.
+    // El parámetro CSS es la mitad del exponente (la curva CSS usa
+    // exponente 2k): n3.7 → superellipse(1.85).
+    const el = mount(
+      <Squircle radius={13} exponent={3.7} fill="#224434">
+        Foco
+      </Squircle>,
+    );
+    const rootEl = el.firstElementChild as HTMLElement;
+    expect(rootEl.style.borderRadius).toBe("13px");
+    // happy-dom no conoce corner-shape como propiedad CSS: React
+    // la deja asignada sobre el objeto style y así se comprueba.
+    const applied = rootEl.style as unknown as Record<string, string>;
+    expect(applied.cornerShape).toBe("superellipse(1.85)");
+  });
+
   it("como botón: el elemento es un BUTTON y conserva el contenido", () => {
     const el = mount(
       <Squircle as="button" type="button" radius={13} exponent={3.7} fill="#224434">
