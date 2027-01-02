@@ -1,0 +1,106 @@
+# Compilación de depuración a demanda (solo workflow_dispatch): verifica
+# que la app compila entera — el APK de Android y la cáscara Rust de
+# escritorio — SIN publicar release y SIN tocar ningún secreto de firma.
+# release.yml siempre publica (y exige los secretos), así que hacía falta
+# una ruta de verificación que no deje nada publicado: lo único que sale
+# de aquí es el APK debug como artefacto del propio run. La depuración
+# de Android se firma con la clave debug estándar del SDK y la cáscara
+# no firma nada. Los setups y pines espejan release.yml.
+name: Build debug
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  debug-android:
+    name: Android debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install app dependencies
+        run: npm ci
+        working-directory: app
+
+      - name: Build web assets and sync Android
+        run: |
+          npm run build
+          npx cap sync android
+        working-directory: app
+
+      - name: Build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+        working-directory: app/android
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: youtube-summarizer-debug-apk
+          path: app/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  # Escritorio (Tauri) en Linux: la prueba es que la cáscara Rust compila
+  # entera en perfil debug, incluida la cadena keyring/dbus. No se sube
+  # artefacto de este job: el binario debug pesa demasiado y lo que se
+  # verifica es el job en verde.
+  debug-desktop:
+    name: Desktop debug (Rust)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev libssl-dev
+
+      - name: Set up Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: app/src-tauri
+
+      - name: Install app dependencies
+        run: npm ci
+        working-directory: app
+
+      # La cáscara lee los assets web desde ../dist: hay que construirlos
+      # antes de compilar Rust.
+      - name: Build web assets
+        run: npm run build
+        working-directory: app
+
+      - name: Build Rust shell (debug)
+        run: cargo build
+        working-directory: app/src-tauri
