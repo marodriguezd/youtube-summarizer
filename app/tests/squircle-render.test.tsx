@@ -113,6 +113,17 @@ describe("Squircle", () => {
     expect(all[0]?.getAttribute("filter")).toBeNull();
   });
 
+  it("el motor pinta en la capa negativa: bajo todo el contenido", () => {
+    // Guarda del bug del cierre visual (PR #154): con el SVG del
+    // motor en z-0, su relleno tapaba los hijos <svg> y los nodos
+    // de texto (marca sin glifo, pastilla sin texto, CTA sin
+    // etiqueta) con el DOM correcto. Los tests de render no pintan
+    // píxeles; esta aserción de clase es la guarda barata.
+    const el = mount(<Squircle radius={16} exponent={3.7} fill="#224434" />);
+    const motor = el.querySelector("svg");
+    expect(motor?.getAttribute("class")).toContain("z-[-1]");
+  });
+
   it("como botón: el elemento es un BUTTON y conserva el contenido", () => {
     const el = mount(
       <Squircle as="button" type="button" radius={13} exponent={3.7} fill="#224434">
