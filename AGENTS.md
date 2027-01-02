@@ -1,6 +1,6 @@
 # youtube-summarizer — reglas
 
-Bot de Telegram + CLI y app (Tauri + Capacitor) que transcriben y resumen vídeos de YouTube (NoteGPT → youtube-transcript-api → Gemini). El bot es Python 3.14 en `src/`; la app es React 19 + Tailwind 4 + shadcn/Radix (`app/components/`, `app/ui/`) sobre el core TypeScript recreado en `app/core/`, sin Python. El resumen va en doble vía — corta y jerárquica por bloques (≥4.000 palabras) — con jueces Decisions sobre los bloques, sobre la salida y sobre la salida formateada, implementados en el core TS y espejados en el bot. La banda 1780–1980 es puerta dura: `callGemini` solo devuelve resúmenes verificados o lanza tras agotar intentos y modelos.
+Bot de Telegram + CLI y app (Tauri + Capacitor) que transcriben y resumen vídeos de YouTube (NoteGPT → youtube-transcript-api → Gemini). El bot es Python 3.14 en `src/`; la app es React 19 + Tailwind 4 + shadcn/Radix (`app/components/`, `app/ui/`) sobre el core TypeScript recreado en `app/core/`, sin Python. El resumen va en doble vía — corta y jerárquica por bloques (la puerta son los tokens: pase único hasta 12.000, bloques objetivo de 8.000, síntesis recursiva con el mismo techo; decisión de Miguel del 2 ene 2027) — con jueces Decisions sobre los bloques, sobre la salida y sobre la salida formateada, implementados en el core TS y espejados en el bot. La banda 1780–1980 es puerta dura: `callGemini` solo devuelve resúmenes verificados o lanza tras agotar intentos y modelos.
 
 ## Las puertas (guantelete por producto)
 

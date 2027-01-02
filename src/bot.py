@@ -21,17 +21,17 @@ logging.basicConfig(
 log = logging.getLogger("bot")
 
 try:
-    from .blocks import HIERARCHICAL_MIN_WORDS, count_words
+    from .blocks import SINGLE_PASS_MAX_TOKENS, estimate_tokens
     from .decisions import compose_judges
-    from .gemini import redact_secrets
+    from .gemini import create_token_counter, redact_secrets
     from .i18n import t
     from .summarize import chunk_message, summarize_transcript
     from .transcriber import extract_video_id, fetch_transcript, note_login
     from .verify import clean_result, verify_summary
 except ImportError:
-    from src.blocks import HIERARCHICAL_MIN_WORDS, count_words
+    from src.blocks import SINGLE_PASS_MAX_TOKENS, estimate_tokens
     from src.decisions import compose_judges
-    from src.gemini import redact_secrets
+    from src.gemini import create_token_counter, redact_secrets
     from src.i18n import t
     from src.summarize import chunk_message, summarize_transcript
     from src.transcriber import extract_video_id, fetch_transcript, note_login
@@ -399,7 +399,7 @@ def main():
 
                     log.info(f"Transcripción: {len(transcript)} chars")
 
-                    if count_words(transcript) >= HIERARCHICAL_MIN_WORDS:
+                    if estimate_tokens(transcript) > SINGLE_PASS_MAX_TOKENS:
                         tg_send(chat_id, t("bot.long_summary_note"))
 
                     video_url = f"https://youtu.be/{video_id}"
@@ -412,6 +412,7 @@ def main():
                             os.environ.get("SUMMARY_LANGUAGE", "es"),
                             judge=judge,
                             format_judge=format_judge,
+                            token_counter=create_token_counter(GOOGLE_API_KEY),
                         )
                     except RuntimeError as e:
                         log.error(f"Gemini error: {redact_secrets(str(e))}")

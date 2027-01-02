@@ -7,19 +7,19 @@ import os
 import sys
 
 try:
-    from .blocks import HIERARCHICAL_MIN_WORDS, count_words
+    from .blocks import SINGLE_PASS_MAX_TOKENS, estimate_tokens
     from .config import load_env
     from .decisions import compose_judges
-    from .gemini import redact_secrets
+    from .gemini import create_token_counter, redact_secrets
     from .i18n import t
     from .summarize import summarize_transcript
     from .transcriber import extract_video_id, fetch_transcript, note_login
     from .verify import verify_summary
 except ImportError:
-    from src.blocks import HIERARCHICAL_MIN_WORDS, count_words
+    from src.blocks import SINGLE_PASS_MAX_TOKENS, estimate_tokens
     from src.config import load_env
     from src.decisions import compose_judges
-    from src.gemini import redact_secrets
+    from src.gemini import create_token_counter, redact_secrets
     from src.i18n import t
     from src.summarize import summarize_transcript
     from src.transcriber import extract_video_id, fetch_transcript, note_login
@@ -48,7 +48,7 @@ def run_pipeline(url: str, output: str | None = None):
         sys.exit(1)
 
     print(t("pipeline.transcript_chars", count=len(transcript)), file=sys.stderr)
-    if count_words(transcript) >= HIERARCHICAL_MIN_WORDS:
+    if estimate_tokens(transcript) > SINGLE_PASS_MAX_TOKENS:
         print(t("pipeline.long_summary_note"), file=sys.stderr)
     print(t("pipeline.summarizing"), file=sys.stderr)
 
@@ -61,6 +61,7 @@ def run_pipeline(url: str, output: str | None = None):
             os.environ.get("SUMMARY_LANGUAGE", "es"),
             judge=judge,
             format_judge=format_judge,
+            token_counter=create_token_counter(api_key),
         )
     except RuntimeError as e:
         print(t("pipeline.error", error=redact_secrets(str(e))), file=sys.stderr)

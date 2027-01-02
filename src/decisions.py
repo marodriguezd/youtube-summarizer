@@ -105,8 +105,11 @@ OUTPUT_COVERAGE_LEVELS = [
 # En Free el cuello del juez es TPM (50.000/min), no RPM: el pacing
 # presupuesta 40.000 TPM (margen del 20 %) y cada llamada consume
 # una rodaja de tiempo proporcional a sus tokens estimados.
+# Caracteres por token del estimador: 3,6, la calibración medida
+# con countTokens el 2 ene 2027 (la misma de blocks.py; el 4
+# anterior infraestimaba los tokens ~10 %).
 _TPM_BUDGET = 40_000
-_CHARS_PER_TOKEN = 4
+_CHARS_PER_TOKEN = 3.6
 
 
 class TokenPacer:

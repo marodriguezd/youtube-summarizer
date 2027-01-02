@@ -5,7 +5,7 @@
 // drives both the summary language and the UI language.
 //
 // The summary itself comes from the core's dual path
-// (core/summarize.ts): a single pass under ~4.000 words, the
+// (core/summarize.ts): a single pass up to 12.000 tokens, the
 // hierarchical path above it. The Decisions judges are composed by
 // default from the Gemini key (block judge + output judge + format
 // judge, like the bot's compose_judge) sharing ONE TokenPacer, so
@@ -13,7 +13,7 @@
 // advise, never block, and every verdict and call count lands in
 // the log.
 
-import { HIERARCHICAL_MIN_WORDS, countWords } from "../core/blocks";
+import { SINGLE_PASS_MAX_TOKENS, estimateTokens } from "../core/blocks";
 import { DeadlineExceededError, withDeadline } from "../core/deadline";
 import {
   TokenPacer,
@@ -21,6 +21,7 @@ import {
   createFormatJudge,
   createOutputJudge,
 } from "../core/decisions";
+import { createTokenCounter } from "../core/gemini";
 import type { HttpClient } from "../core/http";
 import { NoteGptClient } from "../core/notegpt";
 import { summarizeTranscript } from "../core/summarize";
@@ -240,7 +241,7 @@ export async function summarizeVideo(
 
     phase = "summary";
     deps.onStage?.("summary");
-    if (countWords(transcript) >= HIERARCHICAL_MIN_WORDS) {
+    if (estimateTokens(transcript) > SINGLE_PASS_MAX_TOKENS) {
       deps.onLongTranscript?.();
     }
     let summary: string;
@@ -254,6 +255,7 @@ export async function summarizeVideo(
         judgeBlock: createBlockJudge(http, apiKey, { log: coreLog, pacer: decisionsPacer }),
         judgeOutput: createOutputJudge(http, apiKey, { log: coreLog, pacer: decisionsPacer }),
         judgeFormat: createFormatJudge(http, apiKey, { log: coreLog, pacer: decisionsPacer }),
+        countTokens: createTokenCounter(http, apiKey),
         log: coreLog,
       });
     } catch (e) {

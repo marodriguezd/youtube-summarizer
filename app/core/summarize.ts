@@ -1,12 +1,17 @@
 // Orquestación de doble vía del resumen (plan 0.4.0 §7).
 //
-// Punto de entrada: summarizeTranscript. Por debajo de
-// HIERARCHICAL_MIN_WORDS palabras delega intacto en callGemini (la
-// vía única de siempre); por encima trocea la transcripción con el
+// Punto de entrada: summarizeTranscript. La puerta es el conteo de
+// tokens (decisión de Miguel, 2 ene 2027): por debajo de
+// SINGLE_PASS_MAX_TOKENS delega intacto en callGemini (la vía
+// única de siempre); por encima trocea la transcripción con el
 // divisor determinista de blocks.ts, resume cada bloque en paralelo
-// con el prompt de bloque y alimenta la síntesis final con los
-// puntos concatenados a través de callGemini: el prompt v3 resume
-// los resúmenes, con su verificador y su banda sin tocar. Con juez
+// con el prompt de bloque y alimenta la síntesis con los puntos
+// concatenados a través de callGemini: el prompt v3 resume los
+// resúmenes, con su verificador y su banda sin tocar. Si los
+// puntos concatenados superan el mismo techo, la síntesis sube por
+// niveles: se agrupan (groupSummaries), se sintetiza cada grupo y
+// se repite hasta que la entrada quepa — los niveles intermedios
+// no se juzgan, son fontanería. Con juez
 // de salida (opcional), el resumen final de ambas vías se contrasta
 // contra su fuente y un suspenso lo regenera una sola vez,
 // entregando el mejor de los dos. Y con juez de formato (opcional),
@@ -20,13 +25,19 @@
 // no parte del cliente.
 
 import type { HttpClient } from "./http";
-import { HIERARCHICAL_MIN_WORDS, countWords, splitIntoBlocks } from "./blocks";
+import {
+  SINGLE_PASS_MAX_TOKENS,
+  estimateTokens,
+  groupSummaries,
+  splitIntoBlocks,
+} from "./blocks";
 import {
   GeminiModelUnavailable,
   callGemini,
   generateText,
   modelsToTry,
   type GeminiOptions,
+  type TokenCounter,
 } from "./gemini";
 import { buildBlockPrompt } from "./prompt";
 import { cleanResult } from "./verify";
@@ -56,7 +67,7 @@ export type BlockJudge = (
 /**
  * Juez de salida (2B.3, jerarquía completa del juez): contrasta el
  * resumen final contra su fuente — la transcripción completa en la
- * vía corta, los resúmenes de bloque concatenados en la jerárquica —
+ * vía corta, la fuente real de la síntesis final en la jerárquica —
  * y devuelve el veredicto con las dos puntuaciones, o null si la
  * API falló (error ≠ suspenso: el resumen procede sin juzgar y el
  * error se cuenta). Un suspenso regenera el resumen una sola vez y
@@ -76,7 +87,7 @@ export type OutputJudge = (
 /**
  * Juez de formato (opción A sobre la salida formateada): contrasta
  * la salida ya formateada (toWhatsAppFormat) contra su fuente —
- * los resúmenes de bloque concatenados en la vía jerárquica, el
+ * la fuente real de la síntesis final en la vía jerárquica, el
  * resumen canónico pre-formato de cada candidato en la corta — y
  * devuelve el veredicto con las dos puntuaciones, o null si la API
  * falló. Un suspenso regenera el RESUMEN una sola vez por
@@ -94,6 +105,13 @@ export interface SummarizeOptions extends GeminiOptions {
   judgeBlock?: BlockJudge;
   judgeOutput?: OutputJudge;
   judgeFormat?: FormatJudge;
+  /**
+   * Contador exacto de tokens para las dos puertas (disparador y
+   * techo de la síntesis). Sin él, o si devuelve null, las puertas
+   * degradan al estimador calibrado de blocks.ts: contar nunca
+   * bloquea.
+   */
+  countTokens?: TokenCounter;
   /** Espaciado mínimo entre arranques de generación (ms). */
   minIntervalMs?: number;
   /** Hilos de bloque simultáneos. */
@@ -102,6 +120,39 @@ export interface SummarizeOptions extends GeminiOptions {
 
 const realSleepMs = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Tope de niveles de agrupación de la síntesis (decisión de
+ * Miguel, 2 ene 2027): si los resúmenes de un nivel siguen
+ * superando el techo U1 tras agruparlos y sintetizarlos este
+ * número de veces, se sintetiza con lo que haya.
+ */
+const MAX_SYNTHESIS_LEVELS = 4;
+
+/**
+ * Tokens de un texto para una puerta de la orquestación: el
+ * conteo exacto (countTokens) si hay contador y responde; si no,
+ * el estimador calibrado de blocks.ts. Contar nunca bloquea: un
+ * contador que lanza degrada a estimación y queda en el log.
+ */
+async function countOrEstimate(
+  counter: TokenCounter | undefined,
+  text: string,
+  log: (message: string) => void,
+): Promise<number> {
+  if (counter !== undefined) {
+    let counted: number | null = null;
+    try {
+      counted = await counter(text);
+    } catch (e) {
+      log(`Contador de tokens: error (${errorMessage(e)}); se estima`);
+    }
+    if (counted !== null) {
+      return counted;
+    }
+  }
+  return estimateTokens(text);
+}
 
 /**
  * Espacia los arranques de generación al ritmo dado: cada wait()
@@ -279,7 +330,9 @@ export async function summarizeTranscript(
   apiKey: string,
   options: SummarizeOptions = {},
 ): Promise<string> {
-  if (countWords(transcript) < HIERARCHICAL_MIN_WORDS) {
+  const log = options.log ?? (() => undefined);
+  const tokens = await countOrEstimate(options.countTokens, transcript, log);
+  if (tokens <= SINGLE_PASS_MAX_TOKENS) {
     if (options.judgeOutput === undefined && options.judgeFormat === undefined) {
       return callGemini(http, transcript, videoUrl, apiKey, options);
     }
@@ -414,15 +467,45 @@ async function summarizeHierarchical(
   );
   await Promise.all(lanes);
 
-  const joinedSummaries = summaries.join("\n\n");
   const callsBeforeSynthesis = counter.calls;
-  // Toda generación del resumen final (síntesis y regeneraciones de
-  // los jueces) pasa por el mismo Pacer de 15 RPM que los bloques:
-  // un solo presupuesto de generación por vídeo.
-  const generateFinal = async (): Promise<string> => {
+  // Toda generación de síntesis (niveles intermedios, final y
+  // regeneraciones de los jueces) pasa por el mismo Pacer de 15
+  // RPM que los bloques: un solo presupuesto de generación por
+  // vídeo.
+  const synthesizeFrom = async (source: string): Promise<string> => {
     await pacer.wait();
-    return callGemini(counted, joinedSummaries, videoUrl, apiKey, options);
+    return callGemini(counted, source, videoUrl, apiKey, options);
   };
+
+  // Recursión de la síntesis con techo U1 (decisión de Miguel,
+  // 2 ene 2027): mientras el texto concatenado del nivel supere
+  // SINGLE_PASS_MAX_TOKENS, se agrupa en grupos bajo el techo y se
+  // sintetiza cada grupo; los resultados forman el nivel siguiente.
+  // Los niveles intermedios no se juzgan: son fontanería. Si el
+  // agrupamiento no puede reducir (un solo grupo) o se agotan los
+  // niveles de seguridad, se sintetiza con lo que haya.
+  let levelSummaries = summaries;
+  let joinedSummaries = levelSummaries.join("\n\n");
+  let levels = 0;
+  while (
+    levels < MAX_SYNTHESIS_LEVELS &&
+    (await countOrEstimate(options.countTokens, joinedSummaries, log)) >
+      SINGLE_PASS_MAX_TOKENS
+  ) {
+    const groups = groupSummaries(levelSummaries);
+    if (groups.length <= 1) {
+      break;
+    }
+    const nextLevel: string[] = [];
+    for (const group of groups) {
+      nextLevel.push(await synthesizeFrom(group.join("\n\n")));
+    }
+    levelSummaries = nextLevel;
+    levels++;
+    joinedSummaries = levelSummaries.join("\n\n");
+  }
+
+  const generateFinal = async (): Promise<string> => synthesizeFrom(joinedSummaries);
   let result = await generateFinal();
   let outputLog = "";
   if (options.judgeOutput !== undefined) {
@@ -456,7 +539,7 @@ async function summarizeHierarchical(
   log(
     `hierarchical_summary blocks=${blocks.length} block_generations=${blockGenerations} ` +
       `judge_retries=${judgeRetries} synthesis_calls=${counter.calls - callsBeforeSynthesis}` +
-      `${outputLog} total_generation_calls=${counter.calls}`,
+      `${outputLog} levels=${levels} total_generation_calls=${counter.calls}`,
   );
   return result;
 }
