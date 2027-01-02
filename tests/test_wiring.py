@@ -168,7 +168,10 @@ def _long_transcript() -> str:
         "El ponente explica con calma un concepto importante usando "
         "ejemplos claros y cercanos siempre."
     )
-    sentences = [sentence] * 320
+    # 480 frases ≈ 12.700 tokens estimados: sobre el techo U1 de
+    # 12.000, cruza la vía jerárquica (2 bloques) con la contabilidad
+    # por tokens del 2 ene 2027.
+    sentences = [sentence] * 480
     paragraphs = [" ".join(sentences[i : i + 80]) for i in range(0, len(sentences), 80)]
     return "\n\n".join(paragraphs)
 

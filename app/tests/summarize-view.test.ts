@@ -35,7 +35,7 @@ describe("summarize view — new stack", () => {
     const controller = source("ui/controller.ts");
     expect(controller).toContain("createFormatJudge");
     expect(controller).toContain("onLongTranscript");
-    expect(controller).toContain("HIERARCHICAL_MIN_WORDS");
+    expect(controller).toContain("SINGLE_PASS_MAX_TOKENS");
     const view = source("components/summarize-view.tsx");
     expect(view).toContain("onLongTranscript");
     expect(view).toContain("ui.longSummaryNote");

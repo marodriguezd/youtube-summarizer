@@ -24,7 +24,7 @@ if str(PROJECT_ROOT) not in sys.path:
 import requests
 
 from src.decisions import JudgeVerdict
-from src.gemini import Pacer
+from src.gemini import Pacer, create_token_counter
 from src.prompt import BLOCK_PROMPT, build_block_prompt
 from src.summarize import summarize_transcript
 from src.verify import clean_result
@@ -116,8 +116,9 @@ def _content_handler(valid_summary: str):
 
 
 SENTENCE = "Uno dos tres cuatro cinco seis siete ocho nueve diez."
-# 4.500 palabras en un solo párrafo: bloques de 2.000/2.000/500.
-LONG_TRANSCRIPT = " ".join([SENTENCE] * 450)
+# 12.000 palabras en un solo párrafo (≈18.300 tokens estimados, sobre
+# el techo U1 de 12.000): bloques de 5.330/5.330/1.340 palabras.
+LONG_TRANSCRIPT = " ".join([SENTENCE] * 1200)
 NO_SLEEP = lambda s: None  # noqa: E731
 
 
@@ -199,7 +200,7 @@ class TestHierarchicalPath(unittest.TestCase):
         self.assertTrue(
             any(
                 "hierarchical_summary blocks=3 block_generations=3 judge_retries=0 "
-                "synthesis_calls=1 total_generation_calls=4" in line
+                "synthesis_calls=1 levels=0 total_generation_calls=4" in line
                 for line in logs.output
             )
         )
@@ -425,6 +426,199 @@ class TestFullJudgeHierarchy(unittest.TestCase):
                 sleep=NO_SLEEP,
             )
         self.assertIn("Segundo", result)
+
+
+class _TokenResponse:
+    """Respuesta de countTokens: payload con totalTokens, sin candidatos."""
+
+    def __init__(self, payload=None, status_code=200):
+        self.status_code = status_code
+        self._payload = payload if payload is not None else {}
+
+    def json(self):
+        return self._payload
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.exceptions.HTTPError(
+                f"{self.status_code} error", response=self
+            )
+
+
+class TestTokenCounterFactory(unittest.TestCase):
+    def test_success_returns_total_tokens(self):
+        seen = {}
+
+        def fake_post(url, json=None, timeout=None, headers=None):
+            seen["url"] = url
+            seen["timeout"] = timeout
+            return _TokenResponse({"totalTokens": 4321})
+
+        counter = create_token_counter("fake_key")
+        with patch.object(requests, "post", fake_post):
+            self.assertEqual(counter("cualquier texto"), 4321)
+        self.assertIn(":countTokens", seen["url"])
+        self.assertIn("gemini-3.5-flash-lite", seen["url"])
+        self.assertLessEqual(seen["timeout"], 15)
+
+    def test_http_error_returns_none(self):
+        counter = create_token_counter("fake_key")
+        with patch.object(
+            requests, "post", lambda *a, **k: _TokenResponse(status_code=500)
+        ):
+            self.assertIsNone(counter("texto"))
+
+    def test_malformed_payload_returns_none(self):
+        counter = create_token_counter("fake_key")
+        with patch.object(
+            requests, "post", lambda *a, **k: _TokenResponse({"candidates": []})
+        ):
+            self.assertIsNone(counter("texto"))
+
+    def test_network_error_returns_none(self):
+        def boom(*a, **k):
+            raise requests.exceptions.ConnectionError("sin red")
+
+        counter = create_token_counter("fake_key")
+        with patch.object(requests, "post", boom):
+            self.assertIsNone(counter("texto"))
+
+
+class TestTokenGate(unittest.TestCase):
+    """La puerta 1 cuenta tokens: exacto si responde, estimador si no."""
+
+    def test_counter_below_ceiling_forces_single_path_on_long_transcript(self):
+        valid = _valid_summary_input()
+        post = _FakePost(_content_handler(valid))
+        counted = []
+
+        def counter(text):
+            counted.append(text)
+            return 5000
+
+        with patch.object(requests, "post", post):
+            result = summarize_transcript(
+                LONG_TRANSCRIPT,
+                VIDEO_URL,
+                "fake_key",
+                token_counter=counter,
+                min_interval_seconds=0,
+                sleep=NO_SLEEP,
+            )
+        self.assertEqual(result, clean_result(valid))
+        self.assertEqual(counted, [LONG_TRANSCRIPT])
+        self.assertEqual(len(post.calls), 1)
+        self.assertFalse(any(_is_block_prompt(p) for p in post.prompts()))
+
+    def test_counter_above_ceiling_forces_hierarchical_on_short_transcript(self):
+        valid = _valid_summary_input()
+        post = _FakePost(_content_handler(valid))
+        with patch.object(requests, "post", post):
+            result = summarize_transcript(
+                "Transcripción corta de prueba con pocas palabras.",
+                VIDEO_URL,
+                "fake_key",
+                token_counter=lambda text: 99999,
+                min_interval_seconds=0,
+                sleep=NO_SLEEP,
+            )
+        self.assertEqual(result, clean_result(valid))
+        block_prompts = [p for p in post.prompts() if _is_block_prompt(p)]
+        self.assertEqual(len(block_prompts), 1)
+        self.assertEqual(len(post.calls), 2)
+
+    def test_counter_failure_falls_back_to_estimator(self):
+        valid = _valid_summary_input()
+        post = _FakePost(_content_handler(valid))
+        with patch.object(requests, "post", post):
+            result = summarize_transcript(
+                LONG_TRANSCRIPT,
+                VIDEO_URL,
+                "fake_key",
+                token_counter=lambda text: None,
+                min_interval_seconds=0,
+                sleep=NO_SLEEP,
+            )
+        self.assertEqual(result, clean_result(valid))
+        self.assertEqual(len([p for p in post.prompts() if _is_block_prompt(p)]), 3)
+
+    def test_counter_raising_falls_back_to_estimator(self):
+        valid = _valid_summary_input()
+        post = _FakePost(_content_handler(valid))
+
+        def boom(text):
+            raise RuntimeError("contador roto")
+
+        with patch.object(requests, "post", post):
+            result = summarize_transcript(
+                LONG_TRANSCRIPT,
+                VIDEO_URL,
+                "fake_key",
+                token_counter=boom,
+                min_interval_seconds=0,
+                sleep=NO_SLEEP,
+            )
+        self.assertEqual(result, clean_result(valid))
+        self.assertEqual(len([p for p in post.prompts() if _is_block_prompt(p)]), 3)
+
+
+class TestSynthesisLevels(unittest.TestCase):
+    """Si los puntos concatenados superan U1, la síntesis sube un nivel."""
+
+    def _big_blocks_handler(self, valid_summary):
+        def handler(call):
+            prompt = call["body"]["contents"][0]["parts"][0]["text"]
+            if _is_block_prompt(prompt):
+                n = re.search(r"fragment (\d+) of \d+", prompt).group(1)
+                # ≈15.000 caracteres por resumen de bloque: el unido
+                # de los tres estima ~12.500 tokens, sobre el techo.
+                return _FakeResponse(
+                    text=f"- Punto clave del fragmento {n}: " + "dato " * 3000
+                )
+            return _FakeResponse(text=valid_summary)
+
+        return handler
+
+    def test_two_levels_group_and_synthesize_intermediates(self):
+        valid = _valid_summary_input()
+        post = _FakePost(self._big_blocks_handler(valid))
+        sources = {}
+
+        def judge(source, summary, index):
+            if index == 3:
+                sources["synthesis"] = source
+            return JudgeVerdict(True, 0.95, 2.8)
+
+        with (
+            patch.object(requests, "post", post),
+            self.assertLogs("summarizer", level="INFO") as logs,
+        ):
+            result = summarize_transcript(
+                LONG_TRANSCRIPT,
+                VIDEO_URL,
+                "fake_key",
+                judge=judge,
+                min_interval_seconds=0,
+                sleep=NO_SLEEP,
+            )
+        self.assertEqual(result, clean_result(valid))
+        prompts = post.prompts()
+        block_prompts = [p for p in prompts if _is_block_prompt(p)]
+        synthesis_prompts = [p for p in prompts if not _is_block_prompt(p)]
+        self.assertEqual(len(block_prompts), 3)
+        # Dos síntesis intermedias (grupos [1,2] y [3]) + la final.
+        self.assertEqual(len(synthesis_prompts), 3)
+        self.assertIn("Punto clave del fragmento 1", synthesis_prompts[0])
+        self.assertIn("Punto clave del fragmento 3", synthesis_prompts[1])
+        final_prompt = synthesis_prompts[-1]
+        self.assertNotIn("Punto clave del fragmento", final_prompt)
+        self.assertIn(clean_result(valid)[:60], final_prompt)
+        # El juez de salida juzga la síntesis final contra su fuente
+        # real: los resúmenes intermedios, no los de bloque.
+        self.assertIn(clean_result(valid)[:60], sources["synthesis"])
+        self.assertNotIn("Punto clave del fragmento", sources["synthesis"])
+        self.assertTrue(any("levels=1" in line for line in logs.output))
+        self.assertTrue(any("synthesis_calls=3" in line for line in logs.output))
 
 
 class TestPacer(unittest.TestCase):

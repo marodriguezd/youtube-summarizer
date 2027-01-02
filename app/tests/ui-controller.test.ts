@@ -97,10 +97,10 @@ const FULL_SETTINGS: AppSettings = {
   outputLanguage: "es",
 };
 
-/** NoteGPT devuelve una transcripción de 4.500 palabras (vía larga) y Gemini falla rápido con un 400 no reintentable. */
+/** NoteGPT devuelve una transcripción de ≈18.300 tokens estimados (vía larga) y Gemini falla rápido con un 400 no reintentable. */
 function longFakeHttp(): HttpClient {
   const sentence = "Uno dos tres cuatro cinco seis siete ocho nueve diez.";
-  const longText = Array.from({ length: 450 }, () => sentence).join(" ");
+  const longText = Array.from({ length: 1200 }, () => sentence).join(" ");
   return {
     async postJson(url) {
       if (url === LOGIN_URL) {

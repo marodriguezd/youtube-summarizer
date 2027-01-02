@@ -366,7 +366,7 @@ class TestSharedTokenPacer(unittest.TestCase):
         self.assertEqual(len(post.calls), 2)
         self.assertEqual(len(clock.sleeps), 1)
         first_body_chars = len(json.dumps(post.calls[0]["body"], ensure_ascii=False))
-        expected = (math.ceil(first_body_chars / 4) / 40_000) * 60.0
+        expected = (math.ceil(first_body_chars / 3.6) / 40_000) * 60.0
         self.assertAlmostEqual(clock.sleeps[0], expected)
 
 
@@ -390,7 +390,7 @@ class TestTokenPacer(unittest.TestCase):
         self.assertEqual(len(post.calls), 2)
         self.assertEqual(len(clock.sleeps), 1)
         first_body_chars = len(json.dumps(post.calls[0]["body"], ensure_ascii=False))
-        expected = (math.ceil(first_body_chars / 4) / 40_000) * 60.0
+        expected = (math.ceil(first_body_chars / 3.6) / 40_000) * 60.0
         self.assertAlmostEqual(clock.sleeps[0], expected)
         self.assertGreater(clock.sleeps[0], 0)
 
