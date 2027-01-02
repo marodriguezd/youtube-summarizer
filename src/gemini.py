@@ -60,6 +60,21 @@ FALLBACK_MODELS = [
 MODELS_TO_TRY = list(dict.fromkeys([DEFAULT_GEMINI_MODEL, *FALLBACK_MODELS]))
 MAX_SUMMARY_ATTEMPTS = 10
 
+# Nivel de pensamiento y tope de salida de las llamadas de resumen
+# (decisión de Miguel, 2 ene 2027, a partir del experimento de niveles
+# de pensamiento de ese día): el modelo corre por defecto en MINIMAL
+# y con el tope histórico de 2048 el nivel MEDIUM truncaba siempre —
+# el pensamiento consume ~1.960 tokens y el resumen salía a ~300
+# caracteres —; con MEDIUM y tope 8192 aprobó 3/3 y 3/3 en los
+# materiales de 3,9K y 8K tokens con las mejores coberturas del
+# experimento, y HIGH salió peor. El tope es único y compartido por
+# la llamada final y la de bloque: en la de bloque la salida visible
+# la sigue tapando el formato de extracción (12 puntos x 240
+# caracteres) y el margen extra es sitio para el pensamiento. La
+# latencia x5-7 por llamada queda asumida por la misma decisión.
+THINKING_LEVEL = "medium"
+GENERATION_MAX_OUTPUT_TOKENS = 8192
+
 
 # Presupuesto global de tiempo por vídeo (auditoría I-P3): sin él, la
 # cadena 4 modelos x 10 intentos x 3 reintentos HTTP podía bloquear al
@@ -234,7 +249,11 @@ def _call_gemini_single_model(
         prompt = base_prompt + reinforce
         payload = {
             "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 2048},
+            "generationConfig": {
+                "temperature": 0.2,
+                "maxOutputTokens": GENERATION_MAX_OUTPUT_TOKENS,
+                "thinkingConfig": {"thinkingLevel": THINKING_LEVEL},
+            },
         }
 
         result = None
@@ -347,7 +366,7 @@ def generate_text(
     model: str,
     prompt_text: str,
     api_key: str,
-    max_output_tokens: int = 2048,
+    max_output_tokens: int = GENERATION_MAX_OUTPUT_TOKENS,
     *,
     sleep: Callable[[float], None] = time.sleep,
     deadline: float | None = None,
@@ -363,7 +382,11 @@ def generate_text(
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     payload = {
         "contents": [{"parts": [{"text": prompt_text}]}],
-        "generationConfig": {"temperature": 0.2, "maxOutputTokens": max_output_tokens},
+        "generationConfig": {
+            "temperature": 0.2,
+            "maxOutputTokens": max_output_tokens,
+            "thinkingConfig": {"thinkingLevel": THINKING_LEVEL},
+        },
     }
 
     def _sleep_capped(seconds: float) -> None:

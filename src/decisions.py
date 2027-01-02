@@ -35,6 +35,11 @@ from typing import NamedTuple
 
 import requests
 
+try:
+    from .gemini import GENERATION_MAX_OUTPUT_TOKENS
+except ImportError:
+    from src.gemini import GENERATION_MAX_OUTPUT_TOKENS
+
 log = logging.getLogger("decisions")
 
 # Juez de bloque de la vía jerárquica: contrasta el resumen de un
@@ -70,8 +75,11 @@ DetailedJudge = Callable[[str, str, int], JudgeVerdict]
 FormatJudge = Callable[[str, str], JudgeVerdict | None]
 
 
-# Tope de salida de cada resumen de bloque: puntos clave acotados.
-BLOCK_MAX_OUTPUT_TOKENS = 1024
+# Tope de salida de cada resumen de bloque: es el tope de generación
+# compartido (gemini.GENERATION_MAX_OUTPUT_TOKENS, 8192); la salida
+# visible la sigue acotando el formato de extracción (12 puntos x 240
+# caracteres) y el margen extra es sitio para el pensamiento MEDIUM.
+BLOCK_MAX_OUTPUT_TOKENS = GENERATION_MAX_OUTPUT_TOKENS
 
 DECISIONS_URL = "https://generativelanguage.googleapis.com/v1beta/decisions"
 DECISIONS_MODEL = "gemini-decision-2"
