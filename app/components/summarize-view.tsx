@@ -413,7 +413,9 @@ export function SummarizeView({
             {t("ui.viewSummarizeTitle", lang)}
           </h2>
         </div>
-        <span className="text-xs text-muted-foreground">
+        {/* La nota de la cabecera solo vive en md+: los marcos
+            móviles de la preview enseñan solo kicker + titular. */}
+        <span className="hidden text-xs text-muted-foreground md:block">
           {t("ui.viewSummarizeNote", lang)}
         </span>
       </div>
@@ -431,7 +433,11 @@ export function SummarizeView({
               <FieldLabel htmlFor="url" className={KICKER}>
                 {t("ui.urlLabel", lang)}
               </FieldLabel>
-              <div className="mt-[9px] flex items-stretch gap-[9px]">
+              {/* Marco 12 de la preview: en móvil el campo ocupa
+                  todo el ancho y el botón baja debajo a ancho
+                  completo; desde md, la fila actual (campo + botón
+                  al lado, estirados a la misma altura). */}
+              <div className="mt-[9px] flex flex-col items-stretch gap-[9px] md:flex-row">
                 <Squircle
                   radius={14}
                   exponent={3.7}
@@ -467,7 +473,7 @@ export function SummarizeView({
                   fill="var(--cta)"
                   stroke={HAIRLINE_CTA}
                   disabled={working}
-                  className="inline-flex min-h-[46px] cursor-pointer items-center justify-center px-5 text-[13px] font-semibold text-[var(--cta-foreground)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:[outline-color:var(--ring)] disabled:opacity-55"
+                  className="inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center px-5 text-[13px] font-semibold text-[var(--cta-foreground)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:[outline-color:var(--ring)] disabled:opacity-55 md:w-auto"
                 >
                   {t("ui.summarize", lang)}
                 </Squircle>
@@ -597,12 +603,34 @@ export function SummarizeView({
         >
           <div className="flex items-start gap-[13px]">
             {thumbVisible && (
-              <img
-                src={`https://i.ytimg.com/vi/${result.videoId}/hqdefault.jpg`}
-                alt=""
-                className="aspect-video w-[168px] max-w-[45%] shrink-0 rounded-[13px] object-cover"
-                onError={() => setThumbVisible(false)}
-              />
+              // La miniatura es medio, no croma (ficha): esquinas
+              // de medio (rounded 13) y la insignia de play de la
+              // preview encima — pastilla oscura abajo a la
+              // izquierda con el triángulo blanco. En móvil no se
+              // pinta (marco 12: la tarjeta va apilada, sin
+              // miniatura); el chip de duración de la preview no
+              // se implementa: la app no guarda la duración.
+              <span className="relative hidden w-[168px] max-w-[45%] shrink-0 overflow-hidden rounded-[13px] md:block">
+                <img
+                  src={`https://i.ytimg.com/vi/${result.videoId}/hqdefault.jpg`}
+                  alt=""
+                  className="aspect-video w-full object-cover"
+                  onError={() => setThumbVisible(false)}
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-[9px] left-[9px] grid size-[30px] place-items-center rounded-[10px] bg-[rgba(10,12,16,0.78)]"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width={13}
+                    height={13}
+                    className="block"
+                  >
+                    <path d="M8 7.4v9.2L15.6 12z" fill="#EDF2E9" />
+                  </svg>
+                </span>
+              </span>
             )}
             <div className="min-w-0">
               <p className={`m-0 ${KICKER}`}>{t("ui.resultTitle", lang)}</p>

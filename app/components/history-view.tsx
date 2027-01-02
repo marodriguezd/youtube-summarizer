@@ -122,7 +122,8 @@ function ZButton({
 
 /** Cabecera de vista: kicker en el primario + titular Syne + chip
     contador menta; con la lista vacía, la preview sustituye el chip
-    por la nota «En este dispositivo». */
+    por la nota «En este dispositivo». En móvil (marco 13) el chip
+    se compacta a la cifra sola y la nota no se pinta. */
 function ViewHead({
   lang,
   count,
@@ -141,7 +142,9 @@ function ViewHead({
         </h2>
       </div>
       {count === 0 ? (
-        <span className="shrink-0 text-xs text-muted-foreground">
+        // La nota de dispositivo es eso, una nota: bajo md los
+        // marcos móviles enseñan solo kicker + titular.
+        <span className="hidden shrink-0 text-xs text-muted-foreground md:block">
           {t("ui.historyOnDevice", lang)}
         </span>
       ) : (
@@ -153,7 +156,10 @@ function ViewHead({
           stroke={HAIRLINE_MINT}
           className="inline-flex shrink-0 items-center px-2.5 py-1 text-[11px] font-semibold text-on-mint-container"
         >
-          <span className="tabular-nums">
+          {/* Marco 13: en móvil el chip enseña solo la cifra; el
+              texto completo («{count} guardados») vive desde md. */}
+          <span className="tabular-nums md:hidden">{count}</span>
+          <span className="hidden tabular-nums md:inline">
             {t("ui.historyCount", lang, { count })}
           </span>
         </Squircle>
@@ -178,7 +184,8 @@ function HistoryItem({
       {/* La entrada es UN control (abre el detalle) y su superficie la
           dibuja el motor: fila monolito (--card), r16·n3.8 con
           hairline neutra, y la miniatura recortada con el camino
-          Lamé de su caja fija (86×54, r10). El chip de caracteres
+          Lamé de su caja fija (86×54, r10), con la insignia de play
+          de la preview dentro en md+. El chip de caracteres
           sube al escalón elevada-2 (--muted), como manda la
           jerarquía tonal de la ficha. Al pasar el ratón o el foco,
           la fila sube ese mismo escalón (el patrón de estado del
@@ -200,15 +207,33 @@ function HistoryItem({
         className="flex w-full items-center gap-3 px-[13px] py-[11px] text-left"
       >
         {thumbVisible && (
-          <img
-            src={`https://i.ytimg.com/vi/${entry.videoId}/hqdefault.jpg`}
-            alt=""
-            className="h-[54px] w-[86px] shrink-0 object-cover"
+          // El recorte Lamé pasa al envoltorio para que la
+          // insignia de play quede dentro de la silueta, como el
+          // overflow:hidden del medio en la preview. La insignia
+          // (pastilla oscura con el triángulo blanco, abajo a la
+          // izquierda) solo vive en md+: el marco móvil 13 no la
+          // dibuja. El chip de duración tampoco: sin dato.
+          <span
+            className="relative block h-[54px] w-[86px] shrink-0"
             style={{
               clipPath: `path('${lamePath(86, 54, 10, 3.6)}')`,
             }}
-            onError={() => setThumbVisible(false)}
-          />
+          >
+            <img
+              src={`https://i.ytimg.com/vi/${entry.videoId}/hqdefault.jpg`}
+              alt=""
+              className="block h-full w-full object-cover"
+              onError={() => setThumbVisible(false)}
+            />
+            <span
+              aria-hidden="true"
+              className="absolute bottom-[5px] left-[5px] hidden size-5 place-items-center rounded-[6px] bg-[rgba(10,12,16,0.78)] md:grid"
+            >
+              <svg viewBox="0 0 24 24" width={9} height={9} className="block">
+                <path d="M8 7.4v9.2L15.6 12z" fill="#EDF2E9" />
+              </svg>
+            </span>
+          </span>
         )}
         <span className="flex min-w-0 flex-col items-start gap-1">
           <span className="text-[12.5px] font-semibold">

@@ -32,8 +32,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Sin entradas: la tarjeta monolito del vacío, con su texto que enseña. */
-export const Vacio: Story = {};
+/** Sin entradas: la tarjeta monolito del vacío, con su texto que
+ *  enseña y el CTA «Resumir mi primer vídeo» que la app real pinta
+ *  (la dep de navegación llega, como en producción). */
+export const Vacio: Story = {
+  args: { onEmptyCta: noop },
+};
 
 /** Lista con tres resúmenes guardados. */
 export const Lista: Story = {

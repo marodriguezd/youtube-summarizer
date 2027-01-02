@@ -93,44 +93,68 @@ export function mountPilot(
   const headerReact = createRoot(headerRoot);
   const navReact = createRoot(navRoot);
 
-  // La cabecera es el asiento de cristal g-header (rediseño Wonder):
-  // una losa Lamé flotante con la marca, el título en Syne, el hint
-  // y la pastilla de la banda verificada. Con la hoja modal abierta
-  // cede el cristal y pasa a monolito (regla de cesión en
-  // ui/tailwind.css, vía body[data-sheet-open]).
+  // La cabecera tiene las dos presentaciones de la preview
+  // aprobada (rediseño Wonder), como la navegación de abajo: en
+  // md+ es el asiento de cristal g-header — una losa Lamé flotante
+  // con la marca, el título en Syne, el hint y la pastilla de la
+  // banda verificada; con la hoja modal abierta cede el cristal y
+  // pasa a monolito (regla de cesión en ui/tailwind.css, vía
+  // body[data-sheet-open]). Bajo md (marcos 12/13) NO hay losa: una
+  // fila de marca simple sobre el lienzo — marca y título en una
+  // línea, pista truncada en una línea, sin pastilla de banda ni
+  // superficie de cristal. Las dos presentaciones salen del mismo
+  // estado (setHeader las actualiza a la vez) y el CSS responsive
+  // expone solo una en cada ancho, como en la navegación. El h1
+  // vive solo en la losa: la fila móvil es un lockup de marca, no
+  // un segundo encabezado (invariante de headings: un solo h1).
   const renderHeader = (): void => {
     headerReact.render(
-      <GlassSquircle variant="header" className="app-header">
-        <div className="flex items-center gap-[10px] px-4 py-[10px]">
+      <>
+        <div className="flex items-center gap-[9px] md:hidden">
           <BrandMark size={32} />
           <div className="min-w-0">
-            <h1
-              id="app-title"
-              className="font-display text-[15px] leading-tight font-bold tracking-[-0.025em]"
-            >
+            <p className="font-display truncate text-[15px] leading-tight font-bold tracking-[-0.025em]">
               {header.title}
-            </h1>
-            <p
-              id="app-hint"
-              className="truncate text-xs text-muted-foreground"
-            >
+            </p>
+            <p className="truncate text-xs text-muted-foreground">
               {header.hint}
             </p>
           </div>
-          <div className="flex-1" />
-          <Squircle
-            as="span"
-            radius={10}
-            exponent={3.6}
-            fill="var(--accent)"
-            stroke="var(--hairline-primary)"
-            className="inline-flex items-center gap-[5px] px-[10px] py-[5px] text-[10px] font-bold whitespace-nowrap text-accent-foreground"
-          >
-            <Check size={11} aria-hidden="true" />
-            {header.bandLabel}
-          </Squircle>
         </div>
-      </GlassSquircle>,
+        <div className="hidden md:block">
+          <GlassSquircle variant="header" className="app-header">
+            <div className="flex items-center gap-[10px] px-4 py-[10px]">
+              <BrandMark size={32} />
+              <div className="min-w-0">
+                <h1
+                  id="app-title"
+                  className="font-display text-[15px] leading-tight font-bold tracking-[-0.025em]"
+                >
+                  {header.title}
+                </h1>
+                <p
+                  id="app-hint"
+                  className="truncate text-xs text-muted-foreground"
+                >
+                  {header.hint}
+                </p>
+              </div>
+              <div className="flex-1" />
+              <Squircle
+                as="span"
+                radius={10}
+                exponent={3.6}
+                fill="var(--accent)"
+                stroke="var(--hairline-primary)"
+                className="inline-flex items-center gap-[5px] px-[10px] py-[5px] text-[10px] font-bold whitespace-nowrap text-accent-foreground"
+              >
+                <Check size={11} aria-hidden="true" />
+                {header.bandLabel}
+              </Squircle>
+            </div>
+          </GlassSquircle>
+        </div>
+      </>,
     );
   };
   const renderNav = (): void => {

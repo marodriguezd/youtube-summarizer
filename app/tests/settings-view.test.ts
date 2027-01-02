@@ -34,6 +34,13 @@ describe("settings view — new stack", () => {
     expect(view).toContain("Squircle");
   });
 
+  it("the field labels wear the preview recipe: 13px, weight 600 (C3)", () => {
+    // La preview aprobada fija label{font-size:13px;font-weight:600};
+    // la ronda de cierre C3 sustituye la receta heredada de 16 px.
+    const view = source("components/settings-view.tsx");
+    expect(view).toContain('FIELD_LABEL = "text-[13px] leading-none font-semibold"');
+  });
+
   it("main.ts mounts it and no vanilla settings DOM survives", () => {
     const main = source("ui/main.ts");
     expect(main).toContain("mountSettings");

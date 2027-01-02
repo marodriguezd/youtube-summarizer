@@ -41,6 +41,24 @@ describe("summarize view — new stack", () => {
     expect(view).toContain("ui.longSummaryNote");
   });
 
+  it("the C3 closure round: mobile stack, hidden note and the play badge", () => {
+    const view = source("components/summarize-view.tsx");
+    // Marco 12: el formulario se apila bajo md (campo a todo el
+    // ancho, botón debajo a ancho completo) y la nota de la
+    // cabecera no se pinta bajo md.
+    expect(view).toContain("flex-col items-stretch");
+    expect(view).toContain("md:flex-row");
+    expect(view).toContain("w-full");
+    expect(view).toContain("md:w-auto");
+    expect(view).toContain("hidden text-xs text-muted-foreground md:block");
+    // La miniatura del resultado no se pinta bajo md y en md+
+    // lleva la insignia de play de la preview; el chip de duración
+    // no existe (la app no guarda la duración de los vídeos).
+    expect(view).toContain("hidden w-[168px]");
+    expect(view).toContain("md:block");
+    expect(view).toContain("bg-[rgba(10,12,16,0.78)]");
+  });
+
   it("no vanilla summarize DOM survives in main.ts or index.html, and style.css is gone", () => {
     const main = source("ui/main.ts");
     expect(main).toContain("mountSummarize");
