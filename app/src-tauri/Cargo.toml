@@ -28,6 +28,13 @@ tauri-plugin-process = "2"
 tauri-plugin-store = "2"
 tauri-plugin-updater = "2"
 log = "0.4"
+# serde_json tiene que ser dependencia DIRECTA aunque ningún código
+# propio la nombre: la macro `tauri::generate_context!` emite código
+# que la referencia en este crate, y sin ella la compilación muere con
+# E0433 («cannot find serde_json in the list of imported crates»). La
+# escoba del PR #144 la retiró como «muerta» y la cáscara dejó de
+# compilar sin que ninguna puerta lo viera; no volver a retirarla.
+serde_json = "1"
 tauri = { version = "2.13.0", features = ["isolation"] }
 tauri-plugin-log = "2"
 # Keychain del SO para los secretos de los ajustes. Sin features de
