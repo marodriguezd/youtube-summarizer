@@ -96,7 +96,7 @@ export function SettingsView({
         <p className="text-[9.5px] font-bold tracking-[0.11em] text-primary uppercase">
           {t("ui.navSettings", lang).replace(/^[^\p{L}]+/u, "")}
         </p>
-        <h2 className="mt-[3px] font-display text-[19px] leading-tight font-bold">
+        <h2 className="font-display mt-[3px] text-[20px] leading-tight font-bold md:text-[21px]">
           {t("ui.settingsTitle", lang)}
         </h2>
       </div>
