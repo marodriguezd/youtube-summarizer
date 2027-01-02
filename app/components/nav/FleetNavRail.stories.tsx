@@ -12,9 +12,10 @@ import { noop } from "../storybook/fixtures";
 // destinos y tokens --fleetnav-*). El rail es `fixed` y solo
 // visible desde md: las stories fijan el viewport de escritorio y
 // le dan un lienzo alto para verlo flotando como en la app. Su
-// superficie no va en este tema: es la receta medida de Mountain
-// y cambia por esquema, así que vive como token en
-// ui/tailwind.css (--fleetnav-rail-surface y los --glass-*).
+// superficie es el asiento g-nav del motor Lamé (tokens
+// --glass-nav en ui/tailwind.css); el rail ya no consume las
+// variables --fleetnav-* — el tema de abajo es el que el piloto
+// entrega a la barra, por paridad visual de la story.
 
 const fleetNavTheme = {
   "--fleetnav-surface": "var(--glass-header)",
